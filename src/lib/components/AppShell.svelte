@@ -518,7 +518,9 @@
          moves up with it rather than jumping by the bar's height in one
          frame. Put away, the row is inert and hidden, so focus never lands
          in the bar. The first paint draws the state it is given, as the
-         sidebar's does. -->
+         sidebar's does. min-w-0 on the item lets the column shrink below the
+         header's content, as a grid item is otherwise as wide as the whole
+         section name plus the actions, and the page scrolled sideways. -->
     <div
       class="grid shrink-0 transition-[grid-template-rows] duration-base ease-move {still} {barHidden
         ? 'grid-rows-[0fr]'
@@ -527,7 +529,7 @@
       aria-hidden={barHidden ? 'true' : undefined}
       ontransitionend={onBarTransitionEnd}
     >
-      <div class="min-h-0 {barClipped ? 'overflow-hidden' : ''}">
+      <div class="min-h-0 min-w-0 {barClipped ? 'overflow-hidden' : ''}">
         <header data-print="hide" class={APP_HEADER}>
           <div class="flex min-w-0 flex-1 items-center gap-2">
             {#if isMobile}

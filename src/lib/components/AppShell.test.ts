@@ -206,6 +206,9 @@ describe('AppShell', () => {
     expect(row.inert).toBe(false);
     expect(row.hasAttribute('aria-hidden')).toBe(false);
     expect(clip.classList).toContain('min-h-0');
+    // A grid item is as wide as its content, so without this the whole
+    // section name and the actions widened the page at phone width.
+    expect(clip.classList).toContain('min-w-0');
     // A menu that opens from the bar at rest hangs below it, so nothing clips it.
     expect(clip.classList).not.toContain('overflow-hidden');
 

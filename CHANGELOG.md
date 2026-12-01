@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `AppShell` no longer makes the page scroll sideways at phone width when the section name and the header actions together are wider than the screen. The row that closes on the header's height sized its column to the header's whole content, so the section name never truncated. The column now shrinks with the screen, and the section name truncates as it did before 0.63.1.
+
 ## [0.65.0] - 2026-11-19
 
 ### Added
