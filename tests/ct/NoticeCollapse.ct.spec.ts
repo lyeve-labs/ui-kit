@@ -34,6 +34,9 @@ for (const kind of ['alert', 'banner', 'refusal'] as const) {
     const below = page.getByText('Below the notice');
     const atRest = await top(below);
 
+    // Under load both presets could end before the first poll, which then
+    // found none. Each one now pauses as it starts, the close's included.
+    await pauseOnStart(page);
     await page.getByRole('button', { name: 'Toggle' }).click();
     const flow = page.getByTestId('flow');
     const row = flow.locator('.grid').first();
