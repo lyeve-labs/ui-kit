@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
-import { tick } from 'svelte';
+import { tick, type ComponentProps } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Tabs from './Tabs.svelte';
 
@@ -475,5 +475,115 @@ describe('Tabs underline', () => {
     await resize();
     expect(indicator(container)).toBeNull();
     for (const tab of getAllByRole('tab')) expect(tab.className).not.toContain(UNDERLINE);
+  });
+});
+
+/**
+ * A strip whose tabs each open a page is a row of links: a middle click opens
+ * one in a new tab, and a click works before any script has loaded.
+ */
+describe('Tabs as links', () => {
+  const pages = [
+    { id: 'overview', label: 'Overview', href: '/cache' },
+    { id: 'keys', label: 'Keys', href: '/cache/keys', count: 4 },
+    { id: 'settings', label: 'Settings', href: '/cache/settings' },
+  ];
+
+  function mount(active = 'keys') {
+    const view = render(Tabs, { props: { items: pages, active, label: 'Cache' } });
+    return { ...view, links: view.getAllByRole('link') as HTMLAnchorElement[] };
+  }
+
+  it('renders each tab as a link to its page inside a named nav', () => {
+    const { links, getByRole } = mount();
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      '/cache',
+      '/cache/keys',
+      '/cache/settings',
+    ]);
+    const nav = getByRole('navigation', { name: 'Cache' });
+    for (const link of links) expect(nav.contains(link)).toBe(true);
+  });
+
+  it('draws no tab roles, since no panel belongs to a link', () => {
+    const { queryAllByRole, queryByRole, container } = mount();
+    expect(queryByRole('tablist')).toBeNull();
+    expect(queryAllByRole('tab')).toHaveLength(0);
+    expect(container.querySelector('[aria-selected]')).toBeNull();
+    expect(container.querySelector('button')).toBeNull();
+  });
+
+  it('marks the page that is open, and only that one', () => {
+    const { links } = mount('settings');
+    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual([null, null, 'page']);
+  });
+
+  it('draws the chosen underline under the open page', () => {
+    const { links } = mount('overview');
+    expect(links[0].className).toContain('after:bg-accent');
+    expect(links[1].className).not.toContain('after:bg-accent');
+  });
+
+  it('keeps every link in the tab order, so each one is reachable before scripts run', () => {
+    const { links } = mount();
+    for (const link of links) expect(link.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('moves focus along the strip with the arrows, without following a link', async () => {
+    const { links } = mount();
+    links[1].focus();
+    await fireEvent.keyDown(links[1], { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(links[2]);
+    await fireEvent.keyDown(links[2], { key: 'Home' });
+    expect(document.activeElement).toBe(links[0]);
+  });
+
+  it('keeps the count beside the label', () => {
+    const { links } = mount();
+    expect(links[1].textContent?.replace(/\s+/g, ' ').trim()).toBe('Keys 4');
+  });
+
+  it('drops a script href rather than render it', () => {
+    const items = [
+      { id: 'a', label: 'A', href: '/a' },
+      { id: 'b', label: 'B', href: 'javascript:alert(1)' },
+    ];
+    const { getByText } = render(Tabs, { props: { items, active: 'a', label: 'Pages' } });
+    expect(getByText('B').closest('a')?.hasAttribute('href')).toBe(false);
+  });
+
+  it('refuses a strip that mixes links and buttons', () => {
+    const items = [
+      { id: 'a', label: 'A', href: '/a' },
+      { id: 'b', label: 'B' },
+    ];
+    // @ts-expect-error The types refuse a mixed strip too. This is the check at run time.
+    expect(() => render(Tabs, { props: { items, active: 'a', onchange: vi.fn() } })).toThrow(
+      'Tabs: every option carries href or none does, 1 of 2 did',
+    );
+  });
+});
+
+describe('Tabs props', () => {
+  it('refuses a strip of buttons with no onchange and a strip of links with no name', () => {
+    const tab = { id: 'a', label: 'A' };
+    // @ts-expect-error A strip of buttons with no onchange could never change tab.
+    const dead: ComponentProps<typeof Tabs> = { items: [tab], active: 'a' };
+    // @ts-expect-error A strip of links is a nav, and a nav is named.
+    const unnamed: ComponentProps<typeof Tabs> = { items: [{ ...tab, href: '/a' }], active: 'a' };
+    const buttons: ComponentProps<typeof Tabs> = { items: [tab], active: 'a', onchange: vi.fn() };
+    const links: ComponentProps<typeof Tabs> = {
+      items: [{ ...tab, href: '/a' }],
+      active: 'a',
+      label: 'Pages',
+    };
+    expect([dead, unnamed, buttons, links]).toHaveLength(4);
+  });
+
+  it('names the tablist of a button strip with its label', () => {
+    const { getByRole } = render(Tabs, {
+      props: { items, active: 'overview', label: 'Sections', onchange: vi.fn() },
+    });
+    expect(getByRole('tablist', { name: 'Sections' })).toBeTruthy();
   });
 });
