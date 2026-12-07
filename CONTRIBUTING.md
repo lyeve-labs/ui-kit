@@ -136,6 +136,18 @@ out of `[Unreleased]` and the version is bumped in `package.json`. A
 maintainer tags that commit `v<version>`, pushes the tag, and then publishes the
 package to npm from that tag.
 
+Publishing runs the type check, the unit tests and the component tests first,
+through the package's `prepublishOnly` script, and any failure stops the
+publish. The component tests need the browser that `tests/ct/README.md` names.
+Two failures come from the machine rather than the code:
+
+- Another component test run on the same machine holds port 3100 and its
+  lock, and the publish stops with "Another component test run". Wait for it
+  to finish, then publish again.
+- On a host Playwright does not support yet, such as Ubuntu 26.04, the
+  browser install fails. Install the Ubuntu 24.04 build with
+  `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64 pnpm exec playwright install --only-shell chromium`.
+
 ## Questions
 
 Open an issue with the `question` label.
