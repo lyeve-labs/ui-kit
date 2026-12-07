@@ -21,9 +21,10 @@ export function playing(target: Locator): Promise<Played[]> {
     el
       .getAnimations()
       .filter((a) => !(a instanceof CSSTransition) && !(a instanceof CSSAnimation))
-      // Svelte holds an exit for a moment on an animation with no frames
-      // before the preset starts, and that placeholder moves nothing.
-      .filter((a) => (a.effect as KeyframeEffect).getKeyframes().length > 0)
+      // Svelte starts every preset with a placeholder that lasts no time: an
+      // exit's has no frames, and an entrance's holds the first frame twice.
+      // Only the preset that follows it lasts.
+      .filter((a) => Number(a.effect?.getTiming().duration) > 0)
       .map((a) => {
         const effect = a.effect as KeyframeEffect;
         const [first] = effect.getKeyframes();
@@ -85,7 +86,9 @@ export async function pauseWhen(target: Locator, count: number): Promise<void> {
         const presets = el
           .getAnimations({ subtree: true })
           .filter((a) => !(a instanceof CSSTransition) && !(a instanceof CSSAnimation))
-          .filter((a) => (a.effect as KeyframeEffect).getKeyframes().length > 0);
+          // Counting an entrance's placeholder would pause it before it ends,
+          // and the preset it starts would never begin.
+          .filter((a) => Number(a.effect?.getTiming().duration) > 0);
         if (presets.length < want) return presets.length;
         presets.forEach((a) => a.pause());
         return presets.length;

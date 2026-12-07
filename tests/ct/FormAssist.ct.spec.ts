@@ -9,9 +9,16 @@ import FormAssistStory from './FormAssistStory.svelte';
 import { styleWithKit } from './kit-css.js';
 import { holdAt, pauseOnStart, pauseWhen, playing, resume, settled } from './motion.js';
 
-const sources = ['FormAssist', 'Input', 'Button'].map((name) =>
-  fileURLToPath(new URL(`../../src/lib/components/${name}.svelte`, import.meta.url)),
-);
+// The field's label line takes the suggestion's accept and reject buttons, so
+// their rules are built too. The compiler keeps every class a worker has seen,
+// and without these the page drew the buttons at full size only after another
+// spec had, which hid the label line growing under them.
+const sources = [
+  'components/FormAssist',
+  'components/Input',
+  'components/Button',
+  'internal/AssistActions',
+].map((name) => fileURLToPath(new URL(`../../src/lib/${name}.svelte`, import.meta.url)));
 
 async function top(target: Locator): Promise<number> {
   const box = await target.boundingBox();
@@ -26,19 +33,26 @@ test('the suggestion bar enters on the base rung and leaves one rung faster', as
   page,
 }) => {
   await mount(FormAssistStory);
+  // One read after the click can land before Svelte starts the preset, and
+  // an exit then reads as nothing playing. Each read waits for its preset.
+  await pauseOnStart(page);
   await page.getByRole('button', { name: 'Suggest' }).click();
   const bar = page.getByRole('button', { name: 'Reject all' }).locator('xpath=../..');
 
+  await pauseWhen(bar, 1);
   const enter = await playing(bar);
   expect(enter.map((a) => a.duration)).toEqual([200]);
   expect(enter[0].properties).toEqual(MOVES);
   expect(enter[0].from.opacity).toBe('0');
+  await resume(bar);
   await settled(bar);
 
   await page.getByRole('button', { name: 'Reject all' }).click();
+  await pauseWhen(bar, 1);
   const exit = await playing(bar);
   expect(exit.map((a) => a.duration)).toEqual([120]);
   expect(exit[0].properties).toEqual(MOVES);
+  await resume(bar);
   await expect(bar).toHaveCount(0);
 });
 
