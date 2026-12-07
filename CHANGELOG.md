@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- A field inside `FormAssist` no longer jumps 7px down when a suggestion arrives and back up when it is accepted or rejected. The accept and reject buttons were taller than the label line they sit in, and now take no more room than it. Under a finger they still open the row to the control height.
+
 ## [0.65.1] - 2026-12-01
 
 ### Fixed

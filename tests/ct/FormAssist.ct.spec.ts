@@ -9,9 +9,16 @@ import FormAssistStory from './FormAssistStory.svelte';
 import { styleWithKit } from './kit-css.js';
 import { holdAt, pauseOnStart, pauseWhen, playing, resume, settled } from './motion.js';
 
-const sources = ['FormAssist', 'Input', 'Button'].map((name) =>
-  fileURLToPath(new URL(`../../src/lib/components/${name}.svelte`, import.meta.url)),
-);
+// The field's label line takes the suggestion's accept and reject buttons, so
+// their rules are built too. The compiler keeps every class a worker has seen,
+// and without these the page drew the buttons at full size only after another
+// spec had, which hid the label line growing under them.
+const sources = [
+  'components/FormAssist',
+  'components/Input',
+  'components/Button',
+  'internal/AssistActions',
+].map((name) => fileURLToPath(new URL(`../../src/lib/${name}.svelte`, import.meta.url)));
 
 async function top(target: Locator): Promise<number> {
   const box = await target.boundingBox();
