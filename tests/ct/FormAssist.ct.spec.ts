@@ -26,19 +26,26 @@ test('the suggestion bar enters on the base rung and leaves one rung faster', as
   page,
 }) => {
   await mount(FormAssistStory);
+  // One read after the click can land before Svelte starts the preset, and
+  // an exit then reads as nothing playing. Each read waits for its preset.
+  await pauseOnStart(page);
   await page.getByRole('button', { name: 'Suggest' }).click();
   const bar = page.getByRole('button', { name: 'Reject all' }).locator('xpath=../..');
 
+  await pauseWhen(bar, 1);
   const enter = await playing(bar);
   expect(enter.map((a) => a.duration)).toEqual([200]);
   expect(enter[0].properties).toEqual(MOVES);
   expect(enter[0].from.opacity).toBe('0');
+  await resume(bar);
   await settled(bar);
 
   await page.getByRole('button', { name: 'Reject all' }).click();
+  await pauseWhen(bar, 1);
   const exit = await playing(bar);
   expect(exit.map((a) => a.duration)).toEqual([120]);
   expect(exit[0].properties).toEqual(MOVES);
+  await resume(bar);
   await expect(bar).toHaveCount(0);
 });
 
