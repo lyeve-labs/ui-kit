@@ -75,6 +75,16 @@ const seen = (page: Page) =>
         .seen,
   );
 
+/**
+ * Resolves once the browser has drawn a frame. A ResizeObserver runs in the
+ * frame after a box changes size, before that frame is painted.
+ */
+const drawn = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+
 const finish = (page: Page) =>
   page.evaluate(() =>
     Promise.all(
@@ -91,6 +101,9 @@ for (const dir of ['ltr', 'rtl'] as const) {
       await mount(TabsTravelStory, { props: { dir } });
       await styleWithKit(page, 'dark', SOURCES);
       await page.evaluate(() => document.fonts.ready);
+      // The stylesheet resizes the tabs, and the line follows in the next
+      // frame. Each case starts from that frame, as a reader would.
+      await drawn(page);
     });
 
     test('sits under the chosen tab from the first paint, with nothing moving', async ({
@@ -128,6 +141,10 @@ for (const dir of ['ltr', 'rtl'] as const) {
       await expect
         .poll(async () => (await boxes(page)).tab.right - (await boxes(page)).tab.left)
         .toBeGreaterThan(before.right - before.left);
+      // The poll reads the new width from a script before the next frame, and
+      // the line follows in that frame, before it is painted. A read now
+      // catches a moment no reader sees, so the case reads the frame drawn.
+      await drawn(page);
       expectUnder(await boxes(page));
       expect(await seen(page)).toEqual([]);
     });

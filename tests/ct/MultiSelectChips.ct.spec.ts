@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import MultiSelect from '../../src/lib/components/MultiSelect.svelte';
 import { styleWithKit } from './kit-css.js';
-import { pauseOnStart, pauseWhen, playing, resume } from './motion.js';
+import { pauseOnStart, pauseWhen, playing, resume, settled } from './motion.js';
 
 const sources = [
   fileURLToPath(new URL('../../src/lib/components/MultiSelect.svelte', import.meta.url)),
@@ -30,6 +30,10 @@ test('a chip fades out where it stood and the chips after it close the gap', asy
   await styleWithKit(page, 'dark', sources);
   const chip = (name: string) => page.getByLabel(`Remove ${name}`).locator('..');
   const field = page.locator('body');
+  // The chips fade in as the field mounts. Svelte takes a leaving chip out of
+  // the flow only once nothing animates on it, so a chip removed while it was
+  // still arriving kept its room and the chips after it never moved.
+  for (const name of ['Alpha', 'Beta', 'Gamma']) await settled(chip(name));
 
   await pauseOnStart(page);
   await page.getByLabel('Remove Alpha').click();
