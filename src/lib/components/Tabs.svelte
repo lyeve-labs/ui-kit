@@ -1,19 +1,14 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { assertLinked, safeHref } from '../internal/href.js';
   import { createScrollFades } from '../internal/scroll-fades.svelte.js';
   import ScrollFades from '../internal/ScrollFades.svelte';
   import { TOUCH_GROW } from '../internal/touch.js';
 
-  let {
-    items,
-    active,
-    class: cls = '',
-    inHeader = false,
-    onchange,
-  }: {
-    /** The tabs in order. `count` draws a number after the label. */
-    items: { id: string; label: string; count?: number }[];
-    /** The id of the selected tab. */
+  type Tab = { id: string; label: string; count?: number };
+
+  type Shared = {
+    /** The id of the selected tab. With links, the id of the page that is open. */
     active: string;
     class?: string;
     /**
@@ -23,8 +18,49 @@
      * row stays as tall as one without tabs.
      */
     inHeader?: boolean;
+  };
+
+  /*
+   * Two shapes, so the type check refuses a strip that could never work. A
+   * strip of buttons changes tab only through onchange, since active is the
+   * caller's, so it requires one. A strip of links is a nav, and a nav is
+   * named, so it requires label.
+   */
+  type Links = Shared & {
+    /** The tabs in order, each a link to its page. `count` draws a number after the label. */
+    items: (Tab & { href: string })[];
+    /** Names the strip's nav among the other navs on the page. */
+    label: string;
+    /** Not called: following a link reports nothing. The page it opens does. */
+    onchange?: (id: string) => void;
+  };
+
+  type Buttons = Shared & {
+    /** The tabs in order. `count` draws a number after the label. */
+    items: (Tab & { href?: undefined })[];
+    /** Names the tablist, for a page with more than one strip. */
+    label?: string;
     onchange: (id: string) => void;
-  } = $props();
+  };
+
+  let {
+    items,
+    active,
+    class: cls = '',
+    inHeader = false,
+    label = undefined,
+    onchange = undefined,
+  }: Links | Buttons = $props();
+
+  /*
+   * Link mode when every tab carries an href, for a strip whose tabs each open
+   * a page. A link opens in a new tab on a middle click and works before any
+   * script has loaded, where a button did nothing. It is a link and not a tab:
+   * no panel belongs to it, so the strip is a nav, the tabs carry no tab role,
+   * and the open page is marked with aria-current. A strip that mixes the two
+   * is refused, as FilterChips and SegmentedControl refuse one.
+   */
+  const linked = $derived(assertLinked(items, 'Tabs'));
 
   /*
    * The strip scrolls sideways when the tabs do not fit, and says so.
@@ -60,7 +96,7 @@
   }
 
   function tabAt(index: number): HTMLElement | undefined {
-    return scroller?.querySelectorAll<HTMLElement>('[role="tab"]')[index];
+    return scroller?.querySelectorAll<HTMLElement>('[data-tab]')[index];
   }
 
   const activeIndex = $derived(items.findIndex((t) => t.id === active));
@@ -198,7 +234,7 @@
     // Read so a new list of tabs, which the keyed loop renders as new
     // elements, is watched again.
     void items.map((t) => t.id);
-    for (const tab of el.querySelectorAll('[role="tab"]')) watch.observe(tab);
+    for (const tab of el.querySelectorAll('[data-tab]')) watch.observe(tab);
     return () => watch.disconnect();
   });
 
@@ -223,12 +259,17 @@
   );
 </script>
 
-<div class="relative {inHeader ? 'h-full' : ''} {cls}">
+<svelte:element
+  this={linked ? 'nav' : 'div'}
+  aria-label={linked ? label : undefined}
+  class="relative {inHeader ? 'h-full' : ''} {cls}"
+>
   <div
     bind:this={scroller}
     use:fades.track
     onfocusout={onStripFocusOut}
-    role="tablist"
+    role={linked ? undefined : 'tablist'}
+    aria-label={linked ? undefined : label}
     class="relative flex gap-0.5 overflow-x-auto {inHeader
       ? 'h-full'
       : 'border-b border-line'} [scrollbar-width:none]"
@@ -236,34 +277,37 @@
     <!-- The active indicator is the cyan to violet accent, with solid brand
          under it for wherever gradients are not drawn. -->
     {#each items as tab, i (tab.id)}
-      <button
-        type="button"
-        role="tab"
-        data-tab={tab.id}
-        aria-selected={active === tab.id}
-        tabindex={i === tabStop ? 0 : -1}
-        onclick={() => onchange(tab.id)}
-        onfocus={() => (roving = i)}
-        onkeydown={(e) => onTabKeydown(e, i)}
-        class="{TAB} {SIZE}
-          {active === tab.id ? `text-fg ${line ? '' : UNDERLINE}` : 'text-faint hover:text-fg'}"
-      >
-        {tab.label}
-        {#if tab.count !== undefined}
-          <!-- text-xs, not 10px: the count was the one text on a measured
-               page under the 12px floor, and it is the one figure a tab
-               carries. The active tint is the 10 percent every brand chip
-               uses: at 40 percent it dragged the ground toward the text and
-               the count read 3.28:1. -->
-          <span
-            class="ms-1.5 inline-flex items-center justify-center min-w-4.5 h-4.5 px-1
-              rounded-full text-xs font-semibold
-              {active === tab.id ? 'bg-brand/10 text-brand' : 'bg-surface-2 text-faint'}"
-          >
-            {tab.count}
-          </span>
-        {/if}
-      </button>
+      {@const look =
+        active === tab.id ? `text-fg ${line ? '' : UNDERLINE}` : 'text-faint hover:text-fg'}
+      {#if linked}
+        <!-- A plain anchor with no click handler, so choosing a tab is a
+             navigation the browser performs on its own. Every link stays in
+             the tab order: a single stop needs a script to move it, and a page
+             whose scripts have not run would reach only the open page. -->
+        <a
+          data-tab={tab.id}
+          href={safeHref(tab.href)}
+          aria-current={active === tab.id ? 'page' : undefined}
+          onkeydown={(e) => onTabKeydown(e, i)}
+          class="{TAB} {SIZE} {look}"
+        >
+          {@render face(tab)}
+        </a>
+      {:else}
+        <button
+          type="button"
+          role="tab"
+          data-tab={tab.id}
+          aria-selected={active === tab.id}
+          tabindex={i === tabStop ? 0 : -1}
+          onclick={() => onchange?.(tab.id)}
+          onfocus={() => (roving = i)}
+          onkeydown={(e) => onTabKeydown(e, i)}
+          class="{TAB} {SIZE} {look}"
+        >
+          {@render face(tab)}
+        </button>
+      {/if}
     {/each}
     <!-- The strip's width at the foot of the tabs, which the moving line is
          drawn from. It scrolls with the tabs, so the line stays under its tab
@@ -285,4 +329,22 @@
   </div>
 
   <ScrollFades before={fades.before} after={fades.after} testId="tabs" />
-</div>
+</svelte:element>
+
+{#snippet face(tab: (typeof items)[number])}
+  {tab.label}
+  {#if tab.count !== undefined}
+    <!-- text-xs, not 10px: the count was the one text on a measured
+         page under the 12px floor, and it is the one figure a tab
+         carries. The active tint is the 10 percent every brand chip
+         uses: at 40 percent it dragged the ground toward the text and
+         the count read 3.28:1. -->
+    <span
+      class="ms-1.5 inline-flex items-center justify-center min-w-4.5 h-4.5 px-1
+        rounded-full text-xs font-semibold
+        {active === tab.id ? 'bg-brand/10 text-brand' : 'bg-surface-2 text-faint'}"
+    >
+      {tab.count}
+    </span>
+  {/if}
+{/snippet}
