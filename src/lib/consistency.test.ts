@@ -349,14 +349,19 @@ function iconsOffLadder(src: string): string[] {
 }
 
 /**
- * Every import of the lucide package root that survives compilation. Only an
- * `import type` is erased whole. A type specifier inside a value import still
- * leaves the import behind, because the kit compiles with verbatim module
- * syntax.
+ * Every import or re-export of the lucide package root that survives
+ * compilation. Only an `import type` or `export type` is erased whole. A type
+ * specifier inside a value import still leaves the import behind, because the
+ * kit compiles with verbatim module syntax, and so does a bare or a dynamic
+ * import.
  */
 function lucideRootImports(src: string): string[] {
-  return [...src.matchAll(/import\s+([^'";]*?)\s*from\s*['"]@lucide\/svelte['"]/g)]
-    .map(([, clause]) => clause.replace(/\s+/g, ' ').trim())
+  return [
+    ...src.matchAll(
+      /\b(?:import|export)\s+([^'";]*?)\s*from\s*['"]@lucide\/svelte['"]|\bimport\s*\(?\s*['"]@lucide\/svelte['"]/g,
+    ),
+  ]
+    .map(([all, clause]) => (clause === undefined ? all : clause).replace(/\s+/g, ' ').trim())
     .filter((clause) => !clause.startsWith('type '));
 }
 
@@ -461,6 +466,11 @@ describe('component consistency', () => {
       `  import * as icons from '@lucide/svelte';`,
       `  import type { Icon } from '@lucide/svelte';`,
       `  import Check from '@lucide/svelte/icons/check';`,
+      `  export { Plus } from '@lucide/svelte';`,
+      `  export * from '@lucide/svelte';`,
+      `  export type { IconProps as Props } from '@lucide/svelte';`,
+      `  import '@lucide/svelte';`,
+      `  const lazy = () => import('@lucide/svelte');`,
       `</script>`,
     ].join('\n');
     expect(lucideRootImports(fixture)).toEqual([
@@ -468,6 +478,10 @@ describe('component consistency', () => {
       '{ Eye, EyeOff, }',
       '{ type IconProps }',
       '* as icons',
+      '{ Plus }',
+      '*',
+      "import '@lucide/svelte'",
+      "import('@lucide/svelte'",
     ]);
   });
 
