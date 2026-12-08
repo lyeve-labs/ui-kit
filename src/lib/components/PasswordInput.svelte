@@ -2,7 +2,8 @@
   import FieldMessage from '../internal/FieldMessage.svelte';
   import FieldLabel from '../internal/FieldLabel.svelte';
   import { assistField } from '../internal/assist.svelte.js';
-  import { Eye, EyeOff } from '@lucide/svelte';
+  import Eye from '@lucide/svelte/icons/eye';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
   import { HIT_AREA_POSITIONED } from '../internal/touch.js';
   import { CONTROL_BASE, FIELD_WRAP, controlBorder, describedBy } from '../internal/field.js';
 

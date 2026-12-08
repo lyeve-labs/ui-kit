@@ -30,7 +30,7 @@
   import FieldLabel from '../internal/FieldLabel.svelte';
   import AssistRow from '../internal/AssistRow.svelte';
   import { assistField } from '../internal/assist.svelte.js';
-  import { ChevronDown } from '@lucide/svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   /**
    * A select: a listbox the kit draws, never the browser's own.
    *

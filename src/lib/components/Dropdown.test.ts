@@ -1,4 +1,4 @@
-import { Settings } from '@lucide/svelte';
+import Settings from '@lucide/svelte/icons/settings';
 import { fireEvent, render } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';

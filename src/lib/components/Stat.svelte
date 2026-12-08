@@ -7,7 +7,9 @@
    * bare div at body size. `size`, `tone` and `mono` are what let both of them
    * use this one instead.
    */
-  import { ArrowDown, ArrowRight, ArrowUp } from '@lucide/svelte';
+  import ArrowDown from '@lucide/svelte/icons/arrow-down';
+  import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import type { StatusTone } from '../internal/tone.js';
   import { CARD_PAD, CARD_SURFACE } from '../internal/layout.js';
 

@@ -1,5 +1,5 @@
 import { render } from '@testing-library/svelte';
-import { Settings } from '@lucide/svelte';
+import Settings from '@lucide/svelte/icons/settings';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import Panel from './Panel.svelte';

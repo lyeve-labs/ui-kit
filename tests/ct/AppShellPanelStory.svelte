@@ -2,7 +2,8 @@
   // The shell with a docked side panel, as a console mounts it: the panel's
   // open state comes either from the props or from a choice the page reads
   // back after mount, such as one kept in storage.
-  import { Database, LayoutDashboard } from '@lucide/svelte';
+  import Database from '@lucide/svelte/icons/database';
+  import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
   import AppShell from '../../src/lib/components/AppShell.svelte';
   import SidebarNav from '../../src/lib/components/SidebarNav.svelte';
   import type { NavTree } from '../../src/lib/internal/nav-tree.js';

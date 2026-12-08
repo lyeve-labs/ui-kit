@@ -19,7 +19,7 @@
    * so a page that renders its own keeps it.
    */
   import type { Snippet } from 'svelte';
-  import { ArrowLeft } from '@lucide/svelte';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import { getDocumentTitleFormat } from '../internal/document-title.js';
   import { safeHref } from '../internal/href.js';
   import { PAGE_PAD, PAGE_STACK, PAGE_WIDTH, type PageWidth } from '../internal/layout.js';

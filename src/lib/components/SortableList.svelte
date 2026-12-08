@@ -45,7 +45,7 @@
    * caller that changes `items` mid-drag still moves the row that was lifted,
    * and removing that row ends the drag.
    */
-  import { GripVertical } from '@lucide/svelte';
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import { tick, type Snippet } from 'svelte';
   import * as motion from '../motion.js';
   import { cn } from '../utils/cn.js';

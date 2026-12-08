@@ -1,12 +1,10 @@
 <script lang="ts">
-  import {
-    Lock,
-    LockOpen,
-    PanelLeftClose,
-    PanelLeftOpen,
-    PanelRightClose,
-    PanelRightOpen,
-  } from '@lucide/svelte';
+  import Lock from '@lucide/svelte/icons/lock';
+  import LockOpen from '@lucide/svelte/icons/lock-open';
+  import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
+  import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
+  import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
+  import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
   import { tick, untrack, type Snippet } from 'svelte';
   import Button from './Button.svelte';
   import SectionHeading from './SectionHeading.svelte';

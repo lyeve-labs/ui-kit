@@ -12,7 +12,7 @@
    * and Escape and Tab both close and hand focus back to the trigger.
    */
   import type { Component, Snippet } from 'svelte';
-  import { Check } from '@lucide/svelte';
+  import Check from '@lucide/svelte/icons/check';
   import { TOUCH_GROW } from '../internal/touch.js';
   import { PANEL_LIST, PANEL_SURFACE, dismissOnOutside, placePanel } from '../internal/panel.js';
   import * as motion from '../motion.js';

@@ -44,7 +44,9 @@
    * reader announce the page name twice.
    */
   import { untrack, type Snippet } from 'svelte';
-  import { Menu, PanelLeft, PanelLeftClose } from '@lucide/svelte';
+  import Menu from '@lucide/svelte/icons/menu';
+  import PanelLeft from '@lucide/svelte/icons/panel-left';
+  import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
   import OverlayHeader from '../internal/OverlayHeader.svelte';
   import {
     clampWidth,

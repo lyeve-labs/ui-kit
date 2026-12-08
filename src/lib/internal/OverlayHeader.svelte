@@ -1,6 +1,6 @@
 <script lang="ts">
   /** The title row Modal and Drawer share: the heading, its description and the close button. */
-  import { X } from '@lucide/svelte';
+  import X from '@lucide/svelte/icons/x';
   import { HIT_AREA } from './touch.js';
 
   interface Props {

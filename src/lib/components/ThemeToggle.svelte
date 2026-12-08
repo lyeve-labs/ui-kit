@@ -14,7 +14,9 @@
    * as well as the action, because with three states the action no longer
    * implies the state.
    */
-  import { Monitor, Moon, Sun } from '@lucide/svelte';
+  import Monitor from '@lucide/svelte/icons/monitor';
+  import Moon from '@lucide/svelte/icons/moon';
+  import Sun from '@lucide/svelte/icons/sun';
   import Button from './Button.svelte';
   import {
     THEME_PREFERENCES,
