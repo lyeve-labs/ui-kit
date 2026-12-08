@@ -44,3 +44,24 @@ test('fades the bar out rather than removing it at once', async ({ mount, page }
 
   await expect(bar).toHaveCount(0);
 });
+
+test('removes the bar when its frame is hidden mid fade out', async ({ mount, page }) => {
+  await mount(RouteProgressStory);
+  await styleWithKit(page, 'dark', sources);
+  await expect(page.getByRole('progressbar', { name: 'Loading the page' })).toBeVisible();
+  const frame = page.getByTestId('route-progress');
+  await expect.poll(() => frame.evaluate((el) => el.getAnimations().length)).toBe(0);
+
+  // Printing, or a class that hides the frame at some width, cancels the fade
+  // out, and no transitionend follows a canceled transition.
+  await page.evaluate(async () => {
+    const el = document.querySelector<HTMLElement>('[data-testid="route-progress"]')!;
+    const started = new Promise<void>((done) =>
+      el.addEventListener('transitionstart', (e) => e.propertyName === 'visibility' && done()),
+    );
+    document.querySelector<HTMLButtonElement>('button')!.click();
+    await started;
+    el.style.display = 'none';
+  });
+  await expect(page.locator('[data-testid="route-progress"] [role="progressbar"]')).toHaveCount(0);
+});

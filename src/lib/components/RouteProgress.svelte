@@ -41,10 +41,11 @@
   });
 
   // Visibility flips at the end of the fade, so its transitionend is the one
-  // that means the frame is gone. A canceled transition is not settled: a fade
-  // in reversed halfway cancels, and the frame is still on screen then. The
-  // fade in's own end can arrive just after the navigation ends, while the
-  // fade out plays, so the computed visibility decides rather than the event.
+  // that means the frame is gone. A fade in reversed halfway cancels while the
+  // frame is still on screen, and a frame hidden mid fade out (printing, or a
+  // class that hides it at some width) cancels with no end to follow, so both
+  // events come here. The fade in's own end can arrive while the fade out
+  // plays, so the computed visibility decides rather than the event.
   function settled(e: TransitionEvent) {
     const frame = e.currentTarget as HTMLElement;
     if (
@@ -73,6 +74,7 @@
   data-print="hide"
   data-testid="route-progress"
   ontransitionend={settled}
+  ontransitioncancel={settled}
 >
   {#if mounted}
     <Progress indeterminate size="xs" {label} class="[&>:not([role=progressbar])]:sr-only" />
