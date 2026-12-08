@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import MultiSelect from '../../src/lib/components/MultiSelect.svelte';
 import { styleWithKit } from './kit-css.js';
-import { pauseOnStart, pauseWhen, playing, resume, settled } from './motion.js';
+import { holdAt, pauseOnStart, pauseWhen, playing, resume, settled } from './motion.js';
 
 const sources = [
   fileURLToPath(new URL('../../src/lib/components/MultiSelect.svelte', import.meta.url)),
@@ -64,4 +64,36 @@ test('a chosen value arrives as a chip that fades in on the base rung', async ({
   const [enter] = await playing(chip);
   expect([enter.duration, enter.properties, enter.from.opacity]).toEqual([200, ['opacity'], '0']);
   await resume(field);
+});
+
+test('a chip removed while it still closes an earlier gap leaves the flow at once', async ({
+  mount,
+  page,
+}) => {
+  await mount(MultiSelect, {
+    props: { label: 'Tags', options, value: ['a', 'b', 'c'] },
+  });
+  await styleWithKit(page, 'dark', sources);
+  const chip = (name: string) => page.getByLabel(`Remove ${name}`).locator('..');
+  const field = page.locator('body');
+  for (const name of ['Alpha', 'Beta', 'Gamma']) await settled(chip(name));
+  const left = (name: string) => chip(name).evaluate((el) => (el as HTMLElement).offsetLeft);
+  const first = await left('Alpha');
+
+  await pauseOnStart(page);
+  await page.getByLabel('Remove Alpha').click();
+  await pauseWhen(field, 3);
+  // 50ms into Beta's 200ms move toward the place Alpha left.
+  await holdAt(field, 0.25);
+  await page.getByLabel('Remove Beta').dispatchEvent('click');
+
+  // A leaving chip that kept its room held Gamma one place short until its
+  // fade ended, and Gamma then jumped. Out of the flow, it lets Gamma's own
+  // move carry it straight to the first place.
+  await expect
+    .poll(() => chip('Beta').evaluate((el) => getComputedStyle(el).position))
+    .toBe('absolute');
+  expect(await left('Gamma')).toBe(first);
+  await resume(field);
+  await expect(page.getByLabel('Remove Beta')).toHaveCount(0);
 });

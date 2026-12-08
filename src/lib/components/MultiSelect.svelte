@@ -151,8 +151,17 @@
     onchange?.(value);
   }
 
-  function remove(v: string): void {
+  function remove(v: string, chip: Element | null): void {
     if (disabled) return;
+    // Svelte takes a leaving chip out of the flow only once nothing animates
+    // on it. A chip still closing the gap an earlier removal left would hold
+    // its room through its whole exit, and the chips after it would jump up
+    // when it went. Its move ends at the place it was going, and its fade, if
+    // it is still arriving, is left for the exit to reverse.
+    for (const a of chip?.getAnimations?.() ?? []) {
+      const frames = (a.effect as KeyframeEffect | null)?.getKeyframes() ?? [];
+      if (!frames.some((frame) => 'opacity' in frame)) a.cancel();
+    }
     value = value.filter((x) => x !== v);
     onchange?.(value);
     // The pressed button leaves with its chip, and focus would fall to the
@@ -300,7 +309,7 @@
             tabindex={disabled ? -1 : undefined}
             onclick={(event) => {
               event.stopPropagation();
-              remove(option.value);
+              remove(option.value, event.currentTarget.parentElement);
             }}
             class="{HIT_AREA} -m-1.5 p-1.5 transition-colors not-disabled:not-aria-disabled:hover:text-brand-light"
           >
