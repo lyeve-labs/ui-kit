@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { fitOverlay, OVERLAY_WIDTH, type OverlaySize } from '../internal/layout.js';
-  import { measureFields, overlay, OVERLAY_FOOTER } from '../internal/overlay.js';
+  import { closeOnEscape, measureFields, overlay, OVERLAY_FOOTER } from '../internal/overlay.js';
   import OverlayHeader from '../internal/OverlayHeader.svelte';
   import * as motion from '../motion.js';
 
@@ -60,15 +60,11 @@
     onclose?.();
   }
 
-  function onkeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      close();
-    }
-  }
+  $effect(() => {
+    if (!open) return;
+    return closeOnEscape(close);
+  });
 </script>
-
-<svelte:window onkeydown={open ? onkeydown : undefined} />
 
 {#if open}
   <div

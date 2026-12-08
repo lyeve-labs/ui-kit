@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `StepIndicator` marks the step in progress with `aria-current="step"`, and a finished step says it is done in text a screen reader reads. Before, where the reader stood showed only in color, and a finished step read as its label alone.
+- One Escape on a `Modal` opened over an open `Drawer` closes only the `Modal`. Both listened on the window, so the same key also closed the `Drawer` underneath and the form it held. Only the newest open `Modal` or `Drawer` now takes Escape.
 - A field inside `FormAssist` no longer jumps 7px down when a suggestion arrives and back up when it is accepted or rejected. The accept and reject buttons were taller than the label line they sit in, and now take no more room than it. Under a finger they still open the row to the control height.
 
 ## [0.65.1] - 2026-12-01
