@@ -85,6 +85,8 @@ test('a chip removed while it still closes an earlier gap leaves the flow at onc
   await pauseWhen(field, 3);
   // 50ms into Beta's 200ms move toward the place Alpha left.
   await holdAt(field, 0.25);
+  const drawn = () => chip('Beta').evaluate((el) => el.getBoundingClientRect().left);
+  const before = await drawn();
   await page.getByLabel('Remove Beta').dispatchEvent('click');
 
   // A leaving chip that kept its room held Gamma one place short until its
@@ -94,6 +96,9 @@ test('a chip removed while it still closes an earlier gap leaves the flow at onc
     .poll(() => chip('Beta').evaluate((el) => getComputedStyle(el).position))
     .toBe('absolute');
   expect(await left('Gamma')).toBe(first);
+  // It fades from the place it is drawn, not from the end of the slide it
+  // was cut off from.
+  expect(Math.abs((await drawn()) - before)).toBeLessThan(2);
   await resume(field);
   await expect(page.getByLabel('Remove Beta')).toHaveCount(0);
 });

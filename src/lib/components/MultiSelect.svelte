@@ -156,11 +156,14 @@
     // Svelte takes a leaving chip out of the flow only once nothing animates
     // on it. A chip still closing the gap an earlier removal left would hold
     // its room through its whole exit, and the chips after it would jump up
-    // when it went. Its move ends at the place it was going, and its fade, if
-    // it is still arriving, is left for the exit to reverse.
+    // when it went. Its move stops where it is drawn, kept as its own style so
+    // it fades from there. Its fade, if it is still arriving, is left for the
+    // exit to reverse, and such a chip keeps its room.
     for (const a of chip?.getAnimations?.() ?? []) {
       const frames = (a.effect as KeyframeEffect | null)?.getKeyframes() ?? [];
-      if (!frames.some((frame) => 'opacity' in frame)) a.cancel();
+      if (frames.some((frame) => 'opacity' in frame)) continue;
+      a.commitStyles();
+      a.cancel();
     }
     value = value.filter((x) => x !== v);
     onchange?.(value);
