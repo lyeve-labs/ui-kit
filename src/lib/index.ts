@@ -132,6 +132,7 @@ export { default as Badge } from './components/Badge.svelte';
 export { default as Tag } from './components/Tag.svelte';
 export { default as Indicator } from './components/Indicator.svelte';
 export { default as Progress } from './components/Progress.svelte';
+export { default as RouteProgress } from './components/RouteProgress.svelte';
 export { default as Spinner } from './components/Spinner.svelte';
 export { default as Skeleton } from './components/Skeleton.svelte';
 export { default as EmptyState } from './components/EmptyState.svelte';

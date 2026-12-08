@@ -84,6 +84,7 @@ const COMPONENTS = [
   'Tag',
   'Indicator',
   'Progress',
+  'RouteProgress',
   'Spinner',
   'Skeleton',
   'EmptyState',
