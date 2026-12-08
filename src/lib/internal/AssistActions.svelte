@@ -44,7 +44,8 @@
 <!-- The buttons are 27px in a 20px label line. Pulled in by 4px above and
      below they take no more room than the line, so the control under the
      label stays put when a suggestion arrives and when it is decided. Under a
-     finger they still open the row to the control height. -->
+     finger they grow to the control height, which a field's label line in a
+     FormAssist already holds. -->
 <span class="ms-auto -my-1 flex shrink-0 items-center gap-0.5 coarse:my-0">
   <button
     type="button"

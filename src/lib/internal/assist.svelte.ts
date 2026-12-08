@@ -87,6 +87,11 @@ export interface AssistField {
   /** The field holds a suggestion the person has not reviewed. */
   readonly pending: boolean;
   /**
+   * The field sits in a FormAssist, so a suggestion may arrive. Its label
+   * line keeps room for the accept and reject buttons before they appear.
+   */
+  readonly assisted: boolean;
+  /**
    * Draw the control in the suggested tone. True while the field is pending,
    * and on an option inside a group that is.
    */
@@ -226,6 +231,7 @@ function holds(kind: AssistKind, value: AssistValue, options: readonly AssistOpt
 
 const INERT: AssistField = {
   pending: false,
+  assisted: false,
   suggested: false,
   label: '',
   accept() {},
@@ -261,6 +267,10 @@ class FieldEntry implements AssistField {
 
   get pending(): boolean {
     return this.#pending;
+  }
+
+  get assisted(): boolean {
+    return true;
   }
 
   get edited(): boolean {
@@ -386,6 +396,9 @@ class Nested implements AssistField {
     this.#owner = owner;
   }
   get pending() {
+    return false;
+  }
+  get assisted() {
     return false;
   }
   get suggested() {

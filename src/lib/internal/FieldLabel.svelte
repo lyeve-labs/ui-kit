@@ -74,10 +74,12 @@
        reached. Inside a visually hidden legend they would take focus unseen. -->
   <legend {id} class={cls}><span id={nameId}>{@render content()}</span></legend>
   <AssistActions field={assist} />
-{:else if tag === 'legend' && pending && assist}
-  <legend {id} class="{cls} flex w-full items-center gap-2">
-    <span id={nameId}>{@render content()}</span>
-    <AssistActions field={assist} />
+{:else if tag === 'legend' && assist?.assisted && !hidden}
+  <!-- Held at the control height under a finger from the start, as a field's
+       label line is, so the buttons arriving move nothing below. -->
+  <legend {id} class="{cls} flex w-full items-center gap-2 coarse:min-h-control">
+    <span id={pending ? nameId : undefined}>{@render content()}</span>
+    {#if pending}<AssistActions field={assist} />{/if}
   </legend>
 {:else if tag === 'legend'}
   <legend {id} class={cls}>{@render content()}</legend>
