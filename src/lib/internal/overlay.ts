@@ -44,6 +44,36 @@ export function unlockBodyScroll(): void {
   }
 }
 
+/**
+ * The close of every open Modal and Drawer, the newest last. Each listened for
+ * Escape on the window itself, and stopping the event in one handler does not
+ * stop another on the same target, so one Escape on a Modal opened over a
+ * Drawer closed the Drawer and the form it held. Only the newest one closes.
+ */
+const escapes: (() => void)[] = [];
+
+function onEscape(e: KeyboardEvent): void {
+  if (e.key !== 'Escape') return;
+  const close = escapes[escapes.length - 1];
+  if (close === undefined) return;
+  e.stopPropagation();
+  close();
+}
+
+/**
+ * Closes the overlay on Escape while it is the newest one open. Call it from
+ * an effect while the overlay is open, and return what it returns.
+ */
+export function closeOnEscape(close: () => void): () => void {
+  escapes.push(close);
+  if (escapes.length === 1) window.addEventListener('keydown', onEscape);
+  return () => {
+    const at = escapes.lastIndexOf(close);
+    if (at !== -1) escapes.splice(at, 1);
+    if (escapes.length === 0) window.removeEventListener('keydown', onEscape);
+  };
+}
+
 function focusable(node: HTMLElement): HTMLElement[] {
   return [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el === document.activeElement,

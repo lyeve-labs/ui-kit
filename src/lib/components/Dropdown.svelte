@@ -44,10 +44,32 @@
     /** Which edge of the trigger the menu lines up with. */
     align?: 'left' | 'right';
     class?: string;
-    trigger: Snippet<[{ open: boolean; toggle: () => void }]>;
+    /**
+     * Renders the control that opens the menu. Spread `attrs` on it, so a
+     * screen reader announces a menu button, whether the menu is open and
+     * which menu it opens.
+     */
+    trigger: Snippet<[{ open: boolean; toggle: () => void; attrs: TriggerAttrs }]>;
   } = $props();
 
   let open = $state(false);
+
+  type TriggerAttrs = {
+    'aria-haspopup': 'menu';
+    'aria-expanded': boolean;
+    'aria-controls': string | undefined;
+  };
+
+  const uid = $props.id();
+  const menuId = `${uid}-menu`;
+  // aria-controls names the menu only while it is mounted. An idref to an
+  // element that is not on the page points a screen reader at nothing.
+  const attrs: TriggerAttrs = $derived({
+    'aria-haspopup': 'menu',
+    'aria-expanded': open,
+    'aria-controls': open ? menuId : undefined,
+  });
+
   let containerEl: HTMLDivElement | undefined = $state();
   let menuEl: HTMLDivElement | undefined = $state();
   /** The item focus is resting on. Indexes `items`, disabled rows included. */
@@ -242,7 +264,7 @@
   use:dismissOnOutside={{ open, onoutside: closeMenu, onescape: closeAndReturn }}
   class="relative inline-block {cls}"
 >
-  {@render trigger({ open, toggle })}
+  {@render trigger({ open, toggle, attrs })}
 
   {#if open}
     <!--
@@ -254,6 +276,7 @@
     -->
     <div
       bind:this={menuEl}
+      id={menuId}
       role="menu"
       use:placePanel
       transition:motion.popover|global

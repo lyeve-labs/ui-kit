@@ -616,8 +616,8 @@ palettes. A `Dropdown` item with `checked` is a `menuitemcheckbox` with
     <Bold size={14} />
   </Button>
   <Dropdown items={[{ label: 'Wrap lines', checked: wrap, onclick: toggleWrap }]}>
-    {#snippet trigger({ toggle })}
-      <Button variant="ghost" size="sm" onclick={toggle}>More</Button>
+    {#snippet trigger({ toggle, attrs })}
+      <Button variant="ghost" size="sm" {...attrs} onclick={toggle}>More</Button>
     {/snippet}
   </Dropdown>
 </Toolbar>

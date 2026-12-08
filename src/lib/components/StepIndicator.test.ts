@@ -39,4 +39,22 @@ describe('StepIndicator', () => {
       unmount();
     }
   });
+
+  for (const orientation of ['horizontal', 'vertical'] as const) {
+    it(`marks the step in progress for a screen reader, ${orientation}`, () => {
+      const { container } = render(StepIndicator, { props: { steps, current: 2, orientation } });
+      const marked = container.querySelectorAll('[aria-current]');
+      expect(marked).toHaveLength(1);
+      expect(marked[0].getAttribute('aria-current')).toBe('step');
+      expect(marked[0].textContent).toContain('Profile');
+    });
+
+    it(`names a finished step as done in text a screen reader reads, ${orientation}`, () => {
+      const { container } = render(StepIndicator, { props: { steps, current: 2, orientation } });
+      const [first, second] = container.querySelectorAll('li');
+      // The check is drawn aria-hidden, so the word has to be in the text.
+      expect(first.textContent).toMatch(/\bdone\b/i);
+      expect(second.textContent).not.toMatch(/\bdone\b/i);
+    });
+  }
 });
