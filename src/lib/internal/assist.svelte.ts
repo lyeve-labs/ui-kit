@@ -87,8 +87,9 @@ export interface AssistField {
   /** The field holds a suggestion the person has not reviewed. */
   readonly pending: boolean;
   /**
-   * The field sits in a FormAssist, so a suggestion may arrive. Its label
-   * line keeps room for the accept and reject buttons before they appear.
+   * The field sits in a FormAssist and is not withheld, so a suggestion may
+   * arrive. Its label line keeps room for the accept and reject buttons
+   * before they appear.
    */
   readonly assisted: boolean;
   /**
@@ -270,7 +271,7 @@ class FieldEntry implements AssistField {
   }
 
   get assisted(): boolean {
-    return true;
+    return !this.withheld;
   }
 
   get edited(): boolean {

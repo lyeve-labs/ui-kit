@@ -254,6 +254,24 @@ describe('each control inside a FormAssist', () => {
     }
   });
 
+  it('holds no touch-height label line for a field no suggestion can reach', () => {
+    // The line is held for the accept and reject buttons. A withheld field
+    // never shows them, so under a finger its label line would grow for
+    // nothing.
+    const held = (props: Record<string, unknown>) => {
+      const { container, unmount } = render(AssistOne, {
+        props: { control: Input, props: { name: 'field', label: 'Field', ...props } },
+      });
+      const line = container.querySelector('label')?.parentElement;
+      const holds = line?.className.includes('coarse:min-h-control') === true;
+      unmount();
+      return holds;
+    };
+    expect(held({})).toBe(true);
+    expect(held({ noAI: true })).toBe(false);
+    expect(held({ type: 'password' })).toBe(false);
+  });
+
   it('registers nothing for a control with no name', () => {
     render(AssistOne, { props: { control: Input, props: { label: 'Field' } } });
     expect(controller().describe()).toEqual([]);
