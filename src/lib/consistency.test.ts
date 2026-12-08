@@ -358,7 +358,7 @@ function iconsOffLadder(src: string): string[] {
 function lucideRootImports(src: string): string[] {
   return [
     ...src.matchAll(
-      /\b(?:import|export)\s+([^'";]*?)\s*from\s*['"]@lucide\/svelte['"]|\bimport\s*\(?\s*['"]@lucide\/svelte['"]/g,
+      /\b(?:import|export)\s+([^'";]*?)\s*from\s*['"]@lucide\/svelte(?:\/icons(?:\/index)?)?['"]|\bimport\s*\(?\s*['"]@lucide\/svelte(?:\/icons(?:\/index)?)?['"]/g,
     ),
   ]
     .map(([all, clause]) => (clause === undefined ? all : clause).replace(/\s+/g, ' ').trim())
@@ -458,6 +458,8 @@ describe('component consistency', () => {
     const fixture = [
       `<script lang="ts">`,
       `  import { X } from '@lucide/svelte';`,
+      `  import { Trash2 } from '@lucide/svelte/icons';`,
+      `  import { Copy } from "@lucide/svelte/icons/index";`,
       `  import {`,
       `    Eye,`,
       `    EyeOff,`,
@@ -466,6 +468,7 @@ describe('component consistency', () => {
       `  import * as icons from '@lucide/svelte';`,
       `  import type { Icon } from '@lucide/svelte';`,
       `  import Check from '@lucide/svelte/icons/check';`,
+      `  import Trash from '@lucide/svelte/icons/trash-2';`,
       `  export { Plus } from '@lucide/svelte';`,
       `  export * from '@lucide/svelte';`,
       `  export type { IconProps as Props } from '@lucide/svelte';`,
@@ -475,6 +478,8 @@ describe('component consistency', () => {
     ].join('\n');
     expect(lucideRootImports(fixture)).toEqual([
       '{ X }',
+      '{ Trash2 }',
+      '{ Copy }',
       '{ Eye, EyeOff, }',
       '{ type IconProps }',
       '* as icons',
