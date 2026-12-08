@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `Dropdown` trigger snippet receives `attrs` to spread on the control that opens the menu: `aria-haspopup="menu"`, `aria-expanded`, and `aria-controls` naming the menu while it is open. A trigger that spreads them is announced as a menu button without writing the attributes itself.
 - `Tabs` takes an `href` on each item, for a strip whose tabs each open a page. With an `href` on every item the tabs render as links inside a `nav`, the open page carries `aria-current="page"`, and no tab role is drawn, because no panel belongs to a link. The strip then works before any script has loaded, and a middle click opens a page in a new tab. Every link stays in the tab order, and the arrow keys still move along the strip. A strip of links requires `label`, which names the `nav`, and `onchange` is optional there and never called, because the page a link opens reports the choice. A strip of buttons still requires `onchange`, and the type check refuses one without it. A strip that mixes links and buttons is refused, as `FilterChips` and `SegmentedControl` refuse one. In the button form `label` now names the tablist, and the markup is otherwise unchanged. Items typed `{ href?: string }[]` now fail the type check, where they passed before. Type them with `href: string` for a strip of links, or with no `href` for a strip of buttons.
 
 ### Fixed
