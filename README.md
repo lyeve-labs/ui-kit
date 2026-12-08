@@ -175,7 +175,9 @@ script.
 
 To keep the first paint in the reader's theme, inline the output of
 `themeBootScript()` from `@lyeve-labs/ui-kit` in the `<head>` of your
-`app.html`, before any stylesheet.
+`app.html`, before any stylesheet. Put a `<meta name="theme-color">` above
+it: the script paints it with the theme's ink and repaints it whenever the
+theme changes, so the browser chrome matches the page.
 
 To match your own brand, override individual tokens after the import, once
 for each theme. The `@theme` block sets the dark palette. The
