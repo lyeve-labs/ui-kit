@@ -11,7 +11,7 @@
 
 <kbd
   class="inline-flex items-center justify-center rounded border border-line bg-surface-2
-    px-1.5 py-0.5 font-mono text-[11px] text-muted
+    px-1.5 py-0.5 font-mono text-xs text-muted
     shadow-[inset_0_-1px_0] shadow-line {cls}"
 >
   {@render children()}

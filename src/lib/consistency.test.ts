@@ -430,6 +430,22 @@ describe('component consistency', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('draws no text under the 12px floor of the type scale', () => {
+    // text-xs is the smallest step of the scale. A raw size under it drew the
+    // FilterChips count at 10px beside a Tabs count of the same figure at 12px,
+    // and small faint text is the hardest on the page to read. A size kept on
+    // purpose goes in FLOOR_ALLOWED with its reason.
+    const FLOOR_ALLOWED: Record<string, string> = {};
+    const RAW = /\btext-\[(\d*\.?\d+)(px|rem)\]/g;
+    const offenders = files.flatMap((f) =>
+      [...code(f.src).matchAll(RAW)]
+        .filter(([, n, unit]) => Number(n) * (unit === 'rem' ? 16 : 1) < 12)
+        .map(([cls]) => `${f.name}: ${cls}`)
+        .filter((entry) => !(entry in FLOOR_ALLOWED)),
+    );
+    expect(offenders).toEqual([]);
+  });
+
   it('states the control height as a token, not as a literal', () => {
     // h-9 (36px) against the 38px every other control resolved to is what made
     // a NumberInput sit two pixels short of the Input beside it.

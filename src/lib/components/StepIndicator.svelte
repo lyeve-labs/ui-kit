@@ -95,7 +95,7 @@
             ></div>
           </div>
           <div class="mt-2 px-1 text-center">
-            {@render caption(step, idx, 'text-xs', 'text-[10px]')}
+            {@render caption(step, idx, 'text-xs', 'text-xs')}
           </div>
         </li>
       {/each}

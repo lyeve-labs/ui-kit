@@ -315,7 +315,7 @@
           <!-- Weekday labels -->
           <div class="grid grid-cols-7 mb-1">
             {#each WEEKDAYS as wd (wd)}
-              <span class="text-center text-[0.65rem] font-medium text-faint py-1">{wd}</span>
+              <span class="text-center text-xs font-medium text-faint py-1">{wd}</span>
             {/each}
           </div>
 

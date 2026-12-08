@@ -489,7 +489,7 @@
                 ></span>
               {/each}
             </div>
-            <div class="relative mt-2 h-4 text-[10px] text-muted">
+            <div class="relative mt-2 h-4 text-xs text-muted">
               {#each rungs as r (r.plugins)}
                 <span
                   class="absolute -translate-x-1/2 whitespace-nowrap tabular-nums"
