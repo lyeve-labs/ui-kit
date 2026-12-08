@@ -3,7 +3,8 @@
   import FieldLabel from '../internal/FieldLabel.svelte';
   import AssistRow from '../internal/AssistRow.svelte';
   import { assistField } from '../internal/assist.svelte.js';
-  import { ChevronLeft, ChevronRight } from '@lucide/svelte';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { HIT_AREA } from '../internal/touch.js';
   import {
     ASSIST_WRAP,

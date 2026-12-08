@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { X } from '@lucide/svelte';
+  import X from '@lucide/svelte/icons/x';
   import Badge from './Badge.svelte';
   import Button from './Button.svelte';
   import FilterChips from './FilterChips.svelte';

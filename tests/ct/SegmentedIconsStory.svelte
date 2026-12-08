@@ -1,7 +1,10 @@
 <script lang="ts">
   // The width switch of a page editor's top bar: four widths drawn as icons,
   // one marked for a style the selected block holds at that width.
-  import { Monitor, MoveHorizontal, Smartphone, Tablet } from '@lucide/svelte';
+  import Monitor from '@lucide/svelte/icons/monitor';
+  import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
+  import Smartphone from '@lucide/svelte/icons/smartphone';
+  import Tablet from '@lucide/svelte/icons/tablet';
   import SegmentedControl from '../../src/lib/components/SegmentedControl.svelte';
 
   let { size = 'sm' }: { size?: 'sm' | 'md' } = $props();

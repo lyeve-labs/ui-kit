@@ -7,7 +7,8 @@
    * control below. Once a button acts it leaves the page, so focus moves to
    * the field it decided rather than falling back to the document.
    */
-  import { Check, X } from '@lucide/svelte';
+  import Check from '@lucide/svelte/icons/check';
+  import X from '@lucide/svelte/icons/x';
   import { tick } from 'svelte';
   import type { AssistField } from './assist.svelte.js';
   import { TOUCH_GROW } from './touch.js';

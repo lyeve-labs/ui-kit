@@ -1,7 +1,7 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
-import { User } from '@lucide/svelte';
+import User from '@lucide/svelte/icons/user';
 import AccountMenu from './AccountMenu.svelte';
 import AccountMenuItem from './AccountMenuItem.svelte';
 

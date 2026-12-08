@@ -23,7 +23,8 @@
    * an address the reader has to check end to end rather than recognize.
    */
   import type { Snippet } from 'svelte';
-  import { Eye, EyeOff } from '@lucide/svelte';
+  import Eye from '@lucide/svelte/icons/eye';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
   import { HIT_AREA } from '../internal/touch.js';
   import { inSentence } from '../internal/words.js';
   import CopyGlyph from '../internal/CopyGlyph.svelte';

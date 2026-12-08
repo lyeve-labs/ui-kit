@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { X } from '@lucide/svelte';
+  import X from '@lucide/svelte/icons/x';
   import type { Snippet } from 'svelte';
   import { HIT_AREA } from '../internal/touch.js';
   import * as motion from '../motion.js';

@@ -5,16 +5,14 @@
   // case can draw it bare or with the classes every console passes. The
   // `sections` variant holds a section with no link of its own and a link
   // that is also a section, with the current page inside the first.
-  import {
-    Blocks,
-    FileCode,
-    FileText,
-    GitCompareArrows,
-    Globe,
-    History,
-    Palette,
-    Settings,
-  } from '@lucide/svelte';
+  import Blocks from '@lucide/svelte/icons/blocks';
+  import FileCode from '@lucide/svelte/icons/file-code';
+  import FileText from '@lucide/svelte/icons/file-text';
+  import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows';
+  import Globe from '@lucide/svelte/icons/globe';
+  import History from '@lucide/svelte/icons/history';
+  import Palette from '@lucide/svelte/icons/palette';
+  import Settings from '@lucide/svelte/icons/settings';
   import AppShell from '../../src/lib/components/AppShell.svelte';
   import Logo from '../../src/lib/components/Logo.svelte';
   import SidebarNav from '../../src/lib/components/SidebarNav.svelte';

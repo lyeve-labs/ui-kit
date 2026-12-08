@@ -2,7 +2,9 @@
   // The shell as a console mounts it: a collapse control in the header, and a
   // page that asks for the rail and puts the header away, as an editor route
   // does.
-  import { Database, LayoutDashboard, Settings } from '@lucide/svelte';
+  import Database from '@lucide/svelte/icons/database';
+  import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
+  import Settings from '@lucide/svelte/icons/settings';
   import AppShell from '../../src/lib/components/AppShell.svelte';
   import SidebarNav from '../../src/lib/components/SidebarNav.svelte';
   import type { NavTree } from '../../src/lib/internal/nav-tree.js';

@@ -349,6 +349,23 @@ function iconsOffLadder(src: string): string[] {
 }
 
 /**
+ * Every import or re-export of the lucide package root that survives
+ * compilation. Only an `import type` or `export type` is erased whole. A type
+ * specifier inside a value import still leaves the import behind, because the
+ * kit compiles with verbatim module syntax, and so does a bare or a dynamic
+ * import.
+ */
+function lucideRootImports(src: string): string[] {
+  return [
+    ...src.matchAll(
+      /\b(?:import|export)\s+([^'";]*?)\s*from\s*['"]@lucide\/svelte['"]|\bimport\s*\(?\s*['"]@lucide\/svelte['"]/g,
+    ),
+  ]
+    .map(([all, clause]) => (clause === undefined ? all : clause).replace(/\s+/g, ' ').trim())
+    .filter((clause) => !clause.startsWith('type '));
+}
+
+/**
  * The top-level elements of a component that do not leave through a preset.
  * A component that dismisses itself takes those elements off the screen, so
  * each one owes the exit, and a preset elsewhere in the file plays nothing
@@ -421,6 +438,51 @@ describe('component consistency', () => {
     // replaces.
     const offenders = files.flatMap((f) => iconsOffLadder(f.src).map((n) => `${f.name}: ${n}`));
     expect(offenders).toEqual([]);
+  });
+
+  it('imports every lucide icon from its own path, never from the package root', () => {
+    // An import of the root makes a consumer's dev server bundle the whole
+    // icon set before it serves a page. A production build drops the unused
+    // icons, so nothing but the dev server's start shows the cost.
+    const sources = readdirSync(__dirname, { recursive: true, encoding: 'utf8' })
+      .filter((p) => /\.(svelte|ts|js)$/.test(p) && !/\.test\.ts$/.test(p))
+      .map((p) => ({ name: p, src: readFileSync(join(__dirname, p), 'utf8') }));
+    expect(sources.length).toBeGreaterThan(files.length);
+    const offenders = sources.flatMap((f) =>
+      lucideRootImports(f.src).map((c) => `${f.name}: ${c}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('reads a root lucide import in every shape that reaches the bundle', () => {
+    const fixture = [
+      `<script lang="ts">`,
+      `  import { X } from '@lucide/svelte';`,
+      `  import {`,
+      `    Eye,`,
+      `    EyeOff,`,
+      `  } from '@lucide/svelte';`,
+      `  import { type IconProps } from "@lucide/svelte";`,
+      `  import * as icons from '@lucide/svelte';`,
+      `  import type { Icon } from '@lucide/svelte';`,
+      `  import Check from '@lucide/svelte/icons/check';`,
+      `  export { Plus } from '@lucide/svelte';`,
+      `  export * from '@lucide/svelte';`,
+      `  export type { IconProps as Props } from '@lucide/svelte';`,
+      `  import '@lucide/svelte';`,
+      `  const lazy = () => import('@lucide/svelte');`,
+      `</script>`,
+    ].join('\n');
+    expect(lucideRootImports(fixture)).toEqual([
+      '{ X }',
+      '{ Eye, EyeOff, }',
+      '{ type IconProps }',
+      '* as icons',
+      '{ Plus }',
+      '*',
+      "import '@lucide/svelte'",
+      "import('@lucide/svelte'",
+    ]);
   });
 
   it('draws icons as stroked SVG, never as a Unicode character', () => {

@@ -3,7 +3,7 @@
   import FieldLabel from '../internal/FieldLabel.svelte';
   import AssistRow from '../internal/AssistRow.svelte';
   import { assistField } from '../internal/assist.svelte.js';
-  import { X } from '@lucide/svelte';
+  import X from '@lucide/svelte/icons/x';
   import type { ListOption } from '../internal/listbox.svelte.js';
   /**
    * A combobox: type to narrow the list, arrow through what is left, Enter to

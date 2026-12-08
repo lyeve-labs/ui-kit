@@ -4,7 +4,7 @@
    * while `onConfirm` runs. `confirm()` opens it, and Dialog renders it from
    * the entry's meta.
    */
-  import { TriangleAlert } from '@lucide/svelte';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { closeDialog, dismissDialog } from './dialog-manager.svelte';
   import Button from '../Button.svelte';
   import type { DialogEntry } from './types.js';

@@ -3,7 +3,8 @@
   import FieldLabel from '../internal/FieldLabel.svelte';
   import AssistRow from '../internal/AssistRow.svelte';
   import { assistField } from '../internal/assist.svelte.js';
-  import { ChevronDown, X } from '@lucide/svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import X from '@lucide/svelte/icons/x';
   /**
    * Several values from one list, shown as removable chips, with an optional
    * search box in the panel.

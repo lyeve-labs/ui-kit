@@ -4,7 +4,7 @@
    * renders one per entry, so a page opens a dialog with openDialog() or
    * confirm() rather than rendering this.
    */
-  import { X } from '@lucide/svelte';
+  import X from '@lucide/svelte/icons/x';
   import type { Snippet } from 'svelte';
   import type { DialogEntry } from './types.js';
   import { OVERLAY_WIDTH } from '../../internal/layout.js';

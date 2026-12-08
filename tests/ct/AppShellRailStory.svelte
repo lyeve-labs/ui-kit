@@ -1,7 +1,9 @@
 <script lang="ts">
   // The shell at a width where the sidebar is the rail, with a toolbar button
   // at the start of the page, which is where the open column lands.
-  import { Database, LayoutDashboard, Settings } from '@lucide/svelte';
+  import Database from '@lucide/svelte/icons/database';
+  import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
+  import Settings from '@lucide/svelte/icons/settings';
   import AppShell from '../../src/lib/components/AppShell.svelte';
   import Button from '../../src/lib/components/Button.svelte';
   import SidebarNav from '../../src/lib/components/SidebarNav.svelte';

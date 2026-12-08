@@ -264,7 +264,7 @@ describe('CopyButton presentation', () => {
   it('draws its icons as SVG rather than as a Unicode character', () => {
     // A literal check mark renders at whatever weight the reader's font gives
     // it, which sat visibly lighter than every other icon in the library.
-    expect(glyphSource).toContain("from '@lucide/svelte'");
+    expect(glyphSource).toContain("from '@lucide/svelte/icons/");
     expect(source + glyphSource).not.toMatch(/[✓✔×]/);
   });
 

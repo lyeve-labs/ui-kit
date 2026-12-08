@@ -23,7 +23,7 @@
    */
   import type { Snippet } from 'svelte';
   import { TOUCH_GROW } from '../internal/touch.js';
-  import { ChevronDown } from '@lucide/svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import { ROW_CHIP_TONE, type AccentTone } from '../internal/tone.js';
   import { dismissOnOutside } from '../internal/panel.js';
 

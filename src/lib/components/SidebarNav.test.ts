@@ -2,7 +2,9 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FileText, Globe, Settings } from '@lucide/svelte';
+import FileText from '@lucide/svelte/icons/file-text';
+import Globe from '@lucide/svelte/icons/globe';
+import Settings from '@lucide/svelte/icons/settings';
 import SidebarNav from './SidebarNav.svelte';
 import type { NavTree } from '../internal/nav-tree.js';
 

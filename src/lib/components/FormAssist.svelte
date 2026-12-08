@@ -9,7 +9,7 @@
    * refuses to submit, so nothing a person has not reviewed is ever posted.
    */
   import { tick, type Snippet } from 'svelte';
-  import { Sparkles } from '@lucide/svelte';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
   import Button from './Button.svelte';
   import * as motion from '../motion.js';
   import {
