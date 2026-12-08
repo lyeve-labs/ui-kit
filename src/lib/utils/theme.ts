@@ -22,6 +22,8 @@
  * helper here understands.
  */
 
+import { KIT_PALETTES } from './palette.js';
+
 /** What is painted. */
 export type Theme = 'dark' | 'light';
 
@@ -63,25 +65,45 @@ function isPreference(value: unknown): value is ThemePreference {
 /**
  * Inline-script payload that should run *before* the first paint to avoid
  * the flash-of-wrong-theme. Drop the returned string into a `<script>` tag
- * in the `<head>` of your app shell.
+ * in the `<head>` of your app shell, after a `<meta name="theme-color">`.
  *
  * Picks the theme in this order:
  *   1. `localStorage["lyeve-theme"]` when it holds `'light'` or `'dark'`
  *   2. The user's OS preference (`prefers-color-scheme`), which is also what
  *      the stored value `'system'` asks for
- *   3. Dark (the default brand palette), including when storage throws
+ *   3. The markup's own `data-theme`, where neither storage nor `matchMedia`
+ *      can be read
+ *
+ * It paints `meta[name="theme-color"]` with the theme's ink, so the browser
+ * chrome matches the page, and repaints it on every later write of
+ * `data-theme`. Painted only at load, the chrome kept the old color after a
+ * theme control switched the page, until the next load.
+ *
+ * The output is fixed for a given kit version, so a policy may allow it by
+ * its hash as well as by a nonce.
  */
 export function themeBootScript(): string {
   return `(function () {
-    try {
-      var stored = localStorage.getItem('${STORAGE_KEY}');
-      var prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
-      var theme = stored === 'light' || stored === 'dark' ? stored : (prefersLight ? 'light' : 'dark');
-      document.documentElement.setAttribute('data-theme', theme);
-    } catch (_) {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    }
-  })();`;
+  var root = document.documentElement;
+  function paintChrome(theme) {
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '${KIT_PALETTES.light.ink}' : '${KIT_PALETTES.dark.ink}');
+  }
+  var stored = null;
+  try {
+    stored = localStorage.getItem('${STORAGE_KEY}');
+  } catch (e) {}
+  try {
+    var t = stored === 'light' || stored === 'dark' ? stored : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    root.setAttribute('data-theme', t);
+    paintChrome(t);
+  } catch (e) {}
+  try {
+    new MutationObserver(function () {
+      paintChrome(root.getAttribute('data-theme'));
+    }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  } catch (e) {}
+})();`;
 }
 
 /**
