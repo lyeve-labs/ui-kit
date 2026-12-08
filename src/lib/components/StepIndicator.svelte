@@ -52,7 +52,7 @@
   </div>
 {/snippet}
 
-{#snippet caption(step: Step, idx: number, labelSize: string, descriptionSize: string)}
+{#snippet caption(step: Step, idx: number, labelSize: string)}
   <!-- A finished step's check is drawn aria-hidden, so the step says it is
        done in words a screen reader reads. -->
   <p
@@ -65,7 +65,7 @@
     {step.label}{#if idx < current}<span class="sr-only">, done</span>{/if}
   </p>
   {#if step.description}
-    <p class="mt-0.5 {descriptionSize} text-faint">{step.description}</p>
+    <p class="mt-0.5 text-xs text-faint">{step.description}</p>
   {/if}
 {/snippet}
 
@@ -95,7 +95,7 @@
             ></div>
           </div>
           <div class="mt-2 px-1 text-center">
-            {@render caption(step, idx, 'text-xs', 'text-[10px]')}
+            {@render caption(step, idx, 'text-xs')}
           </div>
         </li>
       {/each}
@@ -118,7 +118,7 @@
             {/if}
           </div>
           <div class="pb-6 pt-1">
-            {@render caption(step, idx, 'text-sm', 'text-xs')}
+            {@render caption(step, idx, 'text-sm')}
           </div>
         </li>
       {/each}
