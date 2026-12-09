@@ -329,3 +329,133 @@ describe('the clear button', () => {
     expect(button.className).not.toMatch(/-m-1\.5|-my-1\.5|-mt-1\.5/);
   });
 });
+
+describe('a server search', () => {
+  const PAGE: ListOption[] = [
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Beta' },
+  ];
+  const FOUND: ListOption[] = [
+    { value: 'x', label: 'Xenon' },
+    { value: 'y', label: 'Yttrium' },
+  ];
+
+  it('reports the typed text to the host', async () => {
+    const onquery = vi.fn();
+    const { container } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery },
+    });
+    const input = combobox(container);
+    await fireEvent.focus(input);
+    await fireEvent.input(input, { target: { value: 'x' } });
+    await fireEvent.input(input, { target: { value: 'xe' } });
+    expect(onquery.mock.calls).toEqual([['x'], ['xe']]);
+  });
+
+  it('reports nothing while the input shows the chosen label', async () => {
+    const onquery = vi.fn();
+    const { container } = render(Autocomplete, {
+      props: { options: PAGE, value: 'b', filter: false, onquery },
+    });
+    const input = combobox(container);
+    await fireEvent.focus(input);
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input.value).toBe('Beta');
+    expect(onquery).not.toHaveBeenCalled();
+  });
+
+  it('reports an empty query once a typed one is put away', async () => {
+    // The host narrowed its list to the query. Reopened with an empty input,
+    // the field has to show the first page again, not the last results.
+    const onquery = vi.fn();
+    const { container } = render(Autocomplete, {
+      props: { options: PAGE, value: 'b', filter: false, onquery },
+    });
+    const input = combobox(container);
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'xe' } });
+    await fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onquery).toHaveBeenLastCalledWith('');
+    expect(input.value).toBe('Beta');
+  });
+
+  it('draws the options the host passes back, unfiltered', async () => {
+    const { container, getAllByRole, rerender } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery: () => {} },
+    });
+    const input = combobox(container);
+    await fireEvent.focus(input);
+    await fireEvent.input(input, { target: { value: 'xe' } });
+    await rerender({ options: FOUND });
+    expect(getAllByRole('option').map((row) => row.textContent?.trim())).toEqual([
+      'Xenon',
+      'Yttrium',
+    ]);
+  });
+
+  it('draws a loading row and no empty row while a search runs', async () => {
+    const { container, getByText, queryByText, rerender } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, noun: 'elements', onquery: () => {} },
+    });
+    const input = combobox(container);
+    await fireEvent.focus(input);
+    await fireEvent.input(input, { target: { value: 'zz' } });
+    await rerender({ options: [], loading: true });
+
+    const list = container.querySelector('[role="listbox"]') as HTMLElement;
+    expect(getByText('Loading elements')).toBeTruthy();
+    expect(queryByText('No elements match')).toBeNull();
+    expect(list.getAttribute('aria-busy')).toBe('true');
+
+    await rerender({ loading: false });
+    expect(queryByText('Loading elements')).toBeNull();
+    expect(getByText('No elements match')).toBeTruthy();
+    expect(list.getAttribute('aria-busy')).toBeNull();
+  });
+
+  it('keeps its default copy for a host that names no noun', async () => {
+    const { container, getByText, rerender } = render(Autocomplete, {
+      props: { options: [], filter: false },
+    });
+    await fireEvent.focus(combobox(container));
+    expect(getByText('No matches')).toBeTruthy();
+    await rerender({ loading: true });
+    expect(getByText('Loading results')).toBeTruthy();
+  });
+
+  it('keeps the label of a value chosen from results the host then replaced', async () => {
+    const { container, getByText, rerender } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery: () => {} },
+    });
+    const input = combobox(container);
+    await fireEvent.focus(input);
+    await fireEvent.input(input, { target: { value: 'xe' } });
+    await rerender({ options: FOUND });
+    await fireEvent.click(getByText('Xenon'));
+    await rerender({ options: PAGE });
+    expect(input.value).toBe('Xenon');
+  });
+
+  it('shows the label the host gives for a value outside the options', () => {
+    const { container } = render(Autocomplete, {
+      props: { options: PAGE, value: 'y', valueLabel: 'Yttrium', filter: false },
+    });
+    expect(combobox(container).value).toBe('Yttrium');
+  });
+
+  it('chooses a result from the keyboard', async () => {
+    const onchange = vi.fn();
+    const { container, rerender } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery: () => {}, onchange },
+    });
+    const input = combobox(container);
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'y' } });
+    await rerender({ options: FOUND });
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onchange).toHaveBeenCalledWith('y');
+    expect(input.value).toBe('Yttrium');
+  });
+});

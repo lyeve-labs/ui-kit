@@ -60,4 +60,37 @@ test.describe('Autocomplete', () => {
     await page.keyboard.press('Enter');
     expect(selected).toBe('b');
   });
+
+  test('reports the typed text and chooses a result the host sent back', async ({
+    mount,
+    page,
+  }) => {
+    const queries: string[] = [];
+    let selected = '';
+    const component = await mount(Autocomplete, {
+      props: {
+        options: [{ label: 'Alpha', value: 'a' }],
+        value: '',
+        filter: false,
+        onquery: (q: string) => {
+          queries.push(q);
+        },
+        onchange: (v: string) => {
+          selected = v;
+        },
+      },
+    });
+    await component.locator('input[role="combobox"]').pressSequentially('xe');
+    expect(queries).toEqual(['x', 'xe']);
+    await component.update({ props: { loading: true, options: [] } });
+    await expect(component.locator('[role="listbox"]')).toHaveAttribute('aria-busy', 'true');
+    await expect(component.getByText('Loading results')).toBeVisible();
+    await component.update({
+      props: { loading: false, options: [{ label: 'Xenon', value: 'x' }] },
+    });
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    expect(selected).toBe('x');
+    await expect(component.locator('input[role="combobox"]')).toHaveValue('Xenon');
+  });
 });

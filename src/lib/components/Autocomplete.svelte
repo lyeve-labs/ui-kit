@@ -57,6 +57,23 @@
     class?: string;
     onchange?: (value: string) => void;
     /**
+     * Called with the typed text on every keystroke, for a host that searches
+     * on the server and passes the results back as options with filter={false}.
+     * Called with an empty string when a typed query is put away, so the host
+     * can restore its first page. Not debounced: how long to wait depends on
+     * the server, which the host knows and the field does not.
+     */
+    onquery?: (query: string) => void;
+    /** A search is running. Draws a loading row and marks the list busy. */
+    loading?: boolean;
+    /**
+     * The chosen value's label, for a value that is not among the options,
+     * such as one beyond the first page a server sent.
+     */
+    valueLabel?: string;
+    /** What the options are, in the plural, for the loading and empty rows. */
+    noun?: string;
+    /**
      * Keeps the value from an assistant: a FormAssist never reports it and
      * never fills it. Also marks the control `data-no-ai` for a browser agent.
      */
@@ -78,6 +95,10 @@
     filter = undefined,
     class: cls = '',
     onchange = undefined,
+    onquery = undefined,
+    loading = false,
+    valueLabel = undefined,
+    noun = undefined,
     noAI = false,
   }: Props = $props();
 
@@ -124,7 +145,16 @@
   let inputEl = $state<HTMLInputElement | undefined>();
   let fieldEl = $state<HTMLDivElement | undefined>();
 
-  const selectedLabel = $derived(options.find((option) => option.value === value)?.label ?? '');
+  /*
+   * The row last chosen here. A host searching on the server replaces the
+   * options once the query is put away, and the chosen row may not be among
+   * the new ones, so its label is kept rather than read back.
+   */
+  let held = $state<ListOption | undefined>();
+  const selectedLabel = $derived(
+    options.find((option) => option.value === value)?.label ??
+      (held?.value === value ? held.label : value ? (valueLabel ?? '') : ''),
+  );
   const display = $derived(dirty ? query : selectedLabel);
   // Not narrowed until the user types: opening the field shows the whole list,
   // with the row already chosen under the ring.
@@ -139,16 +169,23 @@
     onClose: () => {
       // The input goes back to showing what is chosen. A dismissed query left
       // on screen reads as a value the field does not hold.
-      query = '';
-      dirty = false;
+      putAway();
     },
   });
 
   const anchor = box.anchor;
   const panel = box.panel;
 
+  function putAway(): void {
+    const typed = dirty;
+    query = '';
+    dirty = false;
+    if (typed) onquery?.('');
+  }
+
   function choose(option: ListOption): void {
     if (option.disabled === true) return;
+    held = option;
     value = option.value;
     onchange?.(option.value);
     // The factory leaves the list open, because a multi-value control collects
@@ -158,8 +195,7 @@
 
   function clear(): void {
     value = '';
-    query = '';
-    dirty = false;
+    putAway();
     onchange?.('');
     // The button is about to unmount with focus on it, which would drop focus
     // to the body and leave a keyboard user at the top of the page.
@@ -169,6 +205,7 @@
   function search(event: Event & { currentTarget: HTMLInputElement }): void {
     query = event.currentTarget.value;
     dirty = true;
+    onquery?.(query);
     // The keyboard must not rest on a row the new query pushed out from under
     // it: aria-activedescendant would name one option while the ring is drawn
     // on another. Cleared first, so openList lands on the first row that still
@@ -255,7 +292,15 @@
 
     {#if box.open}
       <div use:placePanel transition:motion.popover|global class="{PANEL_SURFACE} w-full">
-        <div class={PANEL_LIST} data-panel-list use:panel {...box.listAttrs}>
+        <!-- aria-busy rather than a live region: a search runs on every keystroke,
+             and a status announced each time would talk over the typing. -->
+        <div
+          class={PANEL_LIST}
+          data-panel-list
+          use:panel
+          {...box.listAttrs}
+          aria-busy={loading ? 'true' : undefined}
+        >
           {#each rows as option, index (option.value)}
             {@const isSelected = option.value === value}
             <!--
@@ -304,8 +349,13 @@
               {/if}
             </button>
           {:else}
-            <p class={PANEL_EMPTY}>No matches</p>
+            {#if !loading}
+              <p class={PANEL_EMPTY}>{noun ? `No ${noun} match` : 'No matches'}</p>
+            {/if}
           {/each}
+          {#if loading}
+            <p class={PANEL_EMPTY}>Loading {noun ?? 'results'}</p>
+          {/if}
         </div>
       </div>
     {/if}
