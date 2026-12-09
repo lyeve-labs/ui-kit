@@ -66,9 +66,10 @@
      */
     onquery?: (query: string) => void;
     /**
-     * A search is running. The rows on screen cannot be chosen, and a loading
-     * row appears, with the list marked busy, once the wait is long enough to
-     * notice.
+     * A search is running. The rows on screen cannot be chosen and are drawn
+     * disabled. A search still running after one second draws a loading row
+     * and marks the list busy. A shorter wait shows neither, because a wait
+     * under a second needs no indicator.
      */
     loading?: boolean;
     /**
@@ -161,8 +162,22 @@
     options.find((option) => option.value === value)?.label ??
       (value ? (valueLabel ?? (held?.value === value ? held.label : '')) : ''),
   );
-  /** The loading row has started to show, so the list now reads as busy. */
-  let busyShown = $state(false);
+  // A wait under a second needs no indicator, and one drawn on every
+  // keystroke flashes.
+  const LOADING_AFTER = 1000;
+  /** The search has run long enough to show the loading row and the busy state. */
+  let slow = $state(false);
+
+  $effect(() => {
+    if (!loading) {
+      slow = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      slow = true;
+    }, LOADING_AFTER);
+    return () => clearTimeout(timer);
+  });
   const display = $derived(dirty ? query : selectedLabel);
   // Not narrowed until the user types: opening the field shows the whole list,
   // with the row already chosen under the ring.
@@ -195,7 +210,6 @@
     void options;
     const searching = loading;
     untrack(() => {
-      if (!searching) busyShown = false;
       if (onquery === undefined || searching || !dirty || !box.open) return;
       box.setActive(-1);
       box.openList();
@@ -329,7 +343,7 @@
           data-panel-list
           use:panel
           {...box.listAttrs}
-          aria-busy={loading && busyShown ? 'true' : undefined}
+          aria-busy={loading && slow ? 'true' : undefined}
         >
           {#each rows as option, index (option.value)}
             {@const isSelected = option.value === value}
@@ -356,7 +370,7 @@
               class={panelOption({
                 active: box.activeIndex === index,
                 selected: isSelected,
-                disabled: option.disabled === true,
+                disabled: loading || option.disabled === true,
               })}
             >
               <span class="min-w-0 truncate">{option.label}</span>
@@ -384,10 +398,8 @@
               <p class={PANEL_EMPTY}>{noun ? `No ${noun} match` : 'No matches'}</p>
             {/if}
           {/each}
-          {#if loading}
-            <p class="{PANEL_EMPTY} animate-loading-in" onanimationstart={() => (busyShown = true)}>
-              Loading {noun ?? 'results'}
-            </p>
+          {#if loading && slow}
+            <p class={PANEL_EMPTY} in:motion.fade>Loading {noun ?? 'results'}</p>
           {/if}
         </div>
       </div>

@@ -324,11 +324,6 @@
    * other surface enters and leaves through the presets in motion.ts. */
   --animate-popover-in: popover-in var(--duration-base) var(--ease-enter);
 
-  /* A loading row in a list that searches as the reader types. It holds
-   * invisible for 180ms, as RouteProgress holds its bar, so a search that
-   * answers in a moment never flashes it, and only then fades in. */
-  --animate-loading-in: loading-in var(--duration-base) var(--ease-enter) 180ms both;
-
   /* An indeterminate Progress, for a wait nobody can measure. A loop keeps its
    * own period, so this one names a time rather than a rung. */
   --animate-progress-sweep: progress-sweep 1.5s var(--ease-move) infinite;
@@ -918,12 +913,6 @@ html[data-theme='light'] {
   from {
     opacity: 0;
     transform: translateY(-4px) scale(0.96);
-  }
-}
-
-@keyframes loading-in {
-  from {
-    opacity: 0;
   }
 }
 

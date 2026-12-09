@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { FilterFn } from '../internal/filter.js';
+import { PANEL_OPTION_DISABLED } from '../internal/panel.js';
 import Autocomplete from './Autocomplete.svelte';
 import type { ListOption } from '../internal/listbox.svelte.js';
 
@@ -274,11 +275,13 @@ describe('the parts it no longer owns', () => {
     expect(source).not.toMatch(/toLowerCase\(\)/);
   });
 
-  it('registers no document listener and starts no timer', () => {
+  it('registers no document listener and starts no timer but the loading wait', () => {
     // The dismiss effect was copied between four controls, and this copy was
-    // the one missing the keydown, so Escape did nothing here at all.
+    // the one missing the keydown, so Escape did nothing here at all. The one
+    // timer is the wait before the loading row, never a dismissal.
     expect(source).not.toMatch(/document\.addEventListener/);
-    expect(source).not.toMatch(/setTimeout/);
+    expect(source.match(/setTimeout\(/g)).toHaveLength(1);
+    expect(source).toMatch(/setTimeout\(\(\) => \{\s*slow = true;\s*\}, LOADING_AFTER\)/);
     expect(source).toContain('use:anchor');
   });
 
@@ -394,28 +397,40 @@ describe('a server search', () => {
   });
 
   it('draws a loading row and no empty row while a search runs', async () => {
-    const { container, getByText, queryByText, rerender } = render(Autocomplete, {
-      props: { options: PAGE, filter: false, noun: 'elements', onquery: () => {} },
-    });
-    const input = combobox(container);
-    await fireEvent.focus(input);
-    await fireEvent.input(input, { target: { value: 'zz' } });
-    await rerender({ options: [], loading: true });
+    // The row and the busy state wait a second on a timer, so a search that
+    // answers in time never flashes them. The wait holds without the kit's
+    // CSS and under reduced motion, which shortens only the fade.
+    vi.useFakeTimers();
+    try {
+      const { container, queryByText, rerender } = render(Autocomplete, {
+        props: { options: PAGE, filter: false, noun: 'elements', onquery: () => {} },
+      });
+      const input = combobox(container);
+      await fireEvent.focus(input);
+      await fireEvent.input(input, { target: { value: 'zz' } });
+      await rerender({ options: [], loading: true });
 
-    const list = container.querySelector('[role="listbox"]') as HTMLElement;
-    const row = getByText('Loading elements');
-    expect(queryByText('No elements match')).toBeNull();
-    // The row enters on a delayed CSS animation, so a quick answer never
-    // flashes it, and the list turns busy only once the row starts to show.
-    expect(row.className).toContain('animate-loading-in');
-    expect(list.getAttribute('aria-busy')).toBeNull();
-    await fireEvent.animationStart(row);
-    expect(list.getAttribute('aria-busy')).toBe('true');
+      const list = container.querySelector('[role="listbox"]') as HTMLElement;
+      expect(queryByText('No elements match')).toBeNull();
+      await vi.advanceTimersByTimeAsync(999);
+      expect(queryByText('Loading elements')).toBeNull();
+      expect(list.getAttribute('aria-busy')).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(queryByText('Loading elements')).toBeTruthy();
+      expect(list.getAttribute('aria-busy')).toBe('true');
 
-    await rerender({ loading: false });
-    expect(queryByText('Loading elements')).toBeNull();
-    expect(getByText('No elements match')).toBeTruthy();
-    expect(list.getAttribute('aria-busy')).toBeNull();
+      await rerender({ loading: false });
+      expect(queryByText('Loading elements')).toBeNull();
+      expect(queryByText('No elements match')).toBeTruthy();
+      expect(list.getAttribute('aria-busy')).toBeNull();
+
+      // A second search waits its own full second.
+      await rerender({ loading: true });
+      await vi.advanceTimersByTimeAsync(999);
+      expect(list.getAttribute('aria-busy')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps its default copy for a host that names no noun', async () => {
@@ -424,8 +439,14 @@ describe('a server search', () => {
     });
     await fireEvent.focus(combobox(container));
     expect(getByText('No matches')).toBeTruthy();
-    await rerender({ loading: true });
-    expect(getByText('Loading results')).toBeTruthy();
+    vi.useFakeTimers();
+    try {
+      await rerender({ loading: true });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(getByText('Loading results')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps the label of a value chosen from results the host then replaced', async () => {
@@ -496,9 +517,10 @@ describe('a server search', () => {
     await fireEvent.keyDown(input, { key: 'Enter' });
     await fireEvent.click(getByText('Alpha'));
     expect(onchange).not.toHaveBeenCalled();
-    expect(getByText('Alpha').closest('[role="option"]')?.getAttribute('aria-disabled')).toBe(
-      'true',
-    );
+    const stale = getByText('Alpha').closest('[role="option"]') as HTMLElement;
+    expect(stale.getAttribute('aria-disabled')).toBe('true');
+    // Drawn as a disabled option, so a click that does nothing is no surprise.
+    expect(stale.className).toContain(PANEL_OPTION_DISABLED);
   });
 
   it('reports one empty query when an erased query is put away', async () => {

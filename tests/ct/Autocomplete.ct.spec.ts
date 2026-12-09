@@ -83,6 +83,7 @@ test.describe('Autocomplete', () => {
     await component.locator('input[role="combobox"]').pressSequentially('xe');
     expect(queries).toEqual(['x', 'xe']);
     await component.update({ props: { loading: true, options: [] } });
+    await expect(component.locator('[role="listbox"]')).toHaveAttribute('aria-busy', 'true');
     await expect(component.getByText('Loading results')).toBeVisible();
     await component.update({
       props: { loading: false, options: [{ label: 'Xenon', value: 'x' }] },
