@@ -34,6 +34,7 @@
   import { HIT_AREA_POSITIONED } from '../internal/touch.js';
   import { inSentence } from '../internal/words.js';
   import * as motion from '../motion.js';
+  import { untrack } from 'svelte';
 
   interface Props {
     /** The chosen option's value. Empty for none. */
@@ -64,11 +65,16 @@
      * the server, which the host knows and the field does not.
      */
     onquery?: (query: string) => void;
-    /** A search is running. Draws a loading row and marks the list busy. */
+    /**
+     * A search is running. The rows on screen cannot be chosen, and a loading
+     * row appears, with the list marked busy, once the wait is long enough to
+     * notice.
+     */
     loading?: boolean;
     /**
      * The chosen value's label, for a value that is not among the options,
-     * such as one beyond the first page a server sent.
+     * such as one beyond the first page a server sent. Keep it current with
+     * value: it wins over the label of a row chosen from replaced results.
      */
     valueLabel?: string;
     /** What the options are, in the plural, for the loading and empty rows. */
@@ -153,17 +159,22 @@
   let held = $state<ListOption | undefined>();
   const selectedLabel = $derived(
     options.find((option) => option.value === value)?.label ??
-      (held?.value === value ? held.label : value ? (valueLabel ?? '') : ''),
+      (value ? (valueLabel ?? (held?.value === value ? held.label : '')) : ''),
   );
+  /** The loading row has started to show, so the list now reads as busy. */
+  let busyShown = $state(false);
   const display = $derived(dirty ? query : selectedLabel);
   // Not narrowed until the user types: opening the field shows the whole list,
   // with the row already chosen under the ring.
   const rows = $derived(applyFilter(options, dirty ? query : '', filter));
+  // The rows a running search is about to replace stay drawn, so the panel
+  // does not jump, but the keyboard and the pointer cannot choose them.
+  const choosable = $derived(loading ? [] : rows);
 
   // No typeahead: every letter here is query text, and a second matcher jumping
   // the active row would fight the filter for the same keys.
   const box = createListbox<ListOption>({
-    items: () => rows,
+    items: () => choosable,
     baseId: () => fieldId,
     onSelect: (option) => choose(option),
     onClose: () => {
@@ -176,15 +187,31 @@
   const anchor = box.anchor;
   const panel = box.panel;
 
+  // A search that answers lands the keyboard on its first result, as a local
+  // filter does, so Enter works the same way and a screen reader hears the
+  // active row change from none to the first result. Read on options and
+  // loading only: a keystroke alone must leave no row active.
+  $effect(() => {
+    void options;
+    const searching = loading;
+    untrack(() => {
+      if (!searching) busyShown = false;
+      if (onquery === undefined || searching || !dirty || !box.open) return;
+      box.setActive(-1);
+      box.openList();
+    });
+  });
+
   function putAway(): void {
-    const typed = dirty;
+    // An erased query was already reported as empty by the keystroke.
+    const typed = dirty && query !== '';
     query = '';
     dirty = false;
     if (typed) onquery?.('');
   }
 
   function choose(option: ListOption): void {
-    if (option.disabled === true) return;
+    if (option.disabled === true || loading) return;
     held = option;
     value = option.value;
     onchange?.(option.value);
@@ -212,6 +239,9 @@
     // matches rather than on whatever now sits at the old index.
     box.setActive(-1);
     box.openList();
+    // With a server search the rows on screen are the last answer, which this
+    // query has not narrowed, so no row is active until the next one arrives.
+    if (onquery !== undefined) box.setActive(-1);
   }
 
   function onFocus(event: FocusEvent): void {
@@ -299,7 +329,7 @@
           data-panel-list
           use:panel
           {...box.listAttrs}
-          aria-busy={loading ? 'true' : undefined}
+          aria-busy={loading && busyShown ? 'true' : undefined}
         >
           {#each rows as option, index (option.value)}
             {@const isSelected = option.value === value}
@@ -322,6 +352,7 @@
               }}
               aria-selected={isSelected ? 'true' : 'false'}
               {...box.optionAttrs(index)}
+              aria-disabled={loading || option.disabled === true ? 'true' : undefined}
               class={panelOption({
                 active: box.activeIndex === index,
                 selected: isSelected,
@@ -354,7 +385,9 @@
             {/if}
           {/each}
           {#if loading}
-            <p class={PANEL_EMPTY}>Loading {noun ?? 'results'}</p>
+            <p class="{PANEL_EMPTY} animate-loading-in" onanimationstart={() => (busyShown = true)}>
+              Loading {noun ?? 'results'}
+            </p>
           {/if}
         </div>
       </div>

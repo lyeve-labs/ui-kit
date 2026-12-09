@@ -403,8 +403,13 @@ describe('a server search', () => {
     await rerender({ options: [], loading: true });
 
     const list = container.querySelector('[role="listbox"]') as HTMLElement;
-    expect(getByText('Loading elements')).toBeTruthy();
+    const row = getByText('Loading elements');
     expect(queryByText('No elements match')).toBeNull();
+    // The row enters on a delayed CSS animation, so a quick answer never
+    // flashes it, and the list turns busy only once the row starts to show.
+    expect(row.className).toContain('animate-loading-in');
+    expect(list.getAttribute('aria-busy')).toBeNull();
+    await fireEvent.animationStart(row);
     expect(list.getAttribute('aria-busy')).toBe('true');
 
     await rerender({ loading: false });
@@ -443,19 +448,80 @@ describe('a server search', () => {
     expect(combobox(container).value).toBe('Yttrium');
   });
 
-  it('chooses a result from the keyboard', async () => {
+  it('chooses nothing on Enter before the results arrive', async () => {
+    // The old rows are still in the list until the host answers, and the
+    // first of them was active, so Enter picked a row the query had ruled out.
     const onchange = vi.fn();
-    const { container, rerender } = render(Autocomplete, {
+    const { container } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery: () => {}, onchange },
+    });
+    const input = combobox(container);
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'xe' } });
+    expect(input.getAttribute('aria-activedescendant')).toBeNull();
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onchange).not.toHaveBeenCalled();
+    expect(input.value).toBe('xe');
+  });
+
+  it('makes the first result active once the results arrive', async () => {
+    // A screen reader hears the active row, so the change from none to the
+    // first result is what tells it the search answered.
+    const onchange = vi.fn();
+    const { container, getAllByRole, rerender } = render(Autocomplete, {
       props: { options: PAGE, filter: false, onquery: () => {}, onchange },
     });
     const input = combobox(container);
     input.focus();
     await fireEvent.input(input, { target: { value: 'y' } });
-    await rerender({ options: FOUND });
-    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await rerender({ loading: true });
+    expect(input.getAttribute('aria-activedescendant')).toBeNull();
+    await rerender({ options: FOUND, loading: false });
+    expect(input.getAttribute('aria-activedescendant')).toBe(getAllByRole('option')[0].id);
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onchange).toHaveBeenCalledWith('x');
+    expect(input.value).toBe('Xenon');
+  });
+
+  it('lets no stale row be chosen while a search runs', async () => {
+    const onchange = vi.fn();
+    const { container, getByText, rerender } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery: () => {}, onchange },
+    });
+    const input = combobox(container);
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'x' } });
+    await rerender({ loading: true });
     await fireEvent.keyDown(input, { key: 'ArrowDown' });
     await fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onchange).toHaveBeenCalledWith('y');
-    expect(input.value).toBe('Yttrium');
+    await fireEvent.click(getByText('Alpha'));
+    expect(onchange).not.toHaveBeenCalled();
+    expect(getByText('Alpha').closest('[role="option"]')?.getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+  });
+
+  it('reports one empty query when an erased query is put away', async () => {
+    const onquery = vi.fn();
+    const { container } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery },
+    });
+    const input = combobox(container);
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'x' } });
+    await fireEvent.input(input, { target: { value: '' } });
+    await fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onquery.mock.calls).toEqual([['x'], ['']]);
+  });
+
+  it('prefers the label the host gives over one it remembers', async () => {
+    const { container, getByText, rerender } = render(Autocomplete, {
+      props: { options: [{ value: 'x', label: 'Xenon' }], filter: false },
+    });
+    const input = combobox(container);
+    await fireEvent.focus(input);
+    await fireEvent.click(getByText('Xenon'));
+    await rerender({ options: [], valueLabel: 'Xenon renamed' });
+    expect(input.value).toBe('Xenon renamed');
   });
 });
