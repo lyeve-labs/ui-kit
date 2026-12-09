@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { FilterFn } from '../internal/filter.js';
+import { PANEL_OPTION_DISABLED } from '../internal/panel.js';
 import Autocomplete from './Autocomplete.svelte';
 import type { ListOption } from '../internal/listbox.svelte.js';
 
@@ -274,11 +275,13 @@ describe('the parts it no longer owns', () => {
     expect(source).not.toMatch(/toLowerCase\(\)/);
   });
 
-  it('registers no document listener and starts no timer', () => {
+  it('registers no document listener and starts no timer but the loading wait', () => {
     // The dismiss effect was copied between four controls, and this copy was
-    // the one missing the keydown, so Escape did nothing here at all.
+    // the one missing the keydown, so Escape did nothing here at all. The one
+    // timer is the wait before the loading row, never a dismissal.
     expect(source).not.toMatch(/document\.addEventListener/);
-    expect(source).not.toMatch(/setTimeout/);
+    expect(source.match(/setTimeout\(/g)).toHaveLength(1);
+    expect(source).toMatch(/setTimeout\(\(\) => \{\s*slow = true;\s*\}, LOADING_AFTER\)/);
     expect(source).toContain('use:anchor');
   });
 
@@ -327,5 +330,220 @@ describe('the clear button', () => {
     const button = getByLabelText('Clear');
     expect(button.className).toContain('-mx-1.5');
     expect(button.className).not.toMatch(/-m-1\.5|-my-1\.5|-mt-1\.5/);
+  });
+});
+
+describe('a server search', () => {
+  const PAGE: ListOption[] = [
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Beta' },
+  ];
+  const FOUND: ListOption[] = [
+    { value: 'x', label: 'Xenon' },
+    { value: 'y', label: 'Yttrium' },
+  ];
+
+  it('reports the typed text to the host', async () => {
+    const onquery = vi.fn();
+    const { container } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery },
+    });
+    const input = combobox(container);
+    await fireEvent.focus(input);
+    await fireEvent.input(input, { target: { value: 'x' } });
+    await fireEvent.input(input, { target: { value: 'xe' } });
+    expect(onquery.mock.calls).toEqual([['x'], ['xe']]);
+  });
+
+  it('reports nothing while the input shows the chosen label', async () => {
+    const onquery = vi.fn();
+    const { container } = render(Autocomplete, {
+      props: { options: PAGE, value: 'b', filter: false, onquery },
+    });
+    const input = combobox(container);
+    await fireEvent.focus(input);
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input.value).toBe('Beta');
+    expect(onquery).not.toHaveBeenCalled();
+  });
+
+  it('reports an empty query once a typed one is put away', async () => {
+    // The host narrowed its list to the query. Reopened with an empty input,
+    // the field has to show the first page again, not the last results.
+    const onquery = vi.fn();
+    const { container } = render(Autocomplete, {
+      props: { options: PAGE, value: 'b', filter: false, onquery },
+    });
+    const input = combobox(container);
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'xe' } });
+    await fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onquery).toHaveBeenLastCalledWith('');
+    expect(input.value).toBe('Beta');
+  });
+
+  it('draws the options the host passes back, unfiltered', async () => {
+    const { container, getAllByRole, rerender } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery: () => {} },
+    });
+    const input = combobox(container);
+    await fireEvent.focus(input);
+    await fireEvent.input(input, { target: { value: 'xe' } });
+    await rerender({ options: FOUND });
+    expect(getAllByRole('option').map((row) => row.textContent?.trim())).toEqual([
+      'Xenon',
+      'Yttrium',
+    ]);
+  });
+
+  it('draws a loading row and no empty row while a search runs', async () => {
+    // The row and the busy state wait a second on a timer, so a search that
+    // answers in time never flashes them. The wait holds without the kit's
+    // CSS and under reduced motion, which shortens only the fade.
+    vi.useFakeTimers();
+    try {
+      const { container, queryByText, rerender } = render(Autocomplete, {
+        props: { options: PAGE, filter: false, noun: 'elements', onquery: () => {} },
+      });
+      const input = combobox(container);
+      await fireEvent.focus(input);
+      await fireEvent.input(input, { target: { value: 'zz' } });
+      await rerender({ options: [], loading: true });
+
+      const list = container.querySelector('[role="listbox"]') as HTMLElement;
+      expect(queryByText('No elements match')).toBeNull();
+      await vi.advanceTimersByTimeAsync(999);
+      expect(queryByText('Loading elements')).toBeNull();
+      expect(list.getAttribute('aria-busy')).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(queryByText('Loading elements')).toBeTruthy();
+      expect(list.getAttribute('aria-busy')).toBe('true');
+
+      await rerender({ loading: false });
+      expect(queryByText('Loading elements')).toBeNull();
+      expect(queryByText('No elements match')).toBeTruthy();
+      expect(list.getAttribute('aria-busy')).toBeNull();
+
+      // A second search waits its own full second.
+      await rerender({ loading: true });
+      await vi.advanceTimersByTimeAsync(999);
+      expect(list.getAttribute('aria-busy')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps its default copy for a host that names no noun', async () => {
+    const { container, getByText, rerender } = render(Autocomplete, {
+      props: { options: [], filter: false },
+    });
+    await fireEvent.focus(combobox(container));
+    expect(getByText('No matches')).toBeTruthy();
+    vi.useFakeTimers();
+    try {
+      await rerender({ loading: true });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(getByText('Loading results')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the label of a value chosen from results the host then replaced', async () => {
+    const { container, getByText, rerender } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery: () => {} },
+    });
+    const input = combobox(container);
+    await fireEvent.focus(input);
+    await fireEvent.input(input, { target: { value: 'xe' } });
+    await rerender({ options: FOUND });
+    await fireEvent.click(getByText('Xenon'));
+    await rerender({ options: PAGE });
+    expect(input.value).toBe('Xenon');
+  });
+
+  it('shows the label the host gives for a value outside the options', () => {
+    const { container } = render(Autocomplete, {
+      props: { options: PAGE, value: 'y', valueLabel: 'Yttrium', filter: false },
+    });
+    expect(combobox(container).value).toBe('Yttrium');
+  });
+
+  it('chooses nothing on Enter before the results arrive', async () => {
+    // The old rows are still in the list until the host answers, and the
+    // first of them was active, so Enter picked a row the query had ruled out.
+    const onchange = vi.fn();
+    const { container } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery: () => {}, onchange },
+    });
+    const input = combobox(container);
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'xe' } });
+    expect(input.getAttribute('aria-activedescendant')).toBeNull();
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onchange).not.toHaveBeenCalled();
+    expect(input.value).toBe('xe');
+  });
+
+  it('makes the first result active once the results arrive', async () => {
+    // A screen reader hears the active row, so the change from none to the
+    // first result is what tells it the search answered.
+    const onchange = vi.fn();
+    const { container, getAllByRole, rerender } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery: () => {}, onchange },
+    });
+    const input = combobox(container);
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'y' } });
+    await rerender({ loading: true });
+    expect(input.getAttribute('aria-activedescendant')).toBeNull();
+    await rerender({ options: FOUND, loading: false });
+    expect(input.getAttribute('aria-activedescendant')).toBe(getAllByRole('option')[0].id);
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onchange).toHaveBeenCalledWith('x');
+    expect(input.value).toBe('Xenon');
+  });
+
+  it('lets no stale row be chosen while a search runs', async () => {
+    const onchange = vi.fn();
+    const { container, getByText, rerender } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery: () => {}, onchange },
+    });
+    const input = combobox(container);
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'x' } });
+    await rerender({ loading: true });
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await fireEvent.click(getByText('Alpha'));
+    expect(onchange).not.toHaveBeenCalled();
+    const stale = getByText('Alpha').closest('[role="option"]') as HTMLElement;
+    expect(stale.getAttribute('aria-disabled')).toBe('true');
+    // Drawn as a disabled option, so a click that does nothing is no surprise.
+    expect(stale.className).toContain(PANEL_OPTION_DISABLED);
+  });
+
+  it('reports one empty query when an erased query is put away', async () => {
+    const onquery = vi.fn();
+    const { container } = render(Autocomplete, {
+      props: { options: PAGE, filter: false, onquery },
+    });
+    const input = combobox(container);
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'x' } });
+    await fireEvent.input(input, { target: { value: '' } });
+    await fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onquery.mock.calls).toEqual([['x'], ['']]);
+  });
+
+  it('prefers the label the host gives over one it remembers', async () => {
+    const { container, getByText, rerender } = render(Autocomplete, {
+      props: { options: [{ value: 'x', label: 'Xenon' }], filter: false },
+    });
+    const input = combobox(container);
+    await fireEvent.focus(input);
+    await fireEvent.click(getByText('Xenon'));
+    await rerender({ options: [], valueLabel: 'Xenon renamed' });
+    expect(input.value).toBe('Xenon renamed');
   });
 });
