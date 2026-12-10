@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { X } from '@lucide/svelte';
+  import X from '@lucide/svelte/icons/x';
   import Badge from './Badge.svelte';
   import Button from './Button.svelte';
   import FilterChips from './FilterChips.svelte';
@@ -489,7 +489,7 @@
                 ></span>
               {/each}
             </div>
-            <div class="relative mt-2 h-4 text-[10px] text-muted">
+            <div class="relative mt-2 h-4 text-xs text-muted">
               {#each rungs as r (r.plugins)}
                 <span
                   class="absolute -translate-x-1/2 whitespace-nowrap tabular-nums"

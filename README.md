@@ -56,7 +56,7 @@ Modal, Drawer, Tooltip
 Dialog, DialogContainer, ConfirmDialog (plus the `openDialog` and `confirm` services)
 
 **Feedback and status**
-Alert, Banner, RefusalNotice, GateNotice, Badge, Tag, Indicator, Progress, Spinner, Skeleton, CheckoutSteps, EmptyState, PluginCart, Stat, Kbd, CopyButton
+Alert, Banner, RefusalNotice, GateNotice, Badge, Tag, Indicator, Progress, RouteProgress, Spinner, Skeleton, CheckoutSteps, EmptyState, PluginCart, Stat, Kbd, CopyButton
 
 **Media**
 Avatar, AvatarGroup, Logo, Image, Gallery
@@ -175,7 +175,9 @@ script.
 
 To keep the first paint in the reader's theme, inline the output of
 `themeBootScript()` from `@lyeve-labs/ui-kit` in the `<head>` of your
-`app.html`, before any stylesheet.
+`app.html`, before any stylesheet. Put a `<meta name="theme-color">` above
+it: the script paints it with the theme's ink and repaints it whenever the
+theme changes, so the browser chrome matches the page.
 
 To match your own brand, override individual tokens after the import, once
 for each theme. The `@theme` block sets the dark palette. The
@@ -616,8 +618,8 @@ palettes. A `Dropdown` item with `checked` is a `menuitemcheckbox` with
     <Bold size={14} />
   </Button>
   <Dropdown items={[{ label: 'Wrap lines', checked: wrap, onclick: toggleWrap }]}>
-    {#snippet trigger({ toggle })}
-      <Button variant="ghost" size="sm" onclick={toggle}>More</Button>
+    {#snippet trigger({ toggle, attrs })}
+      <Button variant="ghost" size="sm" {...attrs} onclick={toggle}>More</Button>
     {/snippet}
   </Dropdown>
 </Toolbar>
@@ -646,6 +648,30 @@ that states no format gets no title element from the kit.
 ```svelte
 <PageShell title="Edit entry" documentTitle={entry.name}>...</PageShell>
 ```
+
+### A bar for a page load
+
+`RouteProgress` draws a thin bar across the top of the window while a
+navigation runs. It shows only once a navigation has lasted 180ms, so a fast
+one draws nothing, and it fades out when the navigation ends. The kit loads no
+router, so pass `active` from yours. Render it once, in the root layout:
+
+```svelte
+<script lang="ts">
+  import { navigating } from '$app/state';
+  import { RouteProgress } from '@lyeve-labs/ui-kit';
+
+  let { children } = $props();
+</script>
+
+<RouteProgress active={!!navigating.to} />
+{@render children()}
+```
+
+The fade is CSS on a frame that stays mounted, not a motion preset. A page
+swap plays every preset exit in no time, and the bar leaves on that same
+frame, so a preset would snap it shut. The bar is named `Loading the page`
+for a screen reader, which `label` changes, and it is not a live region.
 
 ### A sign-in page in a tenant's colors
 

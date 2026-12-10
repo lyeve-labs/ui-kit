@@ -52,7 +52,9 @@
   </div>
 {/snippet}
 
-{#snippet caption(step: Step, idx: number, labelSize: string, descriptionSize: string)}
+{#snippet caption(step: Step, idx: number, labelSize: string)}
+  <!-- A finished step's check is drawn aria-hidden, so the step says it is
+       done in words a screen reader reads. -->
   <p
     class="{labelSize} font-medium {idx === current
       ? 'text-fg'
@@ -60,10 +62,10 @@
         ? 'text-muted'
         : 'text-faint'} transition-colors"
   >
-    {step.label}
+    {step.label}{#if idx < current}<span class="sr-only">, done</span>{/if}
   </p>
   {#if step.description}
-    <p class="mt-0.5 {descriptionSize} text-faint">{step.description}</p>
+    <p class="mt-0.5 text-xs text-faint">{step.description}</p>
   {/if}
 {/snippet}
 
@@ -74,7 +76,7 @@
         {@const idx = i + 1}
         {@const done = idx < current}
         {@const active = idx === current}
-        <li class="flex flex-1 flex-col items-center">
+        <li class="flex flex-1 flex-col items-center" aria-current={active ? 'step' : undefined}>
           <div class="flex w-full items-center">
             <div
               class="flex-1 {i === 0
@@ -93,7 +95,7 @@
             ></div>
           </div>
           <div class="mt-2 px-1 text-center">
-            {@render caption(step, idx, 'text-xs', 'text-[10px]')}
+            {@render caption(step, idx, 'text-xs')}
           </div>
         </li>
       {/each}
@@ -104,7 +106,7 @@
     <ol class="flex flex-col">
       {#each steps as step, i}
         {@const idx = i + 1}
-        <li class="flex gap-4">
+        <li class="flex gap-4" aria-current={idx === current ? 'step' : undefined}>
           <div class="flex flex-col items-center">
             {@render circle(idx)}
             {#if i < steps.length - 1}
@@ -116,7 +118,7 @@
             {/if}
           </div>
           <div class="pb-6 pt-1">
-            {@render caption(step, idx, 'text-sm', 'text-xs')}
+            {@render caption(step, idx, 'text-sm')}
           </div>
         </li>
       {/each}

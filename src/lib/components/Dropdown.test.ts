@@ -1,8 +1,9 @@
-import { Settings } from '@lucide/svelte';
+import Settings from '@lucide/svelte/icons/settings';
 import { fireEvent, render } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import Dropdown from './Dropdown.svelte';
+import DropdownTrigger from '../../../tests/fixtures/DropdownTrigger.svelte';
 
 const trigger = createRawSnippet(() => ({
   render: () => '<button>Open menu</button>',
@@ -357,5 +358,21 @@ describe('a checked item', () => {
     await openMenu(container);
     await fireEvent.click(rows(container)[1]);
     expect(choices[1].onclick).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Dropdown trigger', () => {
+  it('hands the trigger what a screen reader needs to announce a menu button', async () => {
+    const { container } = render(DropdownTrigger);
+    const button = container.querySelector('button') as HTMLButtonElement;
+    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.hasAttribute('aria-controls')).toBe(false);
+
+    await fireEvent.click(button);
+    const menu = container.querySelector('[role="menu"]') as HTMLElement;
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(menu.id).not.toBe('');
+    expect(button.getAttribute('aria-controls')).toBe(menu.id);
   });
 });

@@ -20,12 +20,23 @@ and what fails is the run. The SplitPane focus cases add the styles the same
 way, and pass the component's source as well, so a class the markup gains
 only after a fold already has its rule.
 
+Axe runs in two places. `axe.ct.spec.ts` covers six components in both
+themes: SplitPane, RefusalNotice, GateNotice, SortableList, ColorField and
+DiffView. The first three started that file, and each of the other three
+brought its own case when it was added to the kit. The "clears AA" cases in
+`site-page.ct.spec.ts` run axe over the server render of the site components,
+in the dark and light themes and under the system theme in both schemes. The
+other components have no axe case yet, so a clean axe run says nothing about
+them.
+
 They live here rather than beside the components because `src/lib` is what
 `svelte-package` publishes. While they sat there, all 15 shipped to npm
 consumers as `dist/components/*.ct.spec.js`, each importing a package that is
 not a dependency, and they broke both `pnpm check` and `pnpm test`.
 
-A spec here runs only when somebody runs the gate, because no CI job runs it,
+A spec here runs when somebody runs the gate and before every publish: the
+package's `prepublishOnly` script runs the type check, the unit tests and this
+suite before it packages, and a failure stops the publish. No CI job runs it,
 so verify each one against the component's current props before trusting it.
 `Pagination` had drifted to `current` and `pageSize` and was corrected on
 2026-09-09.

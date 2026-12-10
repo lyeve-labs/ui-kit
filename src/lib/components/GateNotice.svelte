@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { RefreshCw } from '@lucide/svelte';
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import type { Snippet } from 'svelte';
   import Alert from './Alert.svelte';
   import Button from './Button.svelte';

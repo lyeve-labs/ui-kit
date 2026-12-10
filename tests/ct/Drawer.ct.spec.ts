@@ -8,6 +8,7 @@
 
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import Drawer from '../../src/lib/components/Drawer.svelte';
+import OverlayStackStory from './OverlayStackStory.svelte';
 import { styleWithKit } from './kit-css.js';
 
 test.describe('Drawer', () => {
@@ -83,4 +84,19 @@ test('gives the close cross a 24px target and keeps the glyph in place', async (
   expect(box.height).toBeGreaterThanOrEqual(24);
   expect(panel.x + panel.width - (glyph.x + glyph.width)).toBeCloseTo(20, 0);
   expect(glyph.y - panel.y).toBeCloseTo(16, 0);
+});
+
+test('one Escape closes only the Modal opened over an open Drawer', async ({ mount, page }) => {
+  await mount(OverlayStackStory);
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  const modal = page.getByRole('dialog', { name: 'Are you sure' });
+  const drawer = page.getByRole('dialog', { name: 'Edit key' });
+  await expect(modal).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(modal).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
 });

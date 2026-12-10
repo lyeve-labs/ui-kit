@@ -9,7 +9,8 @@
    * The scale is a transform, because Tailwind's `scale-*` sets the separate
    * `scale` property, which a transition on transform never moves.
    */
-  import { Check, Copy } from '@lucide/svelte';
+  import Check from '@lucide/svelte/icons/check';
+  import Copy from '@lucide/svelte/icons/copy';
 
   interface Props {
     copied: boolean;

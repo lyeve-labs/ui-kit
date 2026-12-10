@@ -1,5 +1,5 @@
 <script lang="ts" generics="T = unknown">
-  import { ChevronRight } from '@lucide/svelte';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { CHOICE_MARK, choiceBox } from '../internal/choice.js';
   import {
     branchState,

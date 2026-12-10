@@ -349,6 +349,23 @@ function iconsOffLadder(src: string): string[] {
 }
 
 /**
+ * Every import or re-export of the lucide package root that survives
+ * compilation. Only an `import type` or `export type` is erased whole. A type
+ * specifier inside a value import still leaves the import behind, because the
+ * kit compiles with verbatim module syntax, and so does a bare or a dynamic
+ * import.
+ */
+function lucideRootImports(src: string): string[] {
+  return [
+    ...src.matchAll(
+      /\b(?:import|export)\s+([^'";]*?)\s*from\s*['"]@lucide\/svelte(?:\/icons(?:\/index)?)?['"]|\bimport\s*\(?\s*['"]@lucide\/svelte(?:\/icons(?:\/index)?)?['"]/g,
+    ),
+  ]
+    .map(([all, clause]) => (clause === undefined ? all : clause).replace(/\s+/g, ' ').trim())
+    .filter((clause) => !clause.startsWith('type '));
+}
+
+/**
  * The top-level elements of a component that do not leave through a preset.
  * A component that dismisses itself takes those elements off the screen, so
  * each one owes the exit, and a preset elsewhere in the file plays nothing
@@ -423,10 +440,76 @@ describe('component consistency', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('imports every lucide icon from its own path, never from the package root', () => {
+    // An import of the root makes a consumer's dev server bundle the whole
+    // icon set before it serves a page. A production build drops the unused
+    // icons, so nothing but the dev server's start shows the cost.
+    const sources = readdirSync(__dirname, { recursive: true, encoding: 'utf8' })
+      .filter((p) => /\.(svelte|ts|js)$/.test(p) && !/\.test\.ts$/.test(p))
+      .map((p) => ({ name: p, src: readFileSync(join(__dirname, p), 'utf8') }));
+    expect(sources.length).toBeGreaterThan(files.length);
+    const offenders = sources.flatMap((f) =>
+      lucideRootImports(f.src).map((c) => `${f.name}: ${c}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('reads a root lucide import in every shape that reaches the bundle', () => {
+    const fixture = [
+      `<script lang="ts">`,
+      `  import { X } from '@lucide/svelte';`,
+      `  import { Trash2 } from '@lucide/svelte/icons';`,
+      `  import { Copy } from "@lucide/svelte/icons/index";`,
+      `  import {`,
+      `    Eye,`,
+      `    EyeOff,`,
+      `  } from '@lucide/svelte';`,
+      `  import { type IconProps } from "@lucide/svelte";`,
+      `  import * as icons from '@lucide/svelte';`,
+      `  import type { Icon } from '@lucide/svelte';`,
+      `  import Check from '@lucide/svelte/icons/check';`,
+      `  import Trash from '@lucide/svelte/icons/trash-2';`,
+      `  export { Plus } from '@lucide/svelte';`,
+      `  export * from '@lucide/svelte';`,
+      `  export type { IconProps as Props } from '@lucide/svelte';`,
+      `  import '@lucide/svelte';`,
+      `  const lazy = () => import('@lucide/svelte');`,
+      `</script>`,
+    ].join('\n');
+    expect(lucideRootImports(fixture)).toEqual([
+      '{ X }',
+      '{ Trash2 }',
+      '{ Copy }',
+      '{ Eye, EyeOff, }',
+      '{ type IconProps }',
+      '* as icons',
+      '{ Plus }',
+      '*',
+      "import '@lucide/svelte'",
+      "import('@lucide/svelte'",
+    ]);
+  });
+
   it('draws icons as stroked SVG, never as a Unicode character', () => {
     // A literal × or ✓ renders at whatever weight the user's font gives it,
     // which sat visibly lighter than the SVG icons next to it.
     const offenders = files.filter((f) => /[×−✓ℹ]/.test(f.src)).map((f) => f.name);
+    expect(offenders).toEqual([]);
+  });
+
+  it('draws no text under the 12px floor of the type scale', () => {
+    // text-xs is the smallest step of the scale. A raw size under it drew the
+    // FilterChips count at 10px beside a Tabs count of the same figure at 12px,
+    // and small faint text is the hardest on the page to read. A size kept on
+    // purpose goes in FLOOR_ALLOWED with its reason.
+    const FLOOR_ALLOWED: Record<string, string> = {};
+    const RAW = /\btext-\[(\d*\.?\d+)(px|rem)\]/g;
+    const offenders = files.flatMap((f) =>
+      [...code(f.src).matchAll(RAW)]
+        .filter(([, n, unit]) => Number(n) * (unit === 'rem' ? 16 : 1) < 12)
+        .map(([cls]) => `${f.name}: ${cls}`)
+        .filter((entry) => !(entry in FLOOR_ALLOWED)),
+    );
     expect(offenders).toEqual([]);
   });
 

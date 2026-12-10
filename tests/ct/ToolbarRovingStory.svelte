@@ -2,7 +2,11 @@
   // A formatting row as an editor draws it: ghost toggles, one of them on, a
   // disabled button between them and a menu of checkbox rows, with a control
   // on each side so a spec can Tab into the row and out of it.
-  import { Bold, Italic, Link, Redo, Underline } from '@lucide/svelte';
+  import Bold from '@lucide/svelte/icons/bold';
+  import Italic from '@lucide/svelte/icons/italic';
+  import Link from '@lucide/svelte/icons/link';
+  import Redo from '@lucide/svelte/icons/redo';
+  import Underline from '@lucide/svelte/icons/underline';
   import Button from '../../src/lib/components/Button.svelte';
   import Dropdown from '../../src/lib/components/Dropdown.svelte';
   import Toolbar from '../../src/lib/components/Toolbar.svelte';

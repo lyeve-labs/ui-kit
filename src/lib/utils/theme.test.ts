@@ -118,6 +118,85 @@ describe('theme utils', () => {
     });
   });
 
+  describe('themeBootScript, run before paint', () => {
+    // Each app inlined its own copy because this script painted no browser
+    // chrome and missed every later switch. Running the string is the only
+    // way to prove it now does what those copies did.
+    let meta: HTMLMetaElement;
+
+    beforeEach(() => {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      meta.content = '#0b1422';
+      document.head.append(meta);
+    });
+
+    afterEach(() => meta.remove());
+
+    function boot(stored: string | null, prefersLight: boolean) {
+      if (stored !== null) localStorage.setItem(STORAGE_KEY, stored);
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes('prefers-color-scheme: light') && prefersLight,
+        media: query,
+      }));
+      new Function(themeBootScript())();
+    }
+
+    it('paints a stored dark over a light desktop', () => {
+      boot('dark', true);
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+      expect(meta.content).toBe('#0b1422');
+    });
+
+    it('paints a stored light over a dark desktop', () => {
+      boot('light', false);
+      expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+      expect(meta.content).toBe('#f6f7f9');
+    });
+
+    it('follows the desktop for a stored system', () => {
+      boot('system', true);
+      expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+      expect(meta.content).toBe('#f6f7f9');
+    });
+
+    it('keeps its exact output, which a policy may allow by hash', () => {
+      // An app that allows the script by its hash breaks on any change here,
+      // so a change to the string has to be a deliberate one.
+      expect(themeBootScript()).toMatchInlineSnapshot(`
+        "(function () {
+          var root = document.documentElement;
+          function paintChrome(theme) {
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f7f9' : '#0b1422');
+          }
+          var stored = null;
+          try {
+            stored = localStorage.getItem('lyeve-theme');
+          } catch (e) {}
+          try {
+            var t = stored === 'light' || stored === 'dark' ? stored : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+            root.setAttribute('data-theme', t);
+            paintChrome(t);
+          } catch (e) {}
+          try {
+            new MutationObserver(function () {
+              paintChrome(root.getAttribute('data-theme'));
+            }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+          } catch (e) {}
+        })();"
+      `);
+    });
+
+    it('repaints the chrome when a control later writes data-theme', async () => {
+      boot('dark', false);
+      document.documentElement.setAttribute('data-theme', 'light');
+      // A MutationObserver reports on a microtask, not inside setAttribute.
+      await Promise.resolve();
+      expect(meta.content).toBe('#f6f7f9');
+    });
+  });
+
   describe('the preference, which is not the theme', () => {
     /**
      * jsdom answers every media query with `matches: false`. That is a valid

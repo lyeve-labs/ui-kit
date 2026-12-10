@@ -7,7 +7,8 @@
    * control below. Once a button acts it leaves the page, so focus moves to
    * the field it decided rather than falling back to the document.
    */
-  import { Check, X } from '@lucide/svelte';
+  import Check from '@lucide/svelte/icons/check';
+  import X from '@lucide/svelte/icons/x';
   import { tick } from 'svelte';
   import type { AssistField } from './assist.svelte.js';
   import { TOUCH_GROW } from './touch.js';
@@ -41,7 +42,12 @@
   }
 </script>
 
-<span class="ms-auto flex shrink-0 items-center gap-0.5">
+<!-- The buttons are 27px in a 20px label line. Pulled in by 4px above and
+     below they take no more room than the line, so the control under the
+     label stays put when a suggestion arrives and when it is decided. Under a
+     finger they grow to the control height, which a field's label line in a
+     FormAssist already holds. -->
+<span class="ms-auto -my-1 flex shrink-0 items-center gap-0.5 coarse:my-0">
   <button
     type="button"
     aria-label="Accept the suggestion for {field.label}"

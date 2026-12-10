@@ -1,4 +1,4 @@
-import { Settings } from '@lucide/svelte';
+import Settings from '@lucide/svelte/icons/settings';
 import { fireEvent, render } from '@testing-library/svelte';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

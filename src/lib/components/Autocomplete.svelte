@@ -3,7 +3,7 @@
   import FieldLabel from '../internal/FieldLabel.svelte';
   import AssistRow from '../internal/AssistRow.svelte';
   import { assistField } from '../internal/assist.svelte.js';
-  import { X } from '@lucide/svelte';
+  import X from '@lucide/svelte/icons/x';
   import type { ListOption } from '../internal/listbox.svelte.js';
   /**
    * A combobox: type to narrow the list, arrow through what is left, Enter to
@@ -34,6 +34,7 @@
   import { HIT_AREA_POSITIONED } from '../internal/touch.js';
   import { inSentence } from '../internal/words.js';
   import * as motion from '../motion.js';
+  import { untrack } from 'svelte';
 
   interface Props {
     /** The chosen option's value. Empty for none. */
@@ -57,6 +58,29 @@
     class?: string;
     onchange?: (value: string) => void;
     /**
+     * Called with the typed text on every keystroke, for a host that searches
+     * on the server and passes the results back as options with filter={false}.
+     * Called with an empty string when a typed query is put away, so the host
+     * can restore its first page. Not debounced: how long to wait depends on
+     * the server, which the host knows and the field does not.
+     */
+    onquery?: (query: string) => void;
+    /**
+     * A search is running. The rows on screen cannot be chosen and are drawn
+     * disabled. A search still running after one second draws a loading row
+     * and marks the list busy. A shorter wait shows neither, because a wait
+     * under a second needs no indicator.
+     */
+    loading?: boolean;
+    /**
+     * The chosen value's label, for a value that is not among the options,
+     * such as one beyond the first page a server sent. Keep it current with
+     * value: it wins over the label of a row chosen from replaced results.
+     */
+    valueLabel?: string;
+    /** What the options are, in the plural, for the loading and empty rows. */
+    noun?: string;
+    /**
      * Keeps the value from an assistant: a FormAssist never reports it and
      * never fills it. Also marks the control `data-no-ai` for a browser agent.
      */
@@ -78,6 +102,10 @@
     filter = undefined,
     class: cls = '',
     onchange = undefined,
+    onquery = undefined,
+    loading = false,
+    valueLabel = undefined,
+    noun = undefined,
     noAI = false,
   }: Props = $props();
 
@@ -124,31 +152,81 @@
   let inputEl = $state<HTMLInputElement | undefined>();
   let fieldEl = $state<HTMLDivElement | undefined>();
 
-  const selectedLabel = $derived(options.find((option) => option.value === value)?.label ?? '');
+  /*
+   * The row last chosen here. A host searching on the server replaces the
+   * options once the query is put away, and the chosen row may not be among
+   * the new ones, so its label is kept rather than read back.
+   */
+  let held = $state<ListOption | undefined>();
+  const selectedLabel = $derived(
+    options.find((option) => option.value === value)?.label ??
+      (value ? (valueLabel ?? (held?.value === value ? held.label : '')) : ''),
+  );
+  // A wait under a second needs no indicator, and one drawn on every
+  // keystroke flashes.
+  const LOADING_AFTER = 1000;
+  /** The search has run long enough to show the loading row and the busy state. */
+  let slow = $state(false);
+
+  $effect(() => {
+    if (!loading) {
+      slow = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      slow = true;
+    }, LOADING_AFTER);
+    return () => clearTimeout(timer);
+  });
   const display = $derived(dirty ? query : selectedLabel);
   // Not narrowed until the user types: opening the field shows the whole list,
   // with the row already chosen under the ring.
   const rows = $derived(applyFilter(options, dirty ? query : '', filter));
+  // The rows a running search is about to replace stay drawn, so the panel
+  // does not jump, but the keyboard and the pointer cannot choose them.
+  const choosable = $derived(loading ? [] : rows);
 
   // No typeahead: every letter here is query text, and a second matcher jumping
   // the active row would fight the filter for the same keys.
   const box = createListbox<ListOption>({
-    items: () => rows,
+    items: () => choosable,
     baseId: () => fieldId,
     onSelect: (option) => choose(option),
     onClose: () => {
       // The input goes back to showing what is chosen. A dismissed query left
       // on screen reads as a value the field does not hold.
-      query = '';
-      dirty = false;
+      putAway();
     },
   });
 
   const anchor = box.anchor;
   const panel = box.panel;
 
+  // A search that answers lands the keyboard on its first result, as a local
+  // filter does, so Enter works the same way and a screen reader hears the
+  // active row change from none to the first result. Read on options and
+  // loading only: a keystroke alone must leave no row active.
+  $effect(() => {
+    void options;
+    const searching = loading;
+    untrack(() => {
+      if (onquery === undefined || searching || !dirty || !box.open) return;
+      box.setActive(-1);
+      box.openList();
+    });
+  });
+
+  function putAway(): void {
+    // An erased query was already reported as empty by the keystroke.
+    const typed = dirty && query !== '';
+    query = '';
+    dirty = false;
+    if (typed) onquery?.('');
+  }
+
   function choose(option: ListOption): void {
-    if (option.disabled === true) return;
+    if (option.disabled === true || loading) return;
+    held = option;
     value = option.value;
     onchange?.(option.value);
     // The factory leaves the list open, because a multi-value control collects
@@ -158,8 +236,7 @@
 
   function clear(): void {
     value = '';
-    query = '';
-    dirty = false;
+    putAway();
     onchange?.('');
     // The button is about to unmount with focus on it, which would drop focus
     // to the body and leave a keyboard user at the top of the page.
@@ -169,12 +246,16 @@
   function search(event: Event & { currentTarget: HTMLInputElement }): void {
     query = event.currentTarget.value;
     dirty = true;
+    onquery?.(query);
     // The keyboard must not rest on a row the new query pushed out from under
     // it: aria-activedescendant would name one option while the ring is drawn
     // on another. Cleared first, so openList lands on the first row that still
     // matches rather than on whatever now sits at the old index.
     box.setActive(-1);
     box.openList();
+    // With a server search the rows on screen are the last answer, which this
+    // query has not narrowed, so no row is active until the next one arrives.
+    if (onquery !== undefined) box.setActive(-1);
   }
 
   function onFocus(event: FocusEvent): void {
@@ -255,7 +336,15 @@
 
     {#if box.open}
       <div use:placePanel transition:motion.popover|global class="{PANEL_SURFACE} w-full">
-        <div class={PANEL_LIST} data-panel-list use:panel {...box.listAttrs}>
+        <!-- aria-busy rather than a live region: a search runs on every keystroke,
+             and a status announced each time would talk over the typing. -->
+        <div
+          class={PANEL_LIST}
+          data-panel-list
+          use:panel
+          {...box.listAttrs}
+          aria-busy={loading && slow ? 'true' : undefined}
+        >
           {#each rows as option, index (option.value)}
             {@const isSelected = option.value === value}
             <!--
@@ -277,10 +366,11 @@
               }}
               aria-selected={isSelected ? 'true' : 'false'}
               {...box.optionAttrs(index)}
+              aria-disabled={loading || option.disabled === true ? 'true' : undefined}
               class={panelOption({
                 active: box.activeIndex === index,
                 selected: isSelected,
-                disabled: option.disabled === true,
+                disabled: loading || option.disabled === true,
               })}
             >
               <span class="min-w-0 truncate">{option.label}</span>
@@ -304,8 +394,13 @@
               {/if}
             </button>
           {:else}
-            <p class={PANEL_EMPTY}>No matches</p>
+            {#if !loading}
+              <p class={PANEL_EMPTY}>{noun ? `No ${noun} match` : 'No matches'}</p>
+            {/if}
           {/each}
+          {#if loading && slow}
+            <p class={PANEL_EMPTY} in:motion.fade>Loading {noun ?? 'results'}</p>
+          {/if}
         </div>
       </div>
     {/if}

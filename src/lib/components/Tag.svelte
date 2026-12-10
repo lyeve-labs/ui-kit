@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { X } from '@lucide/svelte';
+  import X from '@lucide/svelte/icons/x';
   import { CHIP_TONE, type AccentTone } from '../internal/tone.js';
   import { HIT_AREA } from '../internal/touch.js';
 

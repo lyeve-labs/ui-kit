@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronDown } from '@lucide/svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   /**
    * One disclosure that owns nothing but itself: an advanced-options block, a
    * long log line, a stack trace folded under an error.

@@ -1,4 +1,4 @@
-import { Settings } from '@lucide/svelte';
+import Settings from '@lucide/svelte/icons/settings';
 import { fireEvent, render } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { CHOICE_ICON_PX, CHOICE_MARK, type ChoiceSize } from '../internal/choice.js';

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { X } from '@lucide/svelte';
+  import X from '@lucide/svelte/icons/x';
   import { statusTone, type StatusTone, type StatusToneInput } from '../internal/tone.js';
   import { createNotice } from '../internal/notice.svelte.js';
   import { HIT_AREA } from '../internal/touch.js';
