@@ -631,10 +631,11 @@ palettes. A `Dropdown` item with `checked` is a `menuitemcheckbox` with
 in one order: `search` at the leading edge, then `filters`, then `actions` at
 the trailing edge. Below `md` each one takes a whole row. From `md` they share
 one row and sit on its bottom edge, so a field with a label above it lines up
-with a control that has none. A segmented control in `filters` scrolls
-sideways inside itself when its options are wider than the screen, and the
-row never scrolls, so an open `Select` list is never clipped. `label` names
-the toolbar for a screen reader.
+with a control that has none. The actions stay at the trailing edge at every
+width. A `SegmentedControl` of options in `filters` scrolls sideways inside
+itself when its options are wider than the screen, so the page never scrolls
+sideways. A `SegmentedControl` of links stacks into a column instead, as it
+does anywhere. `label` is required and names the toolbar for a screen reader.
 
 The toolbar submits nothing. To apply the filters with a button, wrap it in
 your form and put the buttons in `actions`:

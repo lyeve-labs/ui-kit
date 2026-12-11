@@ -44,21 +44,19 @@
   {/if}
   {#if filters}
     <!-- A segmented control keeps each segment's words on one line, so four
-         long options can be wider than a phone. That control alone scrolls
-         sideways under a finger rather than breaking its segments across
-         lines. A filter with more options is FilterChips, whose chips wrap.
+         long options can be wider than a phone. The radio form then scrolls
+         sideways inside itself under a finger, so the page never scrolls
+         sideways. A row of links stacks into a column, as it does anywhere. A
+         filter with more options is FilterChips, whose chips wrap.
 
-         The scroll is on the control and never on the row. A scroll container
-         clips anything absolutely positioned inside it, and every panel the
-         kit paints is absolute, so a row that scrolled would cut each Select's
-         open list down to a sliver. role="group" is not the hook: Select marks
-         its own option groups with it and DateTimePicker marks the control
-         that opens a calendar, so scrolling on that selector would clip the
-         two panels it is supposed to protect. The control is positioned, so
-         a hidden element inside it scrolls with it rather than lengthening
-         the page's scroll range. -->
+         The scroll is on the control and never on the row, so only the
+         control that is too wide moves and the search and the other filters
+         stay in place. role="group" is not the hook: Select marks its own
+         option groups with it and DateTimePicker marks the control that opens
+         a calendar. The control is positioned, so a hidden element inside it
+         scrolls with it rather than lengthening the page's scroll range. -->
     <div
-      class="{SLOT} flex max-w-full flex-wrap items-end gap-2 md:ms-auto [&_[role=group]]:whitespace-nowrap [&_[role=radiogroup]]:relative [&_[role=radiogroup]]:max-w-full [&_[role=radiogroup]]:overflow-x-auto [&_[role=radiogroup]]:whitespace-nowrap"
+      class="{SLOT} flex max-w-full flex-wrap items-end gap-2 md:ms-auto [&_[role=radiogroup]]:relative [&_[role=radiogroup]]:max-w-full [&_[role=radiogroup]]:overflow-x-auto [&_[role=radiogroup]]:whitespace-nowrap"
       data-slot="filters"
     >
       {@render filters()}
@@ -66,7 +64,7 @@
   {/if}
   {#if actions}
     <div
-      class="{SLOT} flex flex-wrap items-center gap-2 {filters ? '' : 'md:ms-auto'}"
+      class="{SLOT} flex flex-wrap items-center justify-end gap-2 {filters ? '' : 'md:ms-auto'}"
       data-slot="actions"
     >
       {@render actions()}

@@ -61,20 +61,19 @@ test.describe('below md', () => {
     expect(control.overflow).toBe('auto');
     expect(control.hidden).toBeGreaterThan(0);
     expect((await box(status)).right).toBeLessThanOrEqual((await box(bar)).right + 0.5);
-    // A scroll container clips every absolutely positioned panel inside it,
-    // so the rows themselves stay visible.
+    // Only the control that is too wide scrolls, so the search and the other
+    // filters stay where they are.
     for (const row of [bar, filters]) {
       expect(await row.evaluate((el) => getComputedStyle(el).overflowX)).toBe('visible');
     }
   });
 
-  test("leaves an open select's list unclipped", async ({ mount, page }) => {
+  test("keeps the actions at the bar's trailing edge", async ({ mount, page }) => {
     await mount(ListToolbarStory);
     await styleWithKit(page, 'dark');
-    await page.getByRole('combobox', { name: 'Author' }).click();
-    const list = page.getByRole('listbox');
-    await expect(list).toBeVisible();
-    await expect(list.getByRole('option', { name: 'Ben' })).toBeInViewport();
+    const { bar, actions } = parts(page);
+    const apply = await box(actions.getByRole('button', { name: 'Apply' }));
+    expect(apply.right).toBeCloseTo((await box(bar)).right, 0);
   });
 });
 

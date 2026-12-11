@@ -21,15 +21,8 @@ describe('ListToolbar', () => {
   });
 
   it('puts the search first, the filters after it and the actions last', () => {
-    // The order is the contract: a page fills the slots and cannot pick
-    // another order, whatever order it passes them in.
     const { container, getByRole } = render(ListToolbar, {
-      props: {
-        label: 'Filter entries',
-        actions: ALL.actions,
-        filters: ALL.filters,
-        search: ALL.search,
-      },
+      props: { label: 'Filter entries', ...ALL },
     });
     const order = [...getByRole('toolbar').children].map((el) => el.getAttribute('data-slot'));
     expect(order).toEqual(['search', 'filters', 'actions']);
@@ -66,6 +59,11 @@ describe('ListToolbar', () => {
     }
   });
 
+  it('keeps the actions at the trailing edge below md', () => {
+    const { container } = render(ListToolbar, { props: { label: 'Filter entries', ...ALL } });
+    expect(has(slot(container, 'actions'), 'justify-end')).toBe(true);
+  });
+
   it('pushes the filters to the trailing edge from md', () => {
     const { container } = render(ListToolbar, { props: { label: 'Filter entries', ...ALL } });
     expect(has(slot(container, 'filters'), 'md:ms-auto')).toBe(true);
@@ -80,10 +78,10 @@ describe('ListToolbar', () => {
   });
 
   it('leaves the sideways scroll to a segmented control and keeps it off every row', () => {
-    // Every panel the kit paints is absolutely positioned, so a scroll
-    // container above one clips it to a sliver. Select marks its option
+    // Only the control that is too wide scrolls. Select marks its option
     // groups role="group" and DateTimePicker marks its calendar control the
-    // same way, so a scroll on that selector would clip the panels too.
+    // same way, so no rule may reach that selector: a long grouped option
+    // kept on one line is cut off by the panel instead of wrapping.
     const { container, getByRole } = render(ListToolbar, {
       props: { label: 'Filter entries', ...ALL },
     });
@@ -92,7 +90,7 @@ describe('ListToolbar', () => {
     expect(has(filters, '[&_[role=radiogroup]]:max-w-full')).toBe(true);
     expect(has(filters, '[&_[role=radiogroup]]:relative')).toBe(true);
     expect(has(filters, '[&_[role=radiogroup]]:whitespace-nowrap')).toBe(true);
-    expect(filters?.className).not.toContain('[&_[role=group]]:overflow');
+    expect(filters?.className).not.toContain('[role=group]');
     const scroll = /(?:^|\s)overflow-(?:x-|y-)?(?:auto|scroll|hidden)(?:\s|$)/;
     for (const el of [getByRole('toolbar'), ...getByRole('toolbar').children]) {
       expect(el.className).not.toMatch(scroll);
