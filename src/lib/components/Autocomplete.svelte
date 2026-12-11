@@ -32,9 +32,9 @@
     placePanel,
   } from '../internal/panel.js';
   import { HIT_AREA_POSITIONED } from '../internal/touch.js';
+  import { serverSearch } from '../internal/server-search.svelte.js';
   import { inSentence } from '../internal/words.js';
   import * as motion from '../motion.js';
-  import { untrack } from 'svelte';
 
   interface Props {
     /** The chosen option's value. Empty for none. */
@@ -162,22 +162,6 @@
     options.find((option) => option.value === value)?.label ??
       (value ? (valueLabel ?? (held?.value === value ? held.label : '')) : ''),
   );
-  // A wait under a second needs no indicator, and one drawn on every
-  // keystroke flashes.
-  const LOADING_AFTER = 1000;
-  /** The search has run long enough to show the loading row and the busy state. */
-  let slow = $state(false);
-
-  $effect(() => {
-    if (!loading) {
-      slow = false;
-      return;
-    }
-    const timer = setTimeout(() => {
-      slow = true;
-    }, LOADING_AFTER);
-    return () => clearTimeout(timer);
-  });
   const display = $derived(dirty ? query : selectedLabel);
   // Not narrowed until the user types: opening the field shows the whole list,
   // with the row already chosen under the ring.
@@ -202,18 +186,11 @@
   const anchor = box.anchor;
   const panel = box.panel;
 
-  // A search that answers lands the keyboard on its first result, as a local
-  // filter does, so Enter works the same way and a screen reader hears the
-  // active row change from none to the first result. Read on options and
-  // loading only: a keystroke alone must leave no row active.
-  $effect(() => {
-    void options;
-    const searching = loading;
-    untrack(() => {
-      if (onquery === undefined || searching || !dirty || !box.open) return;
-      box.setActive(-1);
-      box.openList();
-    });
+  const remote = serverSearch({
+    box,
+    options: () => options,
+    loading: () => loading,
+    awaiting: () => onquery !== undefined && dirty,
   });
 
   function putAway(): void {
@@ -343,7 +320,7 @@
           data-panel-list
           use:panel
           {...box.listAttrs}
-          aria-busy={loading && slow ? 'true' : undefined}
+          aria-busy={loading && remote.slow ? 'true' : undefined}
         >
           {#each rows as option, index (option.value)}
             {@const isSelected = option.value === value}
@@ -398,7 +375,7 @@
               <p class={PANEL_EMPTY}>{noun ? `No ${noun} match` : 'No matches'}</p>
             {/if}
           {/each}
-          {#if loading && slow}
+          {#if loading && remote.slow}
             <p class={PANEL_EMPTY} in:motion.fade>Loading {noun ?? 'results'}</p>
           {/if}
         </div>
