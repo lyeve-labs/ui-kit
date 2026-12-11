@@ -1,0 +1,75 @@
+<script lang="ts">
+  /**
+   * The row above a list: the search at the leading edge, then the filters,
+   * then the actions, pushed to the trailing edge.
+   *
+   * A list that builds this row by hand picks its own place for the search,
+   * its own side for the filters, and whether a phone gets a horizontal
+   * scrollbar. The order is fixed here so a page cannot choose it.
+   *
+   * Below `md` each slot takes a whole row, so the filters neither squeeze the
+   * search to nothing nor float at the trailing edge. From `md` every slot sits
+   * on the row's bottom edge, so a field with its label above it and a control
+   * without one line up on the field.
+   *
+   * Whether the filters apply as they change or wait for a submit is the
+   * host's choice. A host that submits wraps the toolbar in its form and puts
+   * the submit in `actions`.
+   */
+  import type { Snippet } from 'svelte';
+  import Toolbar from './Toolbar.svelte';
+
+  interface Props {
+    /** The accessible name, so a reader can tell this toolbar from the page's others. */
+    label: string;
+    /** The search field, or the list's one text filter. */
+    search?: Snippet;
+    /** Segmented controls, selects and date pickers, after the search. */
+    filters?: Snippet;
+    /** Buttons that act on the filters, such as Reset and Apply, last. */
+    actions?: Snippet;
+    class?: string;
+  }
+
+  let { label, search, filters, actions, class: klass = '' }: Props = $props();
+
+  const SLOT = 'w-full min-w-0 md:w-auto md:self-end';
+</script>
+
+<Toolbar {label} class={klass}>
+  {#if search}
+    <div class="{SLOT} md:max-w-md md:flex-1" data-slot="search">
+      {@render search()}
+    </div>
+  {/if}
+  {#if filters}
+    <!-- A segmented control keeps each segment's words on one line, so four
+         long options can be wider than a phone. That control alone scrolls
+         sideways under a finger rather than breaking its segments across
+         lines. A filter with more options is FilterChips, whose chips wrap.
+
+         The scroll is on the control and never on the row. A scroll container
+         clips anything absolutely positioned inside it, and every panel the
+         kit paints is absolute, so a row that scrolled would cut each Select's
+         open list down to a sliver. role="group" is not the hook: Select marks
+         its own option groups with it and DateTimePicker marks the control
+         that opens a calendar, so scrolling on that selector would clip the
+         two panels it is supposed to protect. The control is positioned, so
+         a hidden element inside it scrolls with it rather than lengthening
+         the page's scroll range. -->
+    <div
+      class="{SLOT} flex max-w-full flex-wrap items-end gap-2 md:ms-auto [&_[role=group]]:whitespace-nowrap [&_[role=radiogroup]]:relative [&_[role=radiogroup]]:max-w-full [&_[role=radiogroup]]:overflow-x-auto [&_[role=radiogroup]]:whitespace-nowrap"
+      data-slot="filters"
+    >
+      {@render filters()}
+    </div>
+  {/if}
+  {#if actions}
+    <div
+      class="{SLOT} flex flex-wrap items-center gap-2 {filters ? '' : 'md:ms-auto'}"
+      data-slot="actions"
+    >
+      {@render actions()}
+    </div>
+  {/if}
+</Toolbar>
