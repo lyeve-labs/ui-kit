@@ -282,6 +282,17 @@
     return rootEl?.querySelectorAll<HTMLElement>('[data-segment]')[index];
   }
 
+  function focusSegment(index: number) {
+    const segment = segmentAt(index);
+    if (!segment) return;
+    segment.focus();
+    // Focus scrolls only a segment of which nothing shows, so one that peeks a
+    // pixel past the edge of a row that scrolls sideways stayed hidden. Nearest
+    // leaves a segment already in sight where it is on the page and moves only
+    // the row. A DOM without scrollIntoView keeps the keyboard working.
+    segment.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+
   function onGroupFocusOut(e: FocusEvent) {
     if (rootEl && e.relatedTarget instanceof Node && rootEl.contains(e.relatedTarget)) return;
     roving = null;
@@ -302,7 +313,7 @@
     // The roving stop follows the pointer too. A press does not focus a button
     // in every browser, so without this a later Tab re-enters the group on
     // whichever segment the keyboard last left.
-    segmentAt(index)?.focus();
+    focusSegment(index);
   }
 
   /**
@@ -335,7 +346,7 @@
     if (linked) {
       if (disabled) return;
       roving = next;
-      segmentAt(next)?.focus();
+      focusSegment(next);
     } else {
       choose(next);
     }

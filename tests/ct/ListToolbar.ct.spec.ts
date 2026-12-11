@@ -68,6 +68,37 @@ test.describe('below md', () => {
     }
   });
 
+  test('brings a segment the arrows reach past the edge fully into view', async ({
+    mount,
+    page,
+  }) => {
+    await mount(ListToolbarStory);
+    await styleWithKit(page, 'dark');
+    const { status } = parts(page);
+    await status.getByRole('radio', { name: 'Every status' }).focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+    const published = status.getByRole('radio', { name: 'Published' });
+    await expect(published).toBeFocused();
+    await expect(published).toBeChecked();
+    // Wait out any smooth scroll before reading where the segment landed.
+    await page.waitForTimeout(1000);
+    const seen = await published.evaluate((el) => {
+      const group = el.closest('[role=radiogroup]') as HTMLElement;
+      const g = group.getBoundingClientRect();
+      const s = el.getBoundingClientRect();
+      return {
+        left: s.left - (g.left + group.clientLeft),
+        right: g.left + group.clientLeft + group.clientWidth - s.right,
+        scrollLeft: group.scrollLeft,
+        pageY: window.scrollY,
+      };
+    });
+    expect(seen.left).toBeGreaterThanOrEqual(-0.5);
+    expect(seen.right).toBeGreaterThanOrEqual(-0.5);
+    expect(seen.scrollLeft).toBeGreaterThan(0);
+    expect(seen.pageY).toBe(0);
+  });
+
   test("keeps the actions at the bar's trailing edge", async ({ mount, page }) => {
     await mount(ListToolbarStory);
     await styleWithKit(page, 'dark');
