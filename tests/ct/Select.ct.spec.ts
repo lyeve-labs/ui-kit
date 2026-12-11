@@ -5,8 +5,17 @@
  * cannot: the panel opening, a pick by pointer, and keyboard navigation.
  */
 
-import { test, expect } from '@playwright/experimental-ct-svelte';
+import { test, expect, type Locator, type Page } from '@playwright/experimental-ct-svelte';
 import Select from '../../src/lib/components/Select.svelte';
+import { styleWithKit } from './kit-css.js';
+
+// A disabled row takes no pointer events, so a real press lands on whatever
+// sits behind it. Playwright's own click would wait for the row to take one.
+async function pressBehind(page: Page, row: Locator) {
+  const b = await row.boundingBox();
+  if (b === null) throw new Error('row not rendered');
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+}
 
 const options = [
   { value: '1', label: 'Alpha' },
@@ -76,5 +85,61 @@ test.describe('Select', () => {
     await page.keyboard.press('Enter');
     await expect.poll(() => selected).toBe('x');
     await expect(component.locator('button[role="combobox"]')).toHaveText('Xenon');
+  });
+
+  test('a press on a row while the search loads keeps the list and the query', async ({
+    mount,
+    page,
+  }) => {
+    let selected = '';
+    const component = await mount(Select, {
+      props: {
+        options,
+        searchable: true,
+        filter: false,
+        onquery: () => {},
+        onvaluechange: (v: string) => {
+          selected = v;
+        },
+      },
+    });
+    await component.getByRole('combobox').click();
+    const search = component.locator('input[type="text"]');
+    await search.pressSequentially('xe');
+    await component.update({ props: { loading: true } });
+    await styleWithKit(page, 'dark');
+    await pressBehind(page, component.getByRole('option', { name: 'Beta' }));
+    await expect(component.locator('button[role="combobox"]')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('xe');
+    expect(selected).toBe('');
+  });
+
+  test('a press on a disabled row keeps the list and the query', async ({ mount, page }) => {
+    let selected = '';
+    const component = await mount(Select, {
+      props: {
+        options: [...options, { value: '3', label: 'Gamma', disabled: true }],
+        searchable: true,
+        onvaluechange: (v: string) => {
+          selected = v;
+        },
+      },
+    });
+    await component.getByRole('combobox').click();
+    const search = component.locator('input[type="text"]');
+    await search.pressSequentially('a');
+    await styleWithKit(page, 'dark');
+    await pressBehind(page, component.getByRole('option', { name: 'Gamma' }));
+    await expect(component.locator('button[role="combobox"]')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('a');
+    expect(selected).toBe('');
   });
 });
