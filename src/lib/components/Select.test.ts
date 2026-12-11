@@ -479,6 +479,17 @@ describe('Select: a server search', () => {
     expect(onquery.mock.calls).toEqual([['xe'], ['']]);
   });
 
+  it('reports one empty query when an erased query is put away', async () => {
+    const onquery = vi.fn();
+    const { container } = render(Select, {
+      props: { options: PAGE, searchable: true, filter: false, onquery },
+    });
+    const search = await typed(container, 'x');
+    await fireEvent.input(search, { target: { value: '' } });
+    await fireEvent.keyDown(search, { key: 'Escape' });
+    expect(onquery.mock.calls).toEqual([['x'], ['']]);
+  });
+
   it('reports nothing on close when no query was typed', async () => {
     const onquery = vi.fn();
     const { container } = render(Select, {

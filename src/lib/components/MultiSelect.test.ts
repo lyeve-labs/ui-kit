@@ -753,6 +753,25 @@ describe('a server search', () => {
     expect(chipLabels(container)).toEqual(['Beta', 'Alpha']);
   });
 
+  it('keeps the chips in option order for a host with no server search', () => {
+    const { container } = render(MultiSelect, {
+      props: { options: PAGE, value: ['b', 'a'] },
+    });
+    expect(chipLabels(container)).toEqual(['Alpha', 'Beta']);
+  });
+
+  it('keeps the chip of a picked row the host drops, with no server search', async () => {
+    const onchange = vi.fn();
+    const { container, getByText, rerender } = render(MultiSelect, {
+      props: { options: PAGE, onchange },
+    });
+    await fireEvent.click(trigger(container));
+    await fireEvent.click(getByText('Beta'));
+    // The host holds the value it was told about and passes it back.
+    await rerender({ options: [PAGE[0]], value: onchange.mock.lastCall?.[0] });
+    expect(chipLabels(container)).toEqual(['Beta']);
+  });
+
   it('leaves the active row where it is when the host rebuilds the options after a pick', async () => {
     // The list stays open for the next pick. Landing on the first result
     // again on every new options array threw the keyboard back to the top.
