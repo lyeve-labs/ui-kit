@@ -28,6 +28,7 @@
   } from '../internal/panel.js';
   import * as motion from '../motion.js';
   import { CHOICE_MARK } from '../internal/choice.js';
+  import { serverSearch } from '../internal/server-search.svelte.js';
   import type { ListOption } from '../internal/listbox.svelte.js';
 
   interface Props {
@@ -60,6 +61,32 @@
     query?: string;
     class?: string;
     onchange?: (value: string[]) => void;
+    /**
+     * Called with the typed text on every keystroke in the search field, for a
+     * host that searches on the server and passes the results back as options
+     * with filter={false}. Called with an empty string when a typed query is
+     * put away, so the host can restore its first page. Not debounced: how long
+     * to wait depends on the server, which the host knows and the field does
+     * not. Set loading here, on the keystroke, and debounce only the fetch:
+     * the rows on screen stay choosable until loading turns on. The chips then
+     * keep the order the values were picked in, because the options change
+     * under them on every keystroke.
+     */
+    onquery?: (query: string) => void;
+    /**
+     * A search is running. The rows on screen cannot be chosen and are drawn
+     * disabled. A search still running after one second draws a loading row
+     * and marks the list busy. A shorter wait shows neither.
+     */
+    loading?: boolean;
+    /**
+     * Labels for chosen values that are not among the options, such as ones
+     * beyond the first page a server sent, keyed by value. A label here wins
+     * over the label of a row picked from replaced results.
+     */
+    valueLabels?: Record<string, string>;
+    /** What the options are, in the plural, for the loading and empty rows. */
+    noun?: string;
   }
 
   let {
@@ -79,6 +106,10 @@
     query = $bindable(''),
     class: cls = '',
     onchange = undefined,
+    onquery = undefined,
+    loading = false,
+    valueLabels = undefined,
+    noun = undefined,
   }: Props = $props();
 
   const assist = assistField({
@@ -122,18 +153,48 @@
   let searchEl = $state<HTMLInputElement | undefined>();
 
   const chosen = $derived(new Set(value));
-  const selected = $derived(options.filter((option) => chosen.has(option.value)));
+  /*
+   * The labels of rows picked here. A host searching on the server replaces
+   * the options on every keystroke, and a chip whose row is gone would vanish
+   * while its value still posts.
+   */
+  let held = $state<Record<string, string>>({});
+  const optionLabels = $derived(new Map(options.map((option) => [option.value, option.label])));
+  const labelOf = (v: string): string | undefined =>
+    optionLabels.get(v) ?? valueLabels?.[v] ?? held[v];
+  const selected = $derived.by(() => {
+    const order =
+      onquery === undefined
+        ? [
+            ...options.filter((option) => chosen.has(option.value)).map((option) => option.value),
+            ...value.filter((v) => !optionLabels.has(v)),
+          ]
+        : value;
+    return order.flatMap((v) => {
+      const text = labelOf(v);
+      return text === undefined ? [] : [{ value: v, label: text }];
+    });
+  });
   const rows = $derived(applyFilter(options, query, filter));
+  // The rows a running search is about to replace stay drawn, so the panel
+  // does not jump, but the keyboard and the pointer cannot choose them.
+  const choosable = $derived(loading ? [] : rows);
+  /** A query typed since the list opened, which put away reports as empty. */
+  let typed = $state(false);
 
   const box = createListbox<ListOption>({
-    items: () => rows,
+    items: () => choosable,
     baseId: () => fieldId,
     onSelect: (option) => pick(option),
     // A search box makes letters query text, so the two typeaheads cannot both
     // own them. Without one, typing jumps to a row the way a select does.
     typeahead: () => !searchable,
     onClose: (reason) => {
+      // An erased query was already reported as empty by the keystroke.
+      const reported = typed && query !== '';
       query = '';
+      typed = false;
+      if (reported) onquery?.('');
       // Tab is the one dismissal that leaves focus inside a panel about to be
       // unmounted: the module hands the key on rather than consuming it, so the
       // browser is about to move focus from wherever it finds it.
@@ -144,8 +205,15 @@
   const anchor = box.anchor;
   const panel = box.panel;
 
+  const remote = serverSearch({
+    box,
+    options: () => options,
+    loading: () => loading,
+  });
+
   function pick(option: ListOption): void {
-    if (option.disabled === true) return;
+    if (option.disabled === true || loading) return;
+    held[option.value] = option.label;
     value = chosen.has(option.value)
       ? value.filter((v) => v !== option.value)
       : [...value, option.value];
@@ -175,12 +243,20 @@
 
   function search(event: Event & { currentTarget: HTMLInputElement }): void {
     query = event.currentTarget.value;
+    typed = true;
+    if (onquery !== undefined) {
+      remote.asked();
+      onquery(query);
+    }
     // The keyboard must not rest on a row the new query pushed out from under
     // it: aria-activedescendant would name one option while the ring is drawn
     // on another. Cleared first, so openList lands on the first row that still
     // matches rather than on whatever now sits at the old index.
     box.setActive(-1);
     box.openList();
+    // With a server search the rows on screen are the last answer, which this
+    // query has not narrowed, so no row is active until the next one arrives.
+    if (onquery !== undefined) box.setActive(-1);
   }
 
   function onFrameClick(): void {
@@ -202,7 +278,7 @@
       box.openList();
       return;
     }
-    const option = rows[box.activeIndex];
+    const option = choosable[box.activeIndex];
     if (option !== undefined) pick(option);
   }
 
@@ -364,6 +440,7 @@
           use:panel
           {...box.listAttrs}
           aria-multiselectable="true"
+          aria-busy={loading && remote.slow ? 'true' : undefined}
         >
           {#each rows as option, index (option.value)}
             {@const isSelected = chosen.has(option.value)}
@@ -386,10 +463,11 @@
               }}
               aria-selected={isSelected ? 'true' : 'false'}
               {...box.optionAttrs(index)}
+              aria-disabled={loading || option.disabled === true ? 'true' : undefined}
               class={panelOption({
                 active: box.activeIndex === index,
                 selected: isSelected,
-                disabled: option.disabled === true,
+                disabled: loading || option.disabled === true,
               })}
             >
               <span
@@ -420,8 +498,13 @@
               <span class="min-w-0 truncate text-start">{option.label}</span>
             </button>
           {:else}
-            <p class={PANEL_EMPTY}>No matches</p>
+            {#if !loading}
+              <p class={PANEL_EMPTY}>{noun ? `No ${noun} match` : 'No matches'}</p>
+            {/if}
           {/each}
+          {#if loading && remote.slow}
+            <p class={PANEL_EMPTY} in:motion.fade>Loading {noun ?? 'results'}</p>
+          {/if}
         </div>
       </div>
     {/if}

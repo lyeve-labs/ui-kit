@@ -68,6 +68,7 @@
     PANEL_SEARCH,
     placePanel,
   } from '../internal/panel.js';
+  import { serverSearch } from '../internal/server-search.svelte.js';
   import * as motion from '../motion.js';
 
   interface Props {
@@ -106,6 +107,30 @@
     /** Fires with the new value once the hidden input holds it, so the form can be submitted from here. */
     onvaluechange?: (value: string) => void;
     /**
+     * Called with the text typed in the search field on every keystroke, for a
+     * host that searches on the server and passes the results back as options
+     * with filter={false}. Needs searchable. Called with an empty string when a
+     * typed query is put away, so the host can restore its first page. Not
+     * debounced: how long to wait depends on the server, which the host knows
+     * and the field does not. Set loading here, on the keystroke, and debounce
+     * only the fetch: the rows on screen stay choosable until loading turns on.
+     */
+    onquery?: (query: string) => void;
+    /**
+     * A search is running. The rows on screen cannot be chosen and are drawn
+     * disabled. A search still running after one second draws a loading row
+     * and marks the list busy. A shorter wait shows neither.
+     */
+    loading?: boolean;
+    /**
+     * The selected value's label, for a value that is not among the options,
+     * such as one beyond the first page a server sent. Keep it current with
+     * value: it wins over the label of a row chosen from replaced results.
+     */
+    valueLabel?: string;
+    /** What the options are, in the plural, for the loading and empty rows. */
+    noun?: string;
+    /**
      * Keeps the value from an assistant: a FormAssist never reports it and
      * never fills it. Also marks the control `data-no-ai` for a browser agent.
      */
@@ -130,6 +155,10 @@
     trigger,
     placeholder,
     onvaluechange,
+    onquery,
+    loading = false,
+    valueLabel,
+    noun,
     noAI = false,
   }: Props = $props();
 
@@ -177,7 +206,23 @@
 
   /** The rows the panel is showing. */
   const rows = $derived(applyFilter(options, query, filter));
-  const selected = $derived(options.find((option) => option.value === value));
+  // The rows a running search is about to replace stay drawn, so the panel
+  // does not jump, but the keyboard and the pointer cannot choose them.
+  const choosable = $derived(loading ? [] : rows);
+  /*
+   * The row last chosen here. A host searching on the server replaces the
+   * options once the query is put away, and the chosen row may not be among
+   * the new ones, so its label is kept rather than read back.
+   */
+  let held = $state<SelectOption | undefined>();
+  const selected = $derived.by((): SelectOption | undefined => {
+    const found = options.find((option) => option.value === value);
+    if (found !== undefined || !value) return found;
+    if (valueLabel !== undefined) return { value, label: valueLabel };
+    return held?.value === value ? held : undefined;
+  });
+  /** A query typed since the list opened, which put away reports as empty. */
+  let typed = $state(false);
 
   interface Row {
     option: SelectOption;
@@ -209,7 +254,7 @@
   const blocks = $derived(groupRuns(rows));
 
   const box = createListbox<SelectOption>({
-    items: () => rows,
+    items: () => choosable,
     baseId: () => uid,
     onSelect: (option) => choose(option),
     // A search box makes letters query text, so the two typeaheads cannot both
@@ -217,15 +262,26 @@
     typeahead: () => !searchable,
     // Left off, so the ends of the list are where a native select puts them.
     onClose: () => {
+      // An erased query was already reported as empty by the keystroke.
+      const reported = typed && query !== '';
       query = '';
+      typed = false;
+      if (reported) onquery?.('');
     },
   });
 
   const anchor = box.anchor;
   const panel = box.panel;
 
+  const remote = serverSearch({
+    box,
+    options: () => options,
+    loading: () => loading,
+  });
+
   async function choose(option: SelectOption): Promise<void> {
-    if (option.disabled === true) return;
+    if (option.disabled === true || loading) return;
+    held = option;
     value = option.value;
     // The factory leaves the list open, because a multi-value control collects
     // several picks in one pass. This one takes a single value.
@@ -241,10 +297,19 @@
 
   function search(event: Event & { currentTarget: HTMLInputElement }): void {
     query = event.currentTarget.value;
+    typed = true;
+    if (onquery !== undefined) {
+      remote.asked();
+      onquery(query);
+    }
     // The keyboard must not rest on a row the new query pushed out from under
     // it: aria-activedescendant would name a different option than the one the
-    // ring is drawn on.
-    box.setActive(rows.findIndex((option) => option.disabled !== true));
+    // ring is drawn on. With a server search the rows on screen are the last
+    // answer, which this query has not narrowed, so no row is active until
+    // the next one arrives.
+    box.setActive(
+      onquery === undefined ? rows.findIndex((option) => option.disabled !== true) : -1,
+    );
   }
 
   $effect(() => {
@@ -283,10 +348,11 @@
     onmouseenter={() => box.setActive(row.index)}
     aria-selected={isSelected ? 'true' : 'false'}
     {...box.optionAttrs(row.index)}
+    aria-disabled={loading || option.disabled === true ? 'true' : undefined}
     class={panelOption({
       active: box.activeIndex === row.index,
       selected: isSelected,
-      disabled: option.disabled === true,
+      disabled: loading || option.disabled === true,
     })}
   >
     {#if option.icon}
@@ -413,7 +479,13 @@
           </div>
         {/if}
 
-        <div class={PANEL_LIST} data-panel-list use:panel {...box.listAttrs}>
+        <div
+          class={PANEL_LIST}
+          data-panel-list
+          use:panel
+          {...box.listAttrs}
+          aria-busy={loading && remote.slow ? 'true' : undefined}
+        >
           {#each blocks as block, position (position)}
             {#if block.group !== undefined}
               <!-- Named once, on the group. The heading repeats it on screen. -->
@@ -430,8 +502,11 @@
             {/if}
           {/each}
 
-          {#if rows.length === 0}
-            <p class={PANEL_EMPTY}>No matches</p>
+          {#if rows.length === 0 && !loading}
+            <p class={PANEL_EMPTY}>{noun ? `No ${noun} match` : 'No matches'}</p>
+          {/if}
+          {#if loading && remote.slow}
+            <p class={PANEL_EMPTY} in:motion.fade>Loading {noun ?? 'results'}</p>
           {/if}
         </div>
       </div>
