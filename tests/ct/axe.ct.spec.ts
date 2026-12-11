@@ -8,6 +8,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/experimental-ct-svelte';
 import ColorField from '../../src/lib/components/ColorField.svelte';
 import DiffView from '../../src/lib/components/DiffView.svelte';
+import MultiSelect from '../../src/lib/components/MultiSelect.svelte';
+import Select from '../../src/lib/components/Select.svelte';
 import LowContrastStory from './LowContrastStory.svelte';
 import NoticeStory from './NoticeStory.svelte';
 import SortableListStory from './SortableListStory.svelte';
@@ -120,6 +122,57 @@ for (const theme of ['dark', 'light'] as const) {
       await mount(ColorField, {
         props: { label: 'Background', swatches: THEME, value: 'brand-old' },
       });
+      await styled(page);
+      expect(await blocking(page)).toEqual([]);
+    });
+
+    // The stale rows drawn disabled and the loading row are the two parts a
+    // server search adds, so both are on screen when axe reads the panel.
+    test('MultiSelect, a server search still loading', async ({ mount, page }) => {
+      const field = await mount(MultiSelect, {
+        props: {
+          label: 'Tags',
+          options: [
+            { value: 'a', label: 'Alpha' },
+            { value: 'b', label: 'Beta' },
+          ],
+          value: ['q'],
+          valueLabels: { q: 'Quartz' },
+          filter: false,
+          noun: 'tags',
+          onquery: () => {},
+        },
+      });
+      await field.locator('div[role="combobox"]').click();
+      await field.locator('input[role="combobox"]').fill('x');
+      await field.update({ props: { loading: true } });
+      await expect(field.getByText('Loading tags')).toBeVisible();
+      await expect(field.getByRole('button', { name: 'Remove Quartz' })).toBeVisible();
+      await styled(page);
+      expect(await blocking(page)).toEqual([]);
+    });
+
+    test('Select, a server search still loading', async ({ mount, page }) => {
+      const field = await mount(Select, {
+        props: {
+          label: 'Author',
+          options: [
+            { value: 'a', label: 'Alpha' },
+            { value: 'b', label: 'Beta' },
+          ],
+          value: 'q',
+          valueLabel: 'Quartz',
+          searchable: true,
+          filter: false,
+          noun: 'authors',
+          onquery: () => {},
+        },
+      });
+      await expect(field.locator('button[role="combobox"]')).toHaveText('Quartz');
+      await field.locator('button[role="combobox"]').click();
+      await field.locator('input[type="text"]').fill('x');
+      await field.update({ props: { loading: true } });
+      await expect(field.getByText('Loading authors')).toBeVisible();
       await styled(page);
       expect(await blocking(page)).toEqual([]);
     });

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { FilterFn } from '../internal/filter.js';
 import type { ListOption } from '../internal/listbox.svelte.js';
+import { PANEL_OPTION_DISABLED } from '../internal/panel.js';
 import * as motion from '../motion.js';
 import MultiSelect from './MultiSelect.svelte';
 
@@ -547,5 +548,218 @@ describe("a chip's remove button", () => {
     // on both axes and the chip keeps its size and its gaps.
     const { getByLabelText } = render(MultiSelect, { props: { options, value: ['a'] } });
     expect(getByLabelText('Remove Alpha').className).toContain('-m-1.5');
+  });
+});
+
+describe('a server search', () => {
+  const PAGE: ListOption[] = [
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Beta' },
+  ];
+  const FOUND: ListOption[] = [
+    { value: 'x', label: 'Xenon' },
+    { value: 'y', label: 'Yttrium' },
+  ];
+
+  const chipLabels = (container: HTMLElement): string[] =>
+    Array.from(container.querySelectorAll('button[aria-label^="Remove "]')).map((b) =>
+      (b.getAttribute('aria-label') ?? '').replace(/^Remove /, ''),
+    );
+
+  it('reports the typed text to the host', async () => {
+    const onquery = vi.fn();
+    const { container } = render(MultiSelect, {
+      props: { options: PAGE, filter: false, onquery },
+    });
+    await fireEvent.click(trigger(container));
+    await fireEvent.input(searchBox(container), { target: { value: 'x' } });
+    await fireEvent.input(searchBox(container), { target: { value: 'xe' } });
+    expect(onquery.mock.calls).toEqual([['x'], ['xe']]);
+  });
+
+  it('reports an empty query once a typed one is put away', async () => {
+    const onquery = vi.fn();
+    const { container } = render(MultiSelect, {
+      props: { options: PAGE, filter: false, onquery },
+    });
+    await fireEvent.click(trigger(container));
+    await fireEvent.input(searchBox(container), { target: { value: 'xe' } });
+    await fireEvent.keyDown(searchBox(container), { key: 'Escape' });
+    expect(onquery.mock.calls).toEqual([['xe'], ['']]);
+  });
+
+  it('reports nothing on close when no query was typed', async () => {
+    const onquery = vi.fn();
+    const { container } = render(MultiSelect, {
+      props: { options: PAGE, filter: false, onquery },
+    });
+    await fireEvent.click(trigger(container));
+    await fireEvent.keyDown(searchBox(container), { key: 'Escape' });
+    expect(onquery).not.toHaveBeenCalled();
+  });
+
+  it('reports one empty query when an erased query is put away', async () => {
+    const onquery = vi.fn();
+    const { container } = render(MultiSelect, {
+      props: { options: PAGE, filter: false, onquery },
+    });
+    await fireEvent.click(trigger(container));
+    await fireEvent.input(searchBox(container), { target: { value: 'x' } });
+    await fireEvent.input(searchBox(container), { target: { value: '' } });
+    await fireEvent.keyDown(searchBox(container), { key: 'Escape' });
+    expect(onquery.mock.calls).toEqual([['x'], ['']]);
+  });
+
+  it('picks nothing on Enter before the results arrive', async () => {
+    // The old rows stay in the list until the host answers, and the first of
+    // them was active, so Enter took a row the query had ruled out.
+    const onchange = vi.fn();
+    const { container } = render(MultiSelect, {
+      props: { options: PAGE, filter: false, onquery: () => {}, onchange },
+    });
+    await fireEvent.click(trigger(container));
+    const search = searchBox(container);
+    await fireEvent.input(search, { target: { value: 'xe' } });
+    expect(search.getAttribute('aria-activedescendant')).toBeNull();
+    await fireEvent.keyDown(search, { key: 'Enter' });
+    expect(onchange).not.toHaveBeenCalled();
+  });
+
+  it('makes the first result active once the results arrive', async () => {
+    const onchange = vi.fn();
+    const { container, getAllByRole, rerender } = render(MultiSelect, {
+      props: { options: PAGE, filter: false, onquery: () => {}, onchange },
+    });
+    await fireEvent.click(trigger(container));
+    const search = searchBox(container);
+    await fireEvent.input(search, { target: { value: 'y' } });
+    await rerender({ loading: true });
+    expect(search.getAttribute('aria-activedescendant')).toBeNull();
+    await rerender({ options: FOUND, loading: false });
+    expect(search.getAttribute('aria-activedescendant')).toBe(getAllByRole('option')[0].id);
+    await fireEvent.keyDown(search, { key: 'Enter' });
+    expect(onchange).toHaveBeenCalledWith(['x']);
+  });
+
+  it('lets no stale row be chosen while a search runs', async () => {
+    const onchange = vi.fn();
+    const { container, getByText, rerender } = render(MultiSelect, {
+      props: { options: PAGE, filter: false, onquery: () => {}, onchange },
+    });
+    await fireEvent.click(trigger(container));
+    const search = searchBox(container);
+    await fireEvent.input(search, { target: { value: 'x' } });
+    await rerender({ loading: true });
+    await fireEvent.keyDown(search, { key: 'ArrowDown' });
+    await fireEvent.keyDown(search, { key: 'Enter' });
+    await fireEvent.click(getByText('Alpha'));
+    expect(onchange).not.toHaveBeenCalled();
+    const stale = getByText('Alpha').closest('[role="option"]') as HTMLElement;
+    expect(stale.getAttribute('aria-disabled')).toBe('true');
+    expect(stale.className).toContain(PANEL_OPTION_DISABLED);
+  });
+
+  it('draws a loading row and no empty row while a search runs', async () => {
+    vi.useFakeTimers();
+    try {
+      const { container, queryByText, rerender } = render(MultiSelect, {
+        props: { options: PAGE, filter: false, noun: 'tags', onquery: () => {} },
+      });
+      await fireEvent.click(trigger(container));
+      await fireEvent.input(searchBox(container), { target: { value: 'zz' } });
+      await rerender({ options: [], loading: true });
+
+      const list = container.querySelector('[role="listbox"]') as HTMLElement;
+      expect(queryByText('No tags match')).toBeNull();
+      await vi.advanceTimersByTimeAsync(999);
+      expect(queryByText('Loading tags')).toBeNull();
+      expect(list.getAttribute('aria-busy')).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(queryByText('Loading tags')).toBeTruthy();
+      expect(list.getAttribute('aria-busy')).toBe('true');
+
+      await rerender({ loading: false });
+      expect(queryByText('Loading tags')).toBeNull();
+      expect(queryByText('No tags match')).toBeTruthy();
+      expect(list.getAttribute('aria-busy')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps its default copy for a host that names no noun', async () => {
+    const { container, getByText, rerender } = render(MultiSelect, {
+      props: { options: [], filter: false },
+    });
+    await fireEvent.click(trigger(container));
+    expect(getByText('No matches')).toBeTruthy();
+    vi.useFakeTimers();
+    try {
+      await rerender({ loading: true });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(getByText('Loading results')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the chip of a value picked from results the host then replaced', async () => {
+    const onchange = vi.fn();
+    const { container, getByText, rerender } = render(MultiSelect, {
+      props: { options: PAGE, value: ['a'], filter: false, onquery: () => {}, onchange },
+    });
+    await fireEvent.click(trigger(container));
+    await fireEvent.input(searchBox(container), { target: { value: 'xe' } });
+    await rerender({ options: FOUND });
+    await fireEvent.click(getByText('Xenon'));
+    await fireEvent.keyDown(searchBox(container), { key: 'Escape' });
+    // The host holds the value it was told about and passes it back.
+    await rerender({ options: PAGE, value: onchange.mock.lastCall?.[0] });
+    expect(chipLabels(container)).toEqual(['Alpha', 'Xenon']);
+    expect(trigger(container).textContent).toContain('Alpha, Xenon');
+  });
+
+  it('shows the labels the host gives for values outside the options', () => {
+    const { container } = render(MultiSelect, {
+      props: {
+        options: PAGE,
+        value: ['y', 'a'],
+        valueLabels: { y: 'Yttrium' },
+        filter: false,
+        onquery: () => {},
+      },
+    });
+    expect(chipLabels(container)).toEqual(['Yttrium', 'Alpha']);
+  });
+
+  it('prefers the label the host gives over one it remembers', async () => {
+    const { container, getByText, rerender } = render(MultiSelect, {
+      props: { options: [{ value: 'x', label: 'Xenon' }], filter: false, onquery: () => {} },
+    });
+    await fireEvent.click(trigger(container));
+    await fireEvent.click(getByText('Xenon'));
+    await rerender({ options: [], value: ['x'], valueLabels: { x: 'Xenon renamed' } });
+    expect(chipLabels(container)).toEqual(['Xenon renamed']);
+  });
+
+  it('keeps the chips in the order they were picked while the results change', async () => {
+    // The options change on every keystroke. Chips drawn in their order would
+    // trade places while the reader types.
+    const { container, rerender } = render(MultiSelect, {
+      props: { options: PAGE, value: ['b', 'a'], filter: false, onquery: () => {} },
+    });
+    expect(chipLabels(container)).toEqual(['Beta', 'Alpha']);
+    await rerender({ options: [PAGE[1], PAGE[0]] });
+    expect(chipLabels(container)).toEqual(['Beta', 'Alpha']);
+  });
+
+  it('posts every chosen value, with a label or without', () => {
+    const { container } = render(MultiSelect, {
+      props: { options: PAGE, value: ['a', 'q'], name: 'tags', filter: false },
+    });
+    const posted = Array.from(
+      container.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="tags"]'),
+    ).map((input) => input.value);
+    expect(posted).toEqual(['a', 'q']);
   });
 });
