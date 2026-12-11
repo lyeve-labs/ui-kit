@@ -41,7 +41,7 @@ theme provider.
 <summary>Components, organized by purpose</summary>
 
 **Layout and structure**
-Card, Panel, AppShell, AuthShell, PageShell, PageHeader, SectionHeading, Divider, Accordion, AccordionItem, Collapsible, Table, DescriptionList, DiffView, Toolbar, TreeView, SortableList, SplitPane
+Card, Panel, AppShell, AuthShell, PageShell, PageHeader, SectionHeading, Divider, Accordion, AccordionItem, Collapsible, Table, DescriptionList, DiffView, Toolbar, ListToolbar, TreeView, SortableList, SplitPane
 
 **Forms and inputs**
 Button, ButtonGroup, Input, PasswordInput, CopyField, Textarea, NumberInput, SearchInput, FileInput, ColorField, Label, Field, FormMessage, FormAssist, SegmentedControl, FilterChips, Select, MultiSelect, Autocomplete, DatePicker, TimePicker, DateTimePicker, Checkbox, CheckboxGroup, Radio, RadioGroup, Toggle
@@ -623,6 +623,36 @@ palettes. A `Dropdown` item with `checked` is a `menuitemcheckbox` with
     {/snippet}
   </Dropdown>
 </Toolbar>
+```
+
+### A list's filter row
+
+`ListToolbar` is the row above a list. It takes three snippets and draws them
+in one order: `search` at the leading edge, then `filters`, then `actions` at
+the trailing edge. Below `md` each one takes a whole row. From `md` they share
+one row and sit on its bottom edge, so a field with a label above it lines up
+with a control that has none. The actions stay at the trailing edge at every
+width. A `SegmentedControl` of options in `filters` scrolls sideways inside
+itself when its options are wider than the screen, so the page never scrolls
+sideways. A `SegmentedControl` of links stacks into a column instead, as it
+does anywhere. `label` is required and names the toolbar for a screen reader.
+
+The toolbar submits nothing. To apply the filters with a button, wrap it in
+your form and put the buttons in `actions`:
+
+```svelte
+<form method="GET">
+  <ListToolbar label="Filter orders">
+    {#snippet search()}<SearchInput name="q" label="Search orders" />{/snippet}
+    {#snippet filters()}
+      <Select name="status" label="Status" options={statuses} bind:value={status} />
+    {/snippet}
+    {#snippet actions()}
+      <Button href="?" variant="ghost">Reset</Button>
+      <Button type="submit" variant="primary">Apply</Button>
+    {/snippet}
+  </ListToolbar>
+</form>
 ```
 
 ### Page titles

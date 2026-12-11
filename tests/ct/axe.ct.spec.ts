@@ -10,6 +10,7 @@ import ColorField from '../../src/lib/components/ColorField.svelte';
 import DiffView from '../../src/lib/components/DiffView.svelte';
 import MultiSelect from '../../src/lib/components/MultiSelect.svelte';
 import Select from '../../src/lib/components/Select.svelte';
+import ListToolbarStory from './ListToolbarStory.svelte';
 import LowContrastStory from './LowContrastStory.svelte';
 import NoticeStory from './NoticeStory.svelte';
 import SortableListStory from './SortableListStory.svelte';
@@ -71,6 +72,19 @@ for (const theme of ['dark', 'light'] as const) {
       const pane = await mount(SplitPaneStory, { props: { collapsible: true } });
       await pane.getByRole('button', { name: 'Collapse Layers' }).click();
       await expect(pane.getByRole('button', { name: 'Expand Layers' })).toBeVisible();
+      await styled(page);
+      expect(await blocking(page)).toEqual([]);
+    });
+
+    test('ListToolbar, every slot filled', async ({ mount, page }) => {
+      await mount(ListToolbarStory);
+      await styled(page);
+      expect(await blocking(page)).toEqual([]);
+    });
+
+    test('ListToolbar, at a phone width', async ({ mount, page }) => {
+      await page.setViewportSize({ width: 390, height: 800 });
+      await mount(ListToolbarStory);
       await styled(page);
       expect(await blocking(page)).toEqual([]);
     });

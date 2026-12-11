@@ -33,6 +33,7 @@ export { default as DescriptionList } from './components/DescriptionList.svelte'
 export { default as DiffView } from './components/DiffView.svelte';
 export type { DiffChange } from './components/DiffView.svelte';
 export { default as Toolbar } from './components/Toolbar.svelte';
+export { default as ListToolbar } from './components/ListToolbar.svelte';
 export { default as TreeView } from './components/TreeView.svelte';
 export { default as SortableList } from './components/SortableList.svelte';
 export type { SortableItem, SortableMove } from './components/SortableList.svelte';
