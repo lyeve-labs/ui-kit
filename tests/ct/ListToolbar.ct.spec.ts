@@ -80,8 +80,6 @@ test.describe('below md', () => {
     const published = status.getByRole('radio', { name: 'Published' });
     await expect(published).toBeFocused();
     await expect(published).toBeChecked();
-    // Wait out any smooth scroll before reading where the segment landed.
-    await page.waitForTimeout(1000);
     const seen = await published.evaluate((el) => {
       const group = el.closest('[role=radiogroup]') as HTMLElement;
       const g = group.getBoundingClientRect();
@@ -90,13 +88,42 @@ test.describe('below md', () => {
         left: s.left - (g.left + group.clientLeft),
         right: g.left + group.clientLeft + group.clientWidth - s.right,
         scrollLeft: group.scrollLeft,
+        pageX: window.scrollX,
         pageY: window.scrollY,
       };
     });
     expect(seen.left).toBeGreaterThanOrEqual(-0.5);
     expect(seen.right).toBeGreaterThanOrEqual(-0.5);
     expect(seen.scrollLeft).toBeGreaterThan(0);
+    expect(seen.pageX).toBe(0);
     expect(seen.pageY).toBe(0);
+  });
+
+  test('leaves the page still when a press lands on a segment half below the fold', async ({
+    mount,
+    page,
+  }) => {
+    await mount(ListToolbarStory);
+    await styleWithKit(page, 'dark');
+    const drafts = parts(page).status.getByRole('radio', { name: 'Drafts only' });
+    // Push the toolbar down until the segment's lower half sits below the
+    // fold, and leave the page room to scroll further.
+    await drafts.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      const spacer = document.createElement('div');
+      spacer.style.height = `${window.innerHeight - b.height / 2 - b.top}px`;
+      document.body.prepend(spacer);
+    });
+    const before = await page.evaluate(() => [window.scrollX, window.scrollY]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight),
+    ).toBe(true);
+    const b = await box(drafts);
+    expect(b.bottom).toBeGreaterThan(800);
+    await page.mouse.click(b.left + b.width / 2, b.top + 2);
+    await expect(drafts).toBeChecked();
+    await expect(drafts).toBeFocused();
+    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual(before);
   });
 
   test("keeps the actions at the bar's trailing edge", async ({ mount, page }) => {
