@@ -6,6 +6,7 @@ import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { drawn, fixture } from '../../../tests/fixtures/markup.js';
 import type { FilterFn } from '../internal/filter.js';
+import { PANEL_OPTION_DISABLED } from '../internal/panel.js';
 import Select from './Select.svelte';
 import type { SelectOption } from './Select.svelte';
 
@@ -435,5 +436,188 @@ describe('Select describedBy', () => {
       props: { label: 'Plan', options: rows, describedBy: 'note' },
     });
     expect(getByRole('combobox').getAttribute('aria-describedby')).toBe('note');
+  });
+});
+
+describe('Select: a server search', () => {
+  const PAGE: SelectOption[] = [
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Beta' },
+  ];
+  const FOUND: SelectOption[] = [
+    { value: 'x', label: 'Xenon' },
+    { value: 'y', label: 'Yttrium' },
+  ];
+
+  const searchBox = (container: HTMLElement): HTMLInputElement =>
+    container.querySelector('input[type="text"]') as HTMLInputElement;
+
+  async function typed(container: HTMLElement, text: string): Promise<HTMLInputElement> {
+    await fireEvent.click(trigger(container));
+    const search = searchBox(container);
+    await fireEvent.input(search, { target: { value: text } });
+    return search;
+  }
+
+  it('reports the typed text to the host', async () => {
+    const onquery = vi.fn();
+    const { container } = render(Select, {
+      props: { options: PAGE, searchable: true, filter: false, onquery },
+    });
+    const search = await typed(container, 'x');
+    await fireEvent.input(search, { target: { value: 'xe' } });
+    expect(onquery.mock.calls).toEqual([['x'], ['xe']]);
+  });
+
+  it('reports an empty query once a typed one is put away', async () => {
+    const onquery = vi.fn();
+    const { container } = render(Select, {
+      props: { options: PAGE, searchable: true, filter: false, onquery },
+    });
+    const search = await typed(container, 'xe');
+    await fireEvent.keyDown(search, { key: 'Escape' });
+    expect(onquery.mock.calls).toEqual([['xe'], ['']]);
+  });
+
+  it('reports one empty query when an erased query is put away', async () => {
+    const onquery = vi.fn();
+    const { container } = render(Select, {
+      props: { options: PAGE, searchable: true, filter: false, onquery },
+    });
+    const search = await typed(container, 'x');
+    await fireEvent.input(search, { target: { value: '' } });
+    await fireEvent.keyDown(search, { key: 'Escape' });
+    expect(onquery.mock.calls).toEqual([['x'], ['']]);
+  });
+
+  it('reports nothing on close when no query was typed', async () => {
+    const onquery = vi.fn();
+    const { container } = render(Select, {
+      props: { options: PAGE, searchable: true, filter: false, onquery },
+    });
+    await fireEvent.click(trigger(container));
+    await fireEvent.keyDown(searchBox(container), { key: 'Escape' });
+    expect(onquery).not.toHaveBeenCalled();
+  });
+
+  it('chooses nothing on Enter before the results arrive', async () => {
+    const onvaluechange = vi.fn();
+    const { container } = render(Select, {
+      props: { options: PAGE, searchable: true, filter: false, onquery: () => {}, onvaluechange },
+    });
+    const search = await typed(container, 'xe');
+    expect(search.getAttribute('aria-activedescendant')).toBeNull();
+    await fireEvent.keyDown(search, { key: 'Enter' });
+    expect(onvaluechange).not.toHaveBeenCalled();
+    expect(rows(container)).toHaveLength(2);
+  });
+
+  it('makes the first result active once the results arrive', async () => {
+    const onvaluechange = vi.fn();
+    const { container, rerender } = render(Select, {
+      props: { options: PAGE, searchable: true, filter: false, onquery: () => {}, onvaluechange },
+    });
+    const search = await typed(container, 'y');
+    await rerender({ loading: true });
+    expect(search.getAttribute('aria-activedescendant')).toBeNull();
+    await rerender({ options: FOUND, loading: false });
+    expect(search.getAttribute('aria-activedescendant')).toBe(rows(container)[0].id);
+    await fireEvent.keyDown(search, { key: 'Enter' });
+    await vi.waitFor(() => expect(onvaluechange).toHaveBeenCalledWith('x'));
+    expect(trigger(container).textContent).toContain('Xenon');
+  });
+
+  it('lets no stale row be chosen while a search runs', async () => {
+    const onvaluechange = vi.fn();
+    const { container, getByText, rerender } = render(Select, {
+      props: { options: PAGE, searchable: true, filter: false, onquery: () => {}, onvaluechange },
+    });
+    const search = await typed(container, 'x');
+    await rerender({ loading: true });
+    await fireEvent.keyDown(search, { key: 'ArrowDown' });
+    await fireEvent.keyDown(search, { key: 'Enter' });
+    await fireEvent.click(getByText('Alpha'));
+    await Promise.resolve();
+    expect(onvaluechange).not.toHaveBeenCalled();
+    const stale = getByText('Alpha').closest('[role="option"]') as HTMLElement;
+    expect(stale.getAttribute('aria-disabled')).toBe('true');
+    expect(stale.className).toContain(PANEL_OPTION_DISABLED);
+  });
+
+  it('draws a loading row and no empty row while a search runs', async () => {
+    vi.useFakeTimers();
+    try {
+      const { container, queryByText, rerender } = render(Select, {
+        props: {
+          options: PAGE,
+          searchable: true,
+          filter: false,
+          noun: 'entries',
+          onquery: () => {},
+        },
+      });
+      await typed(container, 'zz');
+      await rerender({ options: [], loading: true });
+
+      const list = container.querySelector('[role="listbox"]') as HTMLElement;
+      expect(queryByText('No entries match')).toBeNull();
+      await vi.advanceTimersByTimeAsync(999);
+      expect(queryByText('Loading entries')).toBeNull();
+      expect(list.getAttribute('aria-busy')).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(queryByText('Loading entries')).toBeTruthy();
+      expect(list.getAttribute('aria-busy')).toBe('true');
+
+      await rerender({ loading: false });
+      expect(queryByText('Loading entries')).toBeNull();
+      expect(queryByText('No entries match')).toBeTruthy();
+      expect(list.getAttribute('aria-busy')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps its default copy for a host that names no noun', async () => {
+    const { container, getByText, rerender } = render(Select, {
+      props: { options: [], searchable: true, filter: false },
+    });
+    await fireEvent.click(trigger(container));
+    expect(getByText('No matches')).toBeTruthy();
+    vi.useFakeTimers();
+    try {
+      await rerender({ loading: true });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(getByText('Loading results')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the label of a value chosen from results the host then replaced', async () => {
+    const { container, getByText, rerender } = render(Select, {
+      props: { options: PAGE, searchable: true, filter: false, onquery: () => {} },
+    });
+    await typed(container, 'xe');
+    await rerender({ options: FOUND });
+    await fireEvent.click(getByText('Xenon'));
+    await rerender({ options: PAGE });
+    expect(trigger(container).textContent?.trim()).toBe('Xenon');
+  });
+
+  it('shows the label the host gives for a value outside the options', () => {
+    const { container } = render(Select, {
+      props: { options: PAGE, value: 'y', valueLabel: 'Yttrium', placeholder: 'Choose' },
+    });
+    expect(trigger(container).textContent?.trim()).toBe('Yttrium');
+  });
+
+  it('prefers the label the host gives over one it remembers', async () => {
+    const { container, getByText, rerender } = render(Select, {
+      props: { options: [{ value: 'x', label: 'Xenon' }] },
+    });
+    await fireEvent.click(trigger(container));
+    await fireEvent.click(getByText('Xenon'));
+    await rerender({ options: [], valueLabel: 'Xenon renamed' });
+    expect(trigger(container).textContent?.trim()).toBe('Xenon renamed');
   });
 });

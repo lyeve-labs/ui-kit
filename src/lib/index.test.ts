@@ -32,6 +32,7 @@ const COMPONENTS = [
   'DescriptionList',
   'DiffView',
   'Toolbar',
+  'ListToolbar',
   'TreeView',
   'SortableList',
   'SplitPane',

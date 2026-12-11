@@ -282,6 +282,21 @@
     return rootEl?.querySelectorAll<HTMLElement>('[data-segment]')[index];
   }
 
+  /**
+   * Focuses the segment the keyboard reached and shows all of it. A plain
+   * focus scrolls only a segment of which nothing shows, so one that peeked a
+   * pixel past the edge of a row that scrolls sideways stayed hidden. Focus
+   * here never scrolls, and nearest moves each scrolling ancestor, the page
+   * included, only as far as it takes to show the whole segment. A DOM without
+   * scrollIntoView keeps the keyboard working.
+   */
+  function revealSegment(index: number) {
+    const segment = segmentAt(index);
+    if (!segment) return;
+    segment.focus({ preventScroll: true });
+    segment.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+
   function onGroupFocusOut(e: FocusEvent) {
     if (rootEl && e.relatedTarget instanceof Node && rootEl.contains(e.relatedTarget)) return;
     roving = null;
@@ -301,8 +316,10 @@
     }
     // The roving stop follows the pointer too. A press does not focus a button
     // in every browser, so without this a later Tab re-enters the group on
-    // whichever segment the keyboard last left.
-    segmentAt(index)?.focus();
+    // whichever segment the keyboard last left. A press lands on a segment
+    // the reader can see, so the focus must not move the page under the
+    // pointer.
+    segmentAt(index)?.focus({ preventScroll: true });
   }
 
   /**
@@ -332,13 +349,10 @@
     }
     // The arrows scroll the page, and Home and End jump it to the ends.
     e.preventDefault();
-    if (linked) {
-      if (disabled) return;
-      roving = next;
-      segmentAt(next)?.focus();
-    } else {
-      choose(next);
-    }
+    if (disabled) return;
+    if (linked) roving = next;
+    else choose(next);
+    revealSegment(next);
   }
 </script>
 

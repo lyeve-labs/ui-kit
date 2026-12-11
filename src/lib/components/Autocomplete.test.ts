@@ -275,13 +275,13 @@ describe('the parts it no longer owns', () => {
     expect(source).not.toMatch(/toLowerCase\(\)/);
   });
 
-  it('registers no document listener and starts no timer but the loading wait', () => {
+  it('registers no document listener and starts no timer of its own', () => {
     // The dismiss effect was copied between four controls, and this copy was
-    // the one missing the keydown, so Escape did nothing here at all. The one
-    // timer is the wait before the loading row, never a dismissal.
+    // the one missing the keydown, so Escape did nothing here at all. The wait
+    // before the loading row is the shared server search's.
     expect(source).not.toMatch(/document\.addEventListener/);
-    expect(source.match(/setTimeout\(/g)).toHaveLength(1);
-    expect(source).toMatch(/setTimeout\(\(\) => \{\s*slow = true;\s*\}, LOADING_AFTER\)/);
+    expect(source).not.toMatch(/setTimeout/);
+    expect(source).toContain('serverSearch(');
     expect(source).toContain('use:anchor');
   });
 

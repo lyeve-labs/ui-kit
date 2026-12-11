@@ -7,6 +7,8 @@
 
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import Select from '../../src/lib/components/Select.svelte';
+import { pressBehind } from './keys.js';
+import { styleWithKit } from './kit-css.js';
 
 const options = [
   { value: '1', label: 'Alpha' },
@@ -42,5 +44,95 @@ test.describe('Select', () => {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect.poll(() => selected).not.toBe('');
+  });
+
+  test('reports the typed text and chooses a result the host sent back', async ({
+    mount,
+    page,
+  }) => {
+    const queries: string[] = [];
+    let selected = '';
+    const component = await mount(Select, {
+      props: {
+        options,
+        searchable: true,
+        filter: false,
+        onquery: (q: string) => {
+          queries.push(q);
+        },
+        onvaluechange: (v: string) => {
+          selected = v;
+        },
+      },
+    });
+    await component.getByRole('combobox').click();
+    await component.locator('input[type="text"]').pressSequentially('xe');
+    expect(queries).toEqual(['x', 'xe']);
+    await component.update({ props: { loading: true, options: [] } });
+    await expect(component.locator('[role="listbox"]')).toHaveAttribute('aria-busy', 'true');
+    await expect(component.getByText('Loading results')).toBeVisible();
+    await component.update({
+      props: { loading: false, options: [{ label: 'Xenon', value: 'x' }] },
+    });
+    // The first result is active once it arrives, so Enter alone takes it.
+    await page.keyboard.press('Enter');
+    await expect.poll(() => selected).toBe('x');
+    await expect(component.locator('button[role="combobox"]')).toHaveText('Xenon');
+  });
+
+  test('a press on a row while the search loads keeps the list and the query', async ({
+    mount,
+    page,
+  }) => {
+    let selected = '';
+    const component = await mount(Select, {
+      props: {
+        options,
+        searchable: true,
+        filter: false,
+        onquery: () => {},
+        onvaluechange: (v: string) => {
+          selected = v;
+        },
+      },
+    });
+    await component.getByRole('combobox').click();
+    const search = component.locator('input[type="text"]');
+    await search.pressSequentially('xe');
+    await component.update({ props: { loading: true } });
+    await styleWithKit(page, 'dark');
+    await pressBehind(page, component.getByRole('option', { name: 'Beta' }));
+    await expect(component.locator('button[role="combobox"]')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('xe');
+    expect(selected).toBe('');
+  });
+
+  test('a press on a disabled row keeps the list and the query', async ({ mount, page }) => {
+    let selected = '';
+    const component = await mount(Select, {
+      props: {
+        options: [...options, { value: '3', label: 'Gamma', disabled: true }],
+        searchable: true,
+        onvaluechange: (v: string) => {
+          selected = v;
+        },
+      },
+    });
+    await component.getByRole('combobox').click();
+    const search = component.locator('input[type="text"]');
+    await search.pressSequentially('a');
+    await styleWithKit(page, 'dark');
+    await pressBehind(page, component.getByRole('option', { name: 'Gamma' }));
+    await expect(component.locator('button[role="combobox"]')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('a');
+    expect(selected).toBe('');
   });
 });

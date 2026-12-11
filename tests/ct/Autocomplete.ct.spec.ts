@@ -8,6 +8,8 @@
 
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import Autocomplete from '../../src/lib/components/Autocomplete.svelte';
+import { pressBehind } from './keys.js';
+import { styleWithKit } from './kit-css.js';
 
 test.describe('Autocomplete', () => {
   test('renders with options and empty value', async ({ mount }) => {
@@ -92,5 +94,59 @@ test.describe('Autocomplete', () => {
     await page.keyboard.press('Enter');
     expect(selected).toBe('x');
     await expect(component.locator('input[role="combobox"]')).toHaveValue('Xenon');
+  });
+
+  test('a press on a row while the search loads keeps the list and the query', async ({
+    mount,
+    page,
+  }) => {
+    let chosen = '';
+    const component = await mount(Autocomplete, {
+      props: {
+        options: [
+          { label: 'Alpha', value: 'a' },
+          { label: 'Beta', value: 'b' },
+        ],
+        filter: false,
+        onquery: () => {},
+        onchange: (v: string) => {
+          chosen = v;
+        },
+      },
+    });
+    const input = component.locator('input[role="combobox"]');
+    await input.click();
+    await input.pressSequentially('xe');
+    await component.update({ props: { loading: true } });
+    await styleWithKit(page, 'dark');
+    await pressBehind(page, component.getByRole('option', { name: 'Beta' }));
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('xe');
+    expect(chosen).toBe('');
+  });
+
+  test('a press on a disabled row keeps the list and the query', async ({ mount, page }) => {
+    let chosen = '';
+    const component = await mount(Autocomplete, {
+      props: {
+        options: [
+          { label: 'Alpha', value: 'a' },
+          { label: 'Gamma', value: 'g', disabled: true },
+        ],
+        onchange: (v: string) => {
+          chosen = v;
+        },
+      },
+    });
+    const input = component.locator('input[role="combobox"]');
+    await input.click();
+    await input.pressSequentially('a');
+    await styleWithKit(page, 'dark');
+    await pressBehind(page, component.getByRole('option', { name: 'Gamma' }));
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('a');
+    expect(chosen).toBe('');
   });
 });
