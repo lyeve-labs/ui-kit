@@ -4,17 +4,10 @@
  * and a picked result keeps its chip once the host restores its first page.
  */
 
-import { test, expect, type Locator, type Page } from '@playwright/experimental-ct-svelte';
+import { test, expect } from '@playwright/experimental-ct-svelte';
 import MultiSelect from '../../src/lib/components/MultiSelect.svelte';
+import { pressBehind } from './keys.js';
 import { styleWithKit } from './kit-css.js';
-
-// A disabled row takes no pointer events, so a real press lands on whatever
-// sits behind it. Playwright's own click would wait for the row to take one.
-async function pressBehind(page: Page, row: Locator) {
-  const b = await row.boundingBox();
-  if (b === null) throw new Error('row not rendered');
-  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-}
 
 test.describe('MultiSelect', () => {
   test('reports the typed text and picks a result the host sent back', async ({ mount, page }) => {
@@ -84,5 +77,35 @@ test.describe('MultiSelect', () => {
     await expect(search).toHaveValue('xe');
     expect(chosen).toEqual([]);
     await expect(component.getByRole('button', { name: 'Remove Beta' })).toHaveCount(0);
+  });
+
+  test('a press on a disabled row keeps the list and the query', async ({ mount, page }) => {
+    let chosen: string[] = [];
+    const component = await mount(MultiSelect, {
+      props: {
+        label: 'Tags',
+        options: [
+          { label: 'Alpha', value: 'a' },
+          { label: 'Gamma', value: 'g', disabled: true },
+        ],
+        searchable: true,
+        onchange: (v: string[]) => {
+          chosen = v;
+        },
+      },
+    });
+    await component.locator('div[role="combobox"]').click();
+    const search = component.locator('input[role="combobox"]');
+    await search.pressSequentially('a');
+    await styleWithKit(page, 'dark');
+    await pressBehind(page, component.getByRole('option', { name: 'Gamma' }));
+    await expect(component.locator('div[role="combobox"]')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('a');
+    expect(chosen).toEqual([]);
+    await expect(component.getByRole('button', { name: 'Remove Gamma' })).toHaveCount(0);
   });
 });

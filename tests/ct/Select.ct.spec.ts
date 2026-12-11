@@ -5,17 +5,10 @@
  * cannot: the panel opening, a pick by pointer, and keyboard navigation.
  */
 
-import { test, expect, type Locator, type Page } from '@playwright/experimental-ct-svelte';
+import { test, expect } from '@playwright/experimental-ct-svelte';
 import Select from '../../src/lib/components/Select.svelte';
+import { pressBehind } from './keys.js';
 import { styleWithKit } from './kit-css.js';
-
-// A disabled row takes no pointer events, so a real press lands on whatever
-// sits behind it. Playwright's own click would wait for the row to take one.
-async function pressBehind(page: Page, row: Locator) {
-  const b = await row.boundingBox();
-  if (b === null) throw new Error('row not rendered');
-  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-}
 
 const options = [
   { value: '1', label: 'Alpha' },

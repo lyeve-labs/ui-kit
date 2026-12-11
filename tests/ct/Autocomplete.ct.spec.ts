@@ -6,17 +6,10 @@
  * visual rendering.
  */
 
-import { test, expect, type Locator, type Page } from '@playwright/experimental-ct-svelte';
+import { test, expect } from '@playwright/experimental-ct-svelte';
 import Autocomplete from '../../src/lib/components/Autocomplete.svelte';
+import { pressBehind } from './keys.js';
 import { styleWithKit } from './kit-css.js';
-
-// A disabled row takes no pointer events, so a real press lands on whatever
-// sits behind it. Playwright's own click would wait for the row to take one.
-async function pressBehind(page: Page, row: Locator) {
-  const b = await row.boundingBox();
-  if (b === null) throw new Error('row not rendered');
-  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-}
 
 test.describe('Autocomplete', () => {
   test('renders with options and empty value', async ({ mount }) => {
