@@ -324,6 +324,13 @@
           data-panel-list
           use:panel
           {...box.listAttrs}
+          onmousedown={(event) => {
+            // A press anywhere in the list must not pull focus out of the
+            // input. A disabled row takes no pointer events, so its press
+            // lands here rather than on the row, and without this the input
+            // blurred, the list closed and the typed query was lost.
+            event.preventDefault();
+          }}
           aria-busy={loading && remote.slow ? 'true' : undefined}
         >
           {#each rows as option, index (option.value)}
@@ -339,12 +346,6 @@
               role="option"
               onclick={() => choose(option)}
               onmouseenter={() => box.setActive(index)}
-              onmousedown={(event) => {
-                // Pressing a row must not pull focus out of the input: the
-                // caret stays where the user is typing, and the field never
-                // has to be given focus back after a pick.
-                event.preventDefault();
-              }}
               aria-selected={isSelected ? 'true' : 'false'}
               {...box.optionAttrs(index)}
               aria-disabled={loading || option.disabled === true ? 'true' : undefined}

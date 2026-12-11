@@ -6,8 +6,17 @@
  * visual rendering.
  */
 
-import { test, expect } from '@playwright/experimental-ct-svelte';
+import { test, expect, type Locator, type Page } from '@playwright/experimental-ct-svelte';
 import Autocomplete from '../../src/lib/components/Autocomplete.svelte';
+import { styleWithKit } from './kit-css.js';
+
+// A disabled row takes no pointer events, so a real press lands on whatever
+// sits behind it. Playwright's own click would wait for the row to take one.
+async function pressBehind(page: Page, row: Locator) {
+  const b = await row.boundingBox();
+  if (b === null) throw new Error('row not rendered');
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+}
 
 test.describe('Autocomplete', () => {
   test('renders with options and empty value', async ({ mount }) => {
@@ -92,5 +101,59 @@ test.describe('Autocomplete', () => {
     await page.keyboard.press('Enter');
     expect(selected).toBe('x');
     await expect(component.locator('input[role="combobox"]')).toHaveValue('Xenon');
+  });
+
+  test('a press on a row while the search loads keeps the list and the query', async ({
+    mount,
+    page,
+  }) => {
+    let chosen = '';
+    const component = await mount(Autocomplete, {
+      props: {
+        options: [
+          { label: 'Alpha', value: 'a' },
+          { label: 'Beta', value: 'b' },
+        ],
+        filter: false,
+        onquery: () => {},
+        onchange: (v: string) => {
+          chosen = v;
+        },
+      },
+    });
+    const input = component.locator('input[role="combobox"]');
+    await input.click();
+    await input.pressSequentially('xe');
+    await component.update({ props: { loading: true } });
+    await styleWithKit(page, 'dark');
+    await pressBehind(page, component.getByRole('option', { name: 'Beta' }));
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('xe');
+    expect(chosen).toBe('');
+  });
+
+  test('a press on a disabled row keeps the list and the query', async ({ mount, page }) => {
+    let chosen = '';
+    const component = await mount(Autocomplete, {
+      props: {
+        options: [
+          { label: 'Alpha', value: 'a' },
+          { label: 'Gamma', value: 'g', disabled: true },
+        ],
+        onchange: (v: string) => {
+          chosen = v;
+        },
+      },
+    });
+    const input = component.locator('input[role="combobox"]');
+    await input.click();
+    await input.pressSequentially('a');
+    await styleWithKit(page, 'dark');
+    await pressBehind(page, component.getByRole('option', { name: 'Gamma' }));
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('a');
+    expect(chosen).toBe('');
   });
 });

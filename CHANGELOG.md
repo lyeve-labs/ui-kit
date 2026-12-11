@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A `SegmentedControl` whose row scrolls sideways, as in `ListToolbar` on a phone, now scrolls the segment the arrow keys reach fully into view. Before, a segment that showed a pixel at the clip edge took the focus and the value but stayed hidden.
-- A press on a row that cannot be chosen in a `MultiSelect` or a `Select`, whether a row drawn disabled while `loading` or one with `disabled` set, now picks nothing and leaves the list open with the focus and the typed text in its search field. Before, the press fell through the row, the field lost focus, the list closed and the query was gone.
+- A press on a row that cannot be chosen in an `Autocomplete`, a `MultiSelect` or a `Select`, whether a row drawn disabled while `loading` or one with `disabled` set, now picks nothing and leaves the list open with the focus and the typed text in its input or search field. Before, the press fell through the row, the field lost focus, the list closed and the query was gone.
 
 ## [0.66.0] - 2026-12-10
 
