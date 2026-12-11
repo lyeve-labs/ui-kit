@@ -484,6 +484,14 @@
           data-panel-list
           use:panel
           {...box.listAttrs}
+          onmousedown={(event) => {
+            // A press anywhere in the list must not pull focus out of the
+            // search box or the trigger. A disabled row takes no pointer
+            // events, so its press lands here rather than on the row, and
+            // without this the focus fell to the body, the list closed and a
+            // typed query was lost.
+            event.preventDefault();
+          }}
           aria-busy={loading && remote.slow ? 'true' : undefined}
         >
           {#each blocks as block, position (position)}

@@ -6,6 +6,8 @@
 
 import { test, expect } from '@playwright/experimental-ct-svelte';
 import MultiSelect from '../../src/lib/components/MultiSelect.svelte';
+import { pressBehind } from './keys.js';
+import { styleWithKit } from './kit-css.js';
 
 test.describe('MultiSelect', () => {
   test('reports the typed text and picks a result the host sent back', async ({ mount, page }) => {
@@ -40,5 +42,70 @@ test.describe('MultiSelect', () => {
     expect(queries).toEqual(['x', 'xe', '']);
     await component.update({ props: { options: [{ label: 'Alpha', value: 'a' }] } });
     await expect(component.getByRole('button', { name: 'Remove Xenon' })).toBeVisible();
+  });
+
+  test('a press on a row while the search loads keeps the list and the query', async ({
+    mount,
+    page,
+  }) => {
+    let chosen: string[] = [];
+    const component = await mount(MultiSelect, {
+      props: {
+        label: 'Tags',
+        options: [
+          { label: 'Alpha', value: 'a' },
+          { label: 'Beta', value: 'b' },
+        ],
+        filter: false,
+        onquery: () => {},
+        onchange: (v: string[]) => {
+          chosen = v;
+        },
+      },
+    });
+    await component.locator('div[role="combobox"]').click();
+    const search = component.locator('input[role="combobox"]');
+    await search.pressSequentially('xe');
+    await component.update({ props: { loading: true } });
+    await styleWithKit(page, 'dark');
+    await pressBehind(page, component.getByRole('option', { name: 'Beta' }));
+    await expect(component.locator('div[role="combobox"]')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('xe');
+    expect(chosen).toEqual([]);
+    await expect(component.getByRole('button', { name: 'Remove Beta' })).toHaveCount(0);
+  });
+
+  test('a press on a disabled row keeps the list and the query', async ({ mount, page }) => {
+    let chosen: string[] = [];
+    const component = await mount(MultiSelect, {
+      props: {
+        label: 'Tags',
+        options: [
+          { label: 'Alpha', value: 'a' },
+          { label: 'Gamma', value: 'g', disabled: true },
+        ],
+        searchable: true,
+        onchange: (v: string[]) => {
+          chosen = v;
+        },
+      },
+    });
+    await component.locator('div[role="combobox"]').click();
+    const search = component.locator('input[role="combobox"]');
+    await search.pressSequentially('a');
+    await styleWithKit(page, 'dark');
+    await pressBehind(page, component.getByRole('option', { name: 'Gamma' }));
+    await expect(component.locator('div[role="combobox"]')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('a');
+    expect(chosen).toEqual([]);
+    await expect(component.getByRole('button', { name: 'Remove Gamma' })).toHaveCount(0);
   });
 });
