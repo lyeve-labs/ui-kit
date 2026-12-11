@@ -112,7 +112,8 @@
      * with filter={false}. Needs searchable. Called with an empty string when a
      * typed query is put away, so the host can restore its first page. Not
      * debounced: how long to wait depends on the server, which the host knows
-     * and the field does not.
+     * and the field does not. Set loading here, on the keystroke, and debounce
+     * only the fetch: the rows on screen stay choosable until loading turns on.
      */
     onquery?: (query: string) => void;
     /**
@@ -276,7 +277,6 @@
     box,
     options: () => options,
     loading: () => loading,
-    awaiting: () => onquery !== undefined && typed,
   });
 
   async function choose(option: SelectOption): Promise<void> {
@@ -298,7 +298,10 @@
   function search(event: Event & { currentTarget: HTMLInputElement }): void {
     query = event.currentTarget.value;
     typed = true;
-    onquery?.(query);
+    if (onquery !== undefined) {
+      remote.asked();
+      onquery(query);
+    }
     // The keyboard must not rest on a row the new query pushed out from under
     // it: aria-activedescendant would name a different option than the one the
     // ring is drawn on. With a server search the rows on screen are the last

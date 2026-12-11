@@ -62,7 +62,9 @@
      * on the server and passes the results back as options with filter={false}.
      * Called with an empty string when a typed query is put away, so the host
      * can restore its first page. Not debounced: how long to wait depends on
-     * the server, which the host knows and the field does not.
+     * the server, which the host knows and the field does not. Set loading
+     * here, on the keystroke, and debounce only the fetch: the rows on screen
+     * stay choosable until loading turns on.
      */
     onquery?: (query: string) => void;
     /**
@@ -190,7 +192,6 @@
     box,
     options: () => options,
     loading: () => loading,
-    awaiting: () => onquery !== undefined && dirty,
   });
 
   function putAway(): void {
@@ -223,7 +224,10 @@
   function search(event: Event & { currentTarget: HTMLInputElement }): void {
     query = event.currentTarget.value;
     dirty = true;
-    onquery?.(query);
+    if (onquery !== undefined) {
+      remote.asked();
+      onquery(query);
+    }
     // The keyboard must not rest on a row the new query pushed out from under
     // it: aria-activedescendant would name one option while the ring is drawn
     // on another. Cleared first, so openList lands on the first row that still

@@ -12,24 +12,27 @@ import type { Listbox } from './listbox.svelte.js';
 
 // A wait under a second needs no indicator, and one drawn on every keystroke
 // flashes.
-export const LOADING_AFTER = 1000;
+const LOADING_AFTER = 1000;
 
 export interface ServerSearchConfig {
   box: Listbox;
   /** Read only to rerun when the host passes new results. */
   options: () => unknown;
   loading: () => boolean;
-  /** A query typed since the list opened is waiting on the host's answer. */
-  awaiting: () => boolean;
 }
 
 export interface ServerSearch {
   /** The search has run long enough to show the loading row and the busy state. */
   readonly slow: boolean;
+  /** A query was sent to the host. Its answer, and only its answer, lands on the first row. */
+  asked(): void;
 }
 
 export function serverSearch(config: ServerSearchConfig): ServerSearch {
   let slow = $state(false);
+  // Plain, not state: only the effect below reads it, and it must not rerun
+  // the effect when a keystroke sets it.
+  let waiting = false;
 
   $effect(() => {
     if (!config.loading()) {
@@ -45,12 +48,16 @@ export function serverSearch(config: ServerSearchConfig): ServerSearch {
   // A search that answers lands the keyboard on its first result, as a local
   // filter does, so Enter works the same way and a screen reader hears the
   // active row change from none to the first result. Read on options and
-  // loading only: a keystroke alone must leave no row active.
+  // loading only: a keystroke alone must leave no row active. One answer per
+  // query: a MultiSelect stays open after a pick, and a host that rebuilds
+  // its options then would throw the keyboard back to the first row.
   $effect(() => {
     void config.options();
     const searching = config.loading();
     untrack(() => {
-      if (searching || !config.awaiting() || !config.box.open) return;
+      if (searching || !waiting) return;
+      waiting = false;
+      if (!config.box.open) return;
       config.box.setActive(-1);
       config.box.openList();
     });
@@ -59,6 +66,9 @@ export function serverSearch(config: ServerSearchConfig): ServerSearch {
   return {
     get slow() {
       return slow;
+    },
+    asked() {
+      waiting = true;
     },
   };
 }

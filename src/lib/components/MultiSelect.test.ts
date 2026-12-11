@@ -753,6 +753,25 @@ describe('a server search', () => {
     expect(chipLabels(container)).toEqual(['Beta', 'Alpha']);
   });
 
+  it('leaves the active row where it is when the host rebuilds the options after a pick', async () => {
+    // The list stays open for the next pick. Landing on the first result
+    // again on every new options array threw the keyboard back to the top.
+    const onchange = vi.fn();
+    const { container, getAllByRole, rerender } = render(MultiSelect, {
+      props: { options: PAGE, filter: false, onquery: () => {}, onchange },
+    });
+    await fireEvent.click(trigger(container));
+    const search = searchBox(container);
+    await fireEvent.input(search, { target: { value: 'y' } });
+    await rerender({ options: FOUND });
+    await fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(search.getAttribute('aria-activedescendant')).toBe(getAllByRole('option')[1].id);
+    await fireEvent.keyDown(search, { key: 'Enter' });
+    expect(onchange).toHaveBeenCalledWith(['y']);
+    await rerender({ options: FOUND.map((option) => ({ ...option })), value: ['y'] });
+    expect(search.getAttribute('aria-activedescendant')).toBe(getAllByRole('option')[1].id);
+  });
+
   it('posts every chosen value, with a label or without', () => {
     const { container } = render(MultiSelect, {
       props: { options: PAGE, value: ['a', 'q'], name: 'tags', filter: false },
