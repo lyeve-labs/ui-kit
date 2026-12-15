@@ -653,7 +653,7 @@
       inert={!panelOpen}
       style="--panel-w:{panelShown}px"
       class="relative flex shrink-0 flex-col overflow-hidden bg-surface {isWide
-        ? `${panelOpen ? 'w-(--panel-w) border-s border-line' : 'w-0'} ${panelDrag ? '' : `transition-[width] duration-base ease-move ${still}`}`
+        ? `${panelOpen ? 'w-(--panel-w)' : 'w-0'} ${panelDrag ? '' : `transition-[width] duration-base ease-move ${still}`}`
         : 'w-full border-s border-line sm:w-(--panel-w)'}"
     >
       {#if panelModal}
@@ -664,7 +664,14 @@
           onclose={() => (panelOpen = false)}
         />
       {/if}
-      <div class="flex min-h-0 flex-1 flex-col {isWide ? 'w-(--panel-w) shrink-0' : 'w-full'}">
+      <!-- Docked, the content carries the edge. On the column it took a pixel
+           from the box the content fills, so the content ran one pixel past
+           the window. -->
+      <div
+        class="flex min-h-0 flex-1 flex-col {isWide
+          ? 'w-(--panel-w) shrink-0 border-s border-line'
+          : 'w-full'}"
+      >
         {@render body()}
       </div>
       {#if panelOpen && isWide}
