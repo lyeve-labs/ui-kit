@@ -201,9 +201,15 @@ const PANEL_MIN_ROWS = 4;
 /**
  * The least height a region is usable at: an uncapped region's whole height,
  * a list's first few rows and its padding, or a short list whole.
+ *
+ * A row is an option or a menu item. A list with neither, such as a list of
+ * plain buttons, counts its children as its rows.
  */
 function leastHeight(list: HTMLElement, capped: boolean): number {
-  const rows = list.querySelectorAll<HTMLElement>('[role="option"], [role="menuitem"]');
+  let rows: ArrayLike<HTMLElement> = list.querySelectorAll<HTMLElement>(
+    '[role="option"], [role="menuitem"]',
+  );
+  if (rows.length === 0) rows = list.children as HTMLCollectionOf<HTMLElement>;
   if (!capped || rows.length <= PANEL_MIN_ROWS) return list.scrollHeight;
   const style = getComputedStyle(list);
   let height = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
@@ -259,7 +265,8 @@ function swap(node: HTMLElement, remove: string, add: string): void {
  * width and inline start, and leave the top and the margin to this action.
  * Mark the region that scrolls with `data-panel-list`, or with
  * `data-panel-list="uncapped"` for a region such as a calendar that must never
- * scroll, so its height is capped to the room as well.
+ * scroll, so its height is capped to the room as well. The rows of a marked
+ * list are its options or menu items, or its children when it has neither.
  *
  * ```svelte
  * <div class="relative inline-flex">

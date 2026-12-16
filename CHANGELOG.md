@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.68.1] - 2026-12-16
+
+### Fixed
+
+- `placePanel` now caps a list of plain button rows to the room, as it caps a listbox or a menu. A list marked with `data-panel-list` that holds no option or menu item counts its children as its rows. Before, such a list was never shortened, so the trigger took a bottom margin the height of the panel whenever the whole list did not fit.
+
 ## [0.68.0] - 2026-12-16
 
 ### Added
