@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `placePanel` is exported, the Svelte action the kit's own menus and pickers open through, so a popover an app draws itself fits the way they do. Put the panel in a relatively positioned wrapper around its trigger and add `use:placePanel`. It opens below the trigger, or above when only the space above holds it. It stays inside the column that clips it as well as the window, narrows to that room when it is wider, follows a right-to-left page and fits again when the window is resized or the column scrolls. Mark the region that scrolls with `data-panel-list` to cap its height to the room.
 
+### Fixed
+
+- An `AppShell` with its panel docked no longer runs 1 px past the right edge of the window. The panel's start border now sits on its content, which fills the column exactly.
+
 ## [0.67.0] - 2026-12-11
 
 ### Added
