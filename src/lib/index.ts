@@ -202,6 +202,9 @@ export type { DialogOptions, DialogEntry, DialogSize } from './components/dialog
 
 // Utilities
 export { cn, type ClassValue } from './utils/cn.js';
+// The placement the kit's own menus open through, for a popover an app draws
+// itself. It fits the panel to the column that clips it and refits on resize.
+export { placePanel } from './internal/panel.js';
 export {
   getTheme,
   getThemePreference,

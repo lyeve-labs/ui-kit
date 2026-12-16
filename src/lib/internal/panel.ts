@@ -37,7 +37,8 @@
  * rounded-lg, so what a row paints stays inside the frame with corners of its
  * own.
  *
- * Not exported from the package entry point: this is an implementation detail.
+ * The package entry point exports placePanel alone, for a popover an app
+ * draws itself. The class strings stay an implementation detail.
  */
 
 import { TOUCH_GROW } from './touch.js';
@@ -252,8 +253,27 @@ function swap(node: HTMLElement, remove: string, add: string): void {
  * Svelte action for a panel surface. Puts it on the side of its anchor that
  * has room, and stops its list running past whatever clips it.
  *
- *     <div use:placePanel class="{PANEL_SURFACE} w-full">
- *       <div class={PANEL_LIST} data-panel-list>
+ * The kit's own menus, pickers and lists open through it, and an app uses it
+ * on a popover the kit does not ship. Put the surface inside a relatively
+ * positioned wrapper around its trigger, position it absolutely with its
+ * width and inline start, and leave the top and the margin to this action.
+ * Mark the region that scrolls with `data-panel-list`, or with
+ * `data-panel-list="uncapped"` for a region such as a calendar that must never
+ * scroll, so its height is capped to the room as well.
+ *
+ * ```svelte
+ * <div class="relative inline-flex">
+ *   <button type="button" onclick={() => (open = !open)}>Problems</button>
+ *   {#if open}
+ *     <div use:placePanel class="absolute start-0 z-dropdown w-96 rounded-xl bg-surface">
+ *       <ul data-panel-list class="max-h-panel-max overflow-y-auto">...</ul>
+ *     </div>
+ *   {/if}
+ * </div>
+ * ```
+ *
+ * It writes the classes that set the side, an inline translate, a max-width
+ * and the list's max-height, and removes its listeners on unmount.
  *
  * The anchor is the surface's offset parent, the relative wrapper every
  * control puts around its trigger. A DOM without layout has no offset parent,

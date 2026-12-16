@@ -1,0 +1,74 @@
+/**
+ * The panel placement an app uses on a popover of its own, through the
+ * package entry point.
+ */
+import { test, expect, type Page } from '@playwright/experimental-ct-svelte';
+import { fileURLToPath } from 'node:url';
+import PlacePanelStory from './PlacePanelStory.svelte';
+import { styleWithKit } from './kit-css.js';
+
+const SOURCES = ['./PlacePanelStory.svelte', '../../src/lib/internal/panel.ts'].map((p) =>
+  fileURLToPath(new URL(p, import.meta.url)),
+);
+
+/** The room inside the clipping column, the window's width, and the anchor's and panel's boxes. */
+function measure(page: Page) {
+  return page.evaluate(() => {
+    const clip = document.getElementById('clip')!;
+    const box = clip.getBoundingClientRect();
+    const inner = box.left + clip.clientLeft;
+    const anchor = document.getElementById('anchor')!.getBoundingClientRect();
+    const panel = document.getElementById('panel')!.getBoundingClientRect();
+    return {
+      roomLeft: inner,
+      roomRight: inner + clip.clientWidth,
+      window: document.documentElement.clientWidth,
+      anchorBottom: anchor.bottom,
+      panel: { left: panel.left, right: panel.right, top: panel.top, width: panel.width },
+    };
+  });
+}
+
+async function open(page: Page) {
+  await styleWithKit(page, 'light', SOURCES);
+  await page.getByRole('button', { name: 'Problems' }).click();
+  await expect(page.locator('#panel')).toBeVisible();
+}
+
+test.describe('placePanel from the package entry point', () => {
+  test('keeps a panel inside a clipping column narrower than the window', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await mount(PlacePanelStory);
+    await open(page);
+    const at = await measure(page);
+    // The window has room past the column, so only the column holds it in.
+    expect(at.roomRight).toBeLessThan(at.window - 400);
+    expect(at.panel.width).toBeGreaterThanOrEqual(380);
+    expect(at.panel.left).toBeGreaterThanOrEqual(at.roomLeft);
+    expect(at.panel.right).toBeLessThanOrEqual(at.roomRight - 8);
+    expect(at.panel.top).toBeGreaterThanOrEqual(at.anchorBottom);
+  });
+
+  test('fits the panel again when the window narrows while it is open', async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await mount(PlacePanelStory);
+    await open(page);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await expect
+      .poll(async () => {
+        const at = await measure(page);
+        return (
+          at.panel.left >= at.roomLeft &&
+          at.panel.right <= at.roomRight &&
+          at.panel.right <= at.window
+        );
+      })
+      .toBe(true);
+    const at = await measure(page);
+    expect(at.roomRight - at.roomLeft).toBeLessThan(384);
+    expect(at.panel.width).toBeLessThanOrEqual(at.roomRight - at.roomLeft);
+  });
+});
