@@ -5,11 +5,14 @@
 import { test, expect, type Page } from '@playwright/experimental-ct-svelte';
 import { fileURLToPath } from 'node:url';
 import PlacePanelStory from './PlacePanelStory.svelte';
+import PlacePanelButtonsStory from './PlacePanelButtonsStory.svelte';
 import { styleWithKit } from './kit-css.js';
 
-const SOURCES = ['./PlacePanelStory.svelte', '../../src/lib/internal/panel.ts'].map((p) =>
-  fileURLToPath(new URL(p, import.meta.url)),
-);
+const SOURCES = [
+  './PlacePanelStory.svelte',
+  './PlacePanelButtonsStory.svelte',
+  '../../src/lib/internal/panel.ts',
+].map((p) => fileURLToPath(new URL(p, import.meta.url)));
 
 /** The room inside the clipping column, the window's width, and the anchor's and panel's boxes. */
 function measure(page: Page) {
@@ -70,5 +73,26 @@ test.describe('placePanel from the package entry point', () => {
     const at = await measure(page);
     expect(at.roomRight - at.roomLeft).toBeLessThan(384);
     expect(at.panel.width).toBeLessThanOrEqual(at.roomRight - at.roomLeft);
+  });
+
+  test('caps a list of plain button rows to the room in a short window', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await mount(PlacePanelButtonsStory);
+    await open(page);
+    const at = await page.evaluate(() => {
+      const list = document.getElementById('list')!;
+      return {
+        window: window.innerHeight,
+        panelBottom: document.getElementById('panel')!.getBoundingClientRect().bottom,
+        anchorMargin: getComputedStyle(document.getElementById('anchor')!).marginBottom,
+        listScrolls: list.scrollHeight > list.clientHeight,
+      };
+    });
+    expect(at.anchorMargin).toBe('0px');
+    expect(at.panelBottom).toBeLessThanOrEqual(at.window);
+    expect(at.listScrolls).toBe(true);
   });
 });
