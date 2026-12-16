@@ -202,6 +202,9 @@ export type { DialogOptions, DialogEntry, DialogSize } from './components/dialog
 
 // Utilities
 export { cn, type ClassValue } from './utils/cn.js';
+// The placement the kit's own menus open through, for a popover an app draws
+// itself. It fits the panel to the column that clips it and refits on resize.
+export { placePanel } from './internal/panel.js';
 export {
   getTheme,
   getThemePreference,
@@ -240,4 +243,4 @@ export type { Rung as MotionRung, Curve as MotionCurve } from './motion.js';
 // Version
 // Generated from package.json by `pnpm version:sync`. Bump package.json, never
 // this line. The build and the test suite fail when the two disagree.
-export const VERSION = '0.67.0';
+export const VERSION = '0.68.0';

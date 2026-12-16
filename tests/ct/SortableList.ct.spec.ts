@@ -360,15 +360,17 @@ test.describe('SortableList when the caller changes the rows mid-drag', () => {
 });
 
 test.describe('SortableList when a row comes or goes', () => {
-  // The rows fade in as the story mounts.
-  const settled = (page: Page) =>
-    page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  // The rows fade in as the story mounts. Svelte starts each fade when a
+  // zero-length animation ends, so waiting on the animations running now can
+  // return before the fades begin, and a click then lands mid-fade.
+  const settled = (page: Page) => page.waitForFunction(() => document.getAnimations().length === 0);
 
   /**
-   * Clicks a button in the story and reads, in the same call, the animations
-   * each named row then plays and how far the row has moved. Svelte starts a
-   * preset a frame after the change, so the read waits for that frame, and an
-   * exit on the fast rung cannot end before it.
+   * Clicks a button in the story and reads the animations each named row
+   * then plays, and how far the row has moved when its first one starts.
+   * Each call to animate is recorded as it is made, so a row whose exit ends
+   * and removes it between two frames is read all the same. Svelte starts a
+   * zero-length animation ahead of each one it plays, which the read skips.
    */
   function clickAndRead(page: Page, button: string, rows: string[]) {
     return page.evaluate(
@@ -378,34 +380,36 @@ test.describe('SortableList when a row comes or goes', () => {
         const before = Object.fromEntries(
           rows.map((r) => [r, li(r)?.getBoundingClientRect().top ?? 0]),
         );
+        const played: { label: string; top: number; duration: number; properties: string[] }[] = [];
+        const animate = Element.prototype.animate;
+        Element.prototype.animate = function (keyframes, options) {
+          const label = this.tagName === 'LI' && rows.find((r) => this.textContent?.includes(r));
+          const duration = Number(typeof options === 'number' ? options : options?.duration);
+          if (label && duration > 0) {
+            played.push({
+              label,
+              top: this.getBoundingClientRect().top,
+              duration: Math.round(duration),
+              properties: Object.keys((keyframes as Keyframe[])[0]).sort(),
+            });
+          }
+          return animate.call(this, keyframes, options);
+        };
         [...document.querySelectorAll('button')].find((b) => b.textContent === button)!.click();
-        const started = () =>
-          rows.every((r) => {
-            const el = li(r);
-            return (
-              !el || el.getAnimations().some((a) => Number(a.effect?.getTiming().duration) > 0)
-            );
-          });
-        for (let i = 0; i < 10; i++) {
+        const start = performance.now();
+        while (
+          !rows.every((r) => played.some((p) => p.label === r)) &&
+          performance.now() - start < 5000
+        ) {
           await new Promise((done) => requestAnimationFrame(done));
-          if (started()) break;
         }
+        Element.prototype.animate = animate;
         return rows.map((label) => {
-          const el = li(label);
-          if (!el) return { label, gone: true };
+          const own = played.filter((p) => p.label === label);
           return {
             label,
-            moved: Math.round(el.getBoundingClientRect().top - before[label]),
-            animations: el.getAnimations().map((a) => {
-              const effect = a.effect as KeyframeEffect;
-              const [first] = effect.getKeyframes();
-              return {
-                duration: Math.round(Number(effect.getTiming().duration)),
-                properties: Object.keys(first)
-                  .filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k))
-                  .sort(),
-              };
-            }),
+            moved: own[0] && Math.round(own[0].top - before[label]),
+            animations: own.map(({ duration, properties }) => ({ duration, properties })),
           };
         });
       },

@@ -137,6 +137,7 @@ const FUNCTIONS = [
   'setDocumentTitleFormat',
   'assistField',
   'activeAssistForm',
+  'placePanel',
 ] as const;
 
 /**
@@ -228,6 +229,10 @@ describe('public API surface (@lyeve-labs/ui-kit)', () => {
     expectTypeOf(state.status).toEqualTypeOf<CopyStatus>();
     expectTypeOf(kit.copyToClipboard).toEqualTypeOf<(value: string) => Promise<boolean>>();
     state.dispose();
+  });
+
+  it('exports the panel placement as a Svelte action', () => {
+    expectTypeOf(kit.placePanel).toEqualTypeOf<(node: HTMLElement) => { destroy(): void }>();
   });
 
   it('exports the shape of a document title format', () => {

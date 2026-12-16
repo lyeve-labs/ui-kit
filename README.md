@@ -587,6 +587,46 @@ read `status` in markup, and dispose of it when the component unmounts.
 worked and never throws. Where the async clipboard is missing, as it is on an
 origin without TLS, it falls back to the legacy copy command.
 
+### A popover of your own
+
+A menu or panel the kit does not ship opens through `placePanel`, the action
+the kit's own menus and pickers use. Put the panel inside a relatively
+positioned wrapper around its trigger, position it absolutely with its width
+and its inline start, and leave its top and margin to the action. Mark the
+region that scrolls with `data-panel-list`, or with
+`data-panel-list="uncapped"` for one that must never scroll, such as a
+calendar.
+
+```svelte
+<script lang="ts">
+  import { placePanel } from '@lyeve-labs/ui-kit';
+
+  let open = $state(false);
+</script>
+
+<div class="relative inline-flex">
+  <button type="button" aria-expanded={open} onclick={() => (open = !open)}>Problems</button>
+  {#if open}
+    <div
+      use:placePanel
+      class="absolute start-0 z-dropdown w-96 rounded-xl border border-line bg-surface"
+    >
+      <ul data-panel-list class="max-h-panel-max overflow-y-auto">
+        <!-- rows -->
+      </ul>
+    </div>
+  {/if}
+</div>
+```
+
+The panel opens below its trigger, and above it when only the space above
+holds it. It stays inside the nearest ancestor that clips or scrolls, such as
+a modal body or a column beside a docked panel, as well as inside the window.
+It first aligns with the trigger's other edge, then slides back inside, and
+narrows to the room when it is wider. It fits again when the window is
+resized or that ancestor scrolls. Closing the panel, such as on a press
+outside it or on Escape, stays with your component.
+
 ### A row of toggles
 
 A formatting row is a `Toolbar` with `roving` and `tight`. `roving` makes its
