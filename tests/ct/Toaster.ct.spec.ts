@@ -93,4 +93,32 @@ test.describe('Toaster', () => {
     });
     expect(inside).toBe(false);
   });
+
+  test('keeps focus in sight when a toast near the top of a scrolled stack closes', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 400 });
+    await styleWithKit(page, 'dark', [SOURCE]);
+    await mount(ToasterStory, {
+      props: { message: 'Could not run the check', tone: 'danger', count: 12 },
+    });
+    const stack = page.locator('[aria-live="assertive"]').locator('..');
+    await expect(page.getByText('Could not run the check 12', { exact: true })).toBeInViewport();
+    await stack.evaluate((el) => (el.scrollTop = 0));
+    const first = page
+      .getByText('Could not run the check 1', { exact: true })
+      .locator('..')
+      .getByRole('button', { name: 'Close' });
+    await first.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Could not run the check 1', { exact: true })).toHaveCount(0);
+    const focused = page.locator(':focus');
+    await expect(focused).toHaveAccessibleName('Close');
+    // Give a scroll that would hide it the frames it needs.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    await expect(focused).toBeInViewport({ ratio: 1 });
+  });
 });

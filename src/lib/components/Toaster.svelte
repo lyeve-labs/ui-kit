@@ -68,11 +68,16 @@
     if (stack) overflowing = stack.scrollHeight > stack.clientHeight;
   }
 
-  // The newest toast is scrolled into sight as it arrives.
+  // A toast that arrives is scrolled into sight. Only an arrival scrolls: a
+  // toast that leaves hands focus on, and a scroll then could hide the button
+  // that just took it.
+  let newestSeen = 0;
   $effect(() => {
     const newest = Math.max(0, ...toast.items.map((t) => t.id));
     untrack(() => {
       measure();
+      if (newest <= newestSeen) return;
+      newestSeen = newest;
       stack?.querySelector<HTMLElement>(`[data-toast="${newest}"]`)?.scrollIntoView?.({
         block: 'nearest',
       });
