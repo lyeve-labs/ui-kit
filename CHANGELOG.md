@@ -9,12 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `motion.reveal`, a Svelte action that plays what a rail, a docked panel or a strip beside the page holds into place on transform and opacity, on the base rung and the enter curve. Pass `{ level, from }`: the content slides a few pixels in from `start`, `end` or `top` when `level` rises, and draws at once when it falls. Nothing plays until two frames after mount, so a state read back after hydration is drawn as the first paint.
 - A toast can carry one action, such as Undo: pass `{ action: { label, run } }` as the options of `toast.success`, `toast.info`, `toast.warn`, `toast.error` or `toast.push`. The `Toaster` draws it as a button. Pressing it calls `run` and closes the toast. A toast with an action stays at least 10 seconds. A number in that place is still the timeout, so every existing call keeps working.
 
 ### Fixed
 
 - A warning or failure toast now stays until it is dismissed. Before, every toast closed after 4 seconds, so a reader who looked away never learned that a save failed.
 - A timed toast now stops counting while the pointer rests on it or focus is inside it, and counts on with the time it had left once both have left.
+- The `AppShell` sidebar, its rail, its docked side panel and its header bar, and a docked `SplitPane`, no longer animate their width or rows. Each frame of that travel laid out the whole page column again, every table in it included. Each now takes its new size in one frame, and what it holds plays in on transform and opacity.
 
 ## [0.68.2] - 2026-12-17
 

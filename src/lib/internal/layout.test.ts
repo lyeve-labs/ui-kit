@@ -420,14 +420,9 @@ describe('the sidebar between its two widths', () => {
     expect(APP_SIDEBAR).not.toMatch(/\bw-/);
   });
 
-  it('travels between them on the vocabulary, not in one frame', () => {
-    // A disclosure opening sideways is the accordion's move, so it takes the
-    // accordion's rung and curve. This was the most frequent state change in
-    // the product and the only one that happened instantly.
-    expect(APP_SIDEBAR).toContain('transition-[width]');
-    expect(APP_SIDEBAR).toContain('duration-base');
-    expect(APP_SIDEBAR).toContain('ease-move');
-    // transition-all would animate the border and the background with it.
+  it('takes each width in one frame', () => {
+    // A width that travels lays out the page column beside it on every frame.
+    expect(APP_SIDEBAR).not.toMatch(/transition-\[width/);
     expect(APP_SIDEBAR).not.toContain('transition-all');
   });
 });

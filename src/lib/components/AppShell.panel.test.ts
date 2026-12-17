@@ -95,7 +95,8 @@ describe('AppShell panel', () => {
     expect(panel.className).not.toMatch(/\b(fixed|absolute)\b/);
     expect(panel.className).toContain('w-(--panel-w)');
     expect(widthOf(panel)).toBe('400');
-    expect(panel.className).toContain('transition-[width] duration-base ease-move');
+    // The width lands in one frame. A width that travels lays out main beside it on every frame.
+    expect(panel.className).not.toContain('transition-[width]');
     expect(inert(panel)).toBe(false);
     expect(panel.textContent).toContain('Assistant body');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -161,15 +162,13 @@ describe('AppShell panel', () => {
     expect(screen.getByRole('separator').getAttribute('aria-valuenow')).toBe('480');
   });
 
-  it('resizes by pointer, with the travel switched off while it drags', async () => {
+  it('resizes by pointer', async () => {
     render(AppShell, { props: { ...base, panelOpen: true } });
     const grip = screen.getByRole('separator');
     await pointer(grip, 'pointerdown', { button: 0, clientX: 1000 });
-    expect(dock().className).not.toContain('transition-[width]');
     await pointer(grip, 'pointermove', { clientX: 950 });
     expect(grip.getAttribute('aria-valuenow')).toBe('450');
     await pointer(grip, 'pointerup', { clientX: 950 });
-    expect(dock().className).toContain('transition-[width]');
     expect(JSON.parse(localStorage.getItem(KEY)!)).toMatchObject({ width: 450 });
   });
 

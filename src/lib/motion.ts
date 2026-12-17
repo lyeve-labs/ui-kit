@@ -123,11 +123,15 @@ export function bezier(x1: number, y1: number, x2: number, y2: number): (x: numb
 
 const curves = new Map<string, (x: number) => number>();
 
-/** An `--ease-*` token as a function, or its fallback. */
-export function easing(curve: Curve): (x: number) => number {
+function controlPoints(curve: Curve): readonly number[] {
   const raw = token(`--ease-${curve}`);
   const m = /^cubic-bezier\(\s*([^,]+),\s*([^,]+),\s*([^,]+),\s*([^)]+)\)$/.exec(raw);
-  const points = m ? m.slice(1, 5).map(Number) : FALLBACK.ease[curve];
+  return m ? m.slice(1, 5).map(Number) : FALLBACK.ease[curve];
+}
+
+/** An `--ease-*` token as a function, or its fallback. */
+export function easing(curve: Curve): (x: number) => number {
+  const points = controlPoints(curve);
   const key = points.join(',');
   let fn = curves.get(key);
   if (!fn) {
@@ -366,4 +370,63 @@ export function reorder(
 ): AnimationConfig {
   if (still(node)) return { duration: 0 };
   return flip(node, positions, { duration: duration('base'), easing: easing('move') });
+}
+
+/** Where `reveal` brings content in from. */
+export type RevealFrom = 'start' | 'end' | 'top';
+
+/**
+ * What a rail, a docked panel or a strip beside the page holds, played into
+ * place as the box shows more of it. The box itself takes its new size in one
+ * frame: a width or a row that travels lays out the whole page column again
+ * on every frame, every table in it included. Only the content moves, on
+ * `transform` and `opacity`, which no frame has to lay out.
+ *
+ *     <div use:motion.reveal={{ level: open ? 1 : 0, from: 'end' }}>
+ *
+ * `level` is how much the box shows: 0 shut, and a higher number for each
+ * wider state, such as 1 for an icon rail and 2 for the full column. The
+ * content plays in only when the level rises, on the base rung and the enter
+ * curve, from a few pixels toward `from`. A level that falls draws at once,
+ * as the box does. `start` and `end` follow the page's direction.
+ *
+ * Nothing plays until two frames after the node mounts. A state the page
+ * reads back after hydration, such as a stored width or a panel left open, is
+ * the first paint and not an entrance. One frame is not enough: the first
+ * frame's callbacks run before it computes any style.
+ */
+export function reveal(
+  node: HTMLElement,
+  params: { level: number; from: RevealFrom },
+): { update(next: { level: number; from: RevealFrom }): void; destroy(): void } {
+  let level = params.level;
+  let ready = false;
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => (ready = true));
+  });
+  return {
+    update(next) {
+      const rose = next.level > level;
+      level = next.level;
+      if (!rose || !ready || still(node)) return;
+      const rtl = getComputedStyle(node).direction === 'rtl';
+      const shift =
+        next.from === 'top'
+          ? 'translateY(-8px)'
+          : `translateX(${(next.from === 'start') !== rtl ? -8 : 8}px)`;
+      node.animate(
+        [
+          { opacity: 0, transform: shift },
+          { opacity: 1, transform: 'none' },
+        ],
+        {
+          duration: duration('base'),
+          easing: `cubic-bezier(${controlPoints('enter').join(', ')})`,
+        },
+      );
+    },
+    destroy() {
+      cancelAnimationFrame(frame);
+    },
+  };
 }
