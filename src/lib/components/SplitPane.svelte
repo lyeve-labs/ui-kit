@@ -7,6 +7,7 @@
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
   import { tick, untrack, type Snippet } from 'svelte';
   import Button from './Button.svelte';
+  import * as motion from '../motion.js';
   import SectionHeading from './SectionHeading.svelte';
   import {
     clampWidth,
@@ -110,7 +111,6 @@
   // width stored on a wider screen never pushes it off this one.
   type Variant =
     | 'dock'
-    | 'travel'
     | 'still'
     | 'w8'
     | 'flex'
@@ -126,7 +126,6 @@
   const AT: Record<Breakpoint, Record<Variant, string>> = {
     md: {
       dock: 'max-md:z-dropdown md:static md:visible md:translate-none md:opacity-100',
-      travel: 'md:transition-[width] md:duration-base md:ease-move',
       still: 'md:transition-none',
       w8: 'md:w-8',
       flex: 'md:flex',
@@ -142,7 +141,6 @@
     },
     lg: {
       dock: 'max-lg:z-dropdown lg:static lg:visible lg:translate-none lg:opacity-100',
-      travel: 'lg:transition-[width] lg:duration-base lg:ease-move',
       still: 'lg:transition-none',
       w8: 'lg:w-8',
       flex: 'lg:flex',
@@ -158,7 +156,6 @@
     },
     xl: {
       dock: 'max-xl:z-dropdown xl:static xl:visible xl:translate-none xl:opacity-100',
-      travel: 'xl:transition-[width] xl:duration-base xl:ease-move',
       still: 'xl:transition-none',
       w8: 'xl:w-8',
       flex: 'xl:flex',
@@ -334,38 +331,22 @@
   );
 
   /**
-   * The docked frame's width travels, so a fold to the strip and back is one
-   * move rather than one frame, as the shell's side panel does. A drag turns
-   * it off, or the edge would trail the pointer.
-   *
-   * Widths move only once the first state is drawn, behind the same guard as
-   * the shell's side panel. The server renders the default width and fold,
-   * so a stored width or fold that differs lands at hydration, and that is
-   * the first paint, not a travel. One frame is not enough: the first frame's
-   * callbacks run before it computes any style, so the change and the
-   * transition would land together and play. The server runs no effect, so
-   * it renders the frame still.
+   * Nothing transitions at the breakpoint. The docked frame takes each width
+   * in one frame, because a width that travels lays out the main column
+   * beside it on every frame, and what the pane holds plays in instead. A
+   * drag follows the pointer with nothing trailing behind it.
    */
-  let settled = $state(false);
-  $effect(() => {
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => (settled = true));
-    });
-    return () => cancelAnimationFrame(frame);
-  });
-  const travel = $derived(drag || !settled ? at.still : at.travel);
-
   const frame = $derived.by(() => {
     if (below === 'overlay') {
       // Floating under the breakpoint at the panel's own width. Only the
       // docked variant folds to the strip.
-      return `absolute inset-y-0 w-(--panel-w) max-w-full shrink-0 border-line bg-surface ${slide} ${at.dock} ${travel} ${folded ? at.w8 : at.room} ${side === 'start' ? 'start-0 border-e' : 'end-0 border-s'}`;
+      return `absolute inset-y-0 w-(--panel-w) max-w-full shrink-0 border-line bg-surface ${slide} ${at.dock} ${at.still} ${folded ? at.w8 : at.room} ${side === 'start' ? 'start-0 border-e' : 'end-0 border-s'}`;
     }
     const shownBelow =
       below === 'hidden'
         ? `hidden ${at.flex}`
         : `flex border-b ${at.noBorderB} ${at.flexNone} ${at.maxHNone}`;
-    return `${shownBelow} min-h-0 flex-col border-line bg-surface ${travel} ${folded ? at.w8 : `${at.width} ${at.room}`} ${edge} ${klass}`;
+    return `${shownBelow} min-h-0 flex-col border-line bg-surface ${at.still} ${folded ? at.w8 : `${at.width} ${at.room}`} ${edge} ${klass}`;
   });
 </script>
 
@@ -405,7 +386,10 @@
     </div>
   {/if}
 
-  <div class="relative flex h-full min-h-0 flex-1 flex-col {folded ? at.hidden : ''}">
+  <div
+    class="relative flex h-full min-h-0 flex-1 flex-col {folded ? at.hidden : ''}"
+    use:motion.reveal={{ level: folded ? 0 : 1, from: side }}
+  >
     <!-- One control tall with a header too, so a pane of tabs and a pane
          with a label beside it draw their rules on one line. -->
     <div

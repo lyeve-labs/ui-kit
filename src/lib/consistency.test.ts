@@ -900,6 +900,40 @@ describe('component consistency', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('moves a width only for a value, never for a rail or a panel', () => {
+    // A rail, a side panel or a strip beside the page column that travels on
+    // its width lays out the whole column again on every frame. It takes its
+    // new size at once and its content plays in through motion.reveal. A bar's
+    // value is the one width that moves, on the progress rung.
+    const layout = readFileSync(join(INTERNAL, 'layout.ts'), 'utf8');
+    const offenders = [...files, { name: 'internal/layout.ts', src: layout }].flatMap((f) =>
+      f.src
+        .split('\n')
+        .filter(
+          (line) => /transition-\[[^\]]*width/.test(line) && !line.includes('duration-progress'),
+        )
+        .map((line) => `${f.name}: ${line.trim()}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('moves no row of the shell, which would lay out the page column on every frame', () => {
+    // The header bar's row closed on grid-template-rows and moved the page up
+    // with it, one layout of the whole column per frame. A collapse inside a
+    // card or a panel keeps the rows move: motion.collapse and Collapsible.
+    const shell = [
+      files.find((f) => f.name === 'AppShell')!,
+      { name: 'internal/layout.ts', src: readFileSync(join(INTERNAL, 'layout.ts'), 'utf8') },
+    ];
+    const offenders = shell.flatMap((f) =>
+      f.src
+        .split('\n')
+        .filter((line) => /transition-\[[^\]]*grid-template-rows/.test(line))
+        .map((line) => `${f.name}: ${line.trim()}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
   it('enters and leaves through the motion presets and nothing else', () => {
     // svelte/transition and svelte/easing each carry their own numbers. One
     // fly({ y: 8, duration: 150 }) in a component is a fifth vocabulary, and

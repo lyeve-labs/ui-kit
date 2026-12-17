@@ -5,6 +5,23 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `motion.reveal`, a Svelte action that plays what a rail, a docked panel or a strip beside the page holds into place on transform and opacity, on the base rung and the enter curve. Pass `{ level, from }`: the content slides a few pixels in from `start`, `end` or `top` when `level` rises, and draws at once when it falls. Nothing plays until two frames after mount, so a state read back after hydration is drawn as the first paint.
+- A toast can carry one action, such as Undo: pass `{ action: { label, run } }` as the options of `toast.success`, `toast.info`, `toast.warn`, `toast.error` or `toast.push`. The `Toaster` draws it as a button. Pressing it calls `run` and closes the toast. A toast with an action stays at least 10 seconds. A number in that place is still the timeout, so every existing call keeps working.
+
+### Fixed
+
+- A warning or failure toast now stays until it is dismissed. Before, every toast closed after 4 seconds, so a reader who looked away never learned that a save failed.
+- A toast whose tone and message match one already on screen now replaces it, so a failure raised again does not stack the same sentence. A toast with an action is never replaced, so each Undo stays. The toast stack never runs past the window: past its height it scrolls inside itself, and the newest toast is scrolled into sight. Only a stack that scrolls takes the pointer, so its scrollbar can be dragged and the space around a short stack passes clicks to the page.
+- A toast that leaves with focus inside it, by its own buttons, by a repeat that replaces it or from the store, now hands focus back to where it was before it entered the toast. When that element is gone, focus moves to the next toast's Close button, or to the main region when no toast is left. Before, focus fell to the start of the page.
+- A `Toaster` that unmounts while the pointer or focus holds a toast now starts that toast's clock again, so it still closes on time.
+- A screen reader now announces a warning or failure toast as soon as it appears, interrupting what it was reading. Every other toast still waits for a pause. The `Toaster` holds two live regions from its first paint, one for each, because a region whose politeness changes after the reader first saw it is announced unreliably.
+- A timed toast now stops counting while the pointer rests on it or focus is inside it, and counts on with the time it had left once both have left.
+- The `AppShell` sidebar, its rail, its docked side panel and its header bar, and a docked `SplitPane`, no longer animate their width or rows. Each frame of that travel laid out the whole page column again, every table in it included. Each now takes its new size in one frame, and what it holds plays in on transform and opacity.
+
 ## [0.68.2] - 2026-12-17
 
 ### Fixed

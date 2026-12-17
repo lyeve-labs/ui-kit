@@ -198,38 +198,40 @@ describe('SplitPane', () => {
     expect(getByText('body')).toBeTruthy();
   });
 
-  it('draws its first state still and travels only once it is drawn', async () => {
-    // The server renders the default width and fold, so a stored one that
-    // differs lands at hydration. That is the first paint, not a travel.
-    const travel = ['xl:transition-[width]', 'xl:duration-base', 'xl:ease-move'];
+  it('folds and opens in one frame, with nothing moving at the breakpoint', async () => {
+    // A width that travels lays out the main column beside the pane on every
+    // frame, so the frame takes its width at once and the body plays in.
     for (const below of ['stack', 'overlay'] as const) {
-      const { aside } = setup({ collapsible: true, open: false, below });
-      expect(classesOf(aside)).toContain('xl:transition-none');
-      for (const c of travel) expect(classesOf(aside)).not.toContain(c);
+      const { aside, getByRole, handle } = setup({ collapsible: true, below });
       await twoFrames();
-      expect(classesOf(aside)).toEqual(expect.arrayContaining(travel));
-      expect(classesOf(aside)).not.toContain('xl:transition-none');
+      expect(classesOf(aside)).toContain('xl:transition-none');
+      expect(aside.className).not.toContain('transition-[width]');
+      const h = handle() as HTMLElement;
+      await pointer(h, 'pointerdown', { button: 0, clientX: 260 });
+      expect(classesOf(aside)).toContain('xl:transition-none');
+      await pointer(h, 'pointerup', { clientX: 260 });
+      await fireEvent.click(getByRole('button', { name: 'Collapse Things' }));
+      expect(classesOf(aside)).toEqual(expect.arrayContaining(['xl:w-8', 'xl:transition-none']));
+      expect(aside.className).not.toContain('transition-[width]');
       cleanup();
     }
   });
 
-  it('folds and opens on the width, and holds still under a drag', async () => {
-    // The fold is a sideways disclosure, so it travels on the base rung as
-    // the shell's side panel does. A drag follows the pointer with nothing
-    // trailing behind it.
-    const travel = ['xl:transition-[width]', 'xl:duration-base', 'xl:ease-move'];
-    for (const below of ['stack', 'overlay'] as const) {
-      const { aside, getByRole, handle } = setup({ collapsible: true, below });
+  it('plays the body in when the pane opens from the strip', async () => {
+    const animate = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'animate', { value: animate, configurable: true });
+    try {
+      const { getByRole } = setup({ collapsible: true, open: false });
       await twoFrames();
-      expect(classesOf(aside)).toEqual(expect.arrayContaining(travel));
-      const h = handle() as HTMLElement;
-      await pointer(h, 'pointerdown', { button: 0, clientX: 260 });
-      for (const c of travel) expect(classesOf(aside)).not.toContain(c);
-      expect(classesOf(aside)).toContain('xl:transition-none');
-      await pointer(h, 'pointerup', { clientX: 260 });
+      await fireEvent.click(getByRole('button', { name: 'Expand Things' }));
+      expect(animate).toHaveBeenCalledOnce();
+      const [frames, timing] = animate.mock.calls[0];
+      expect(frames[0]).toMatchObject({ opacity: 0 });
+      expect(timing).toMatchObject({ duration: 200 });
       await fireEvent.click(getByRole('button', { name: 'Collapse Things' }));
-      expect(classesOf(aside)).toEqual(expect.arrayContaining(['xl:w-8', ...travel]));
-      cleanup();
+      expect(animate).toHaveBeenCalledOnce();
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
     }
   });
 
@@ -383,7 +385,7 @@ describe('SplitPane as an overlay', () => {
   });
 
   it('docks at the breakpoint with nothing sliding or fading, open or closed', async () => {
-    // Only the width transitions there, for the fold to the strip.
+    // Nothing transitions there, the fold to the strip included.
     for (const overlay of [false, true]) {
       const { aside } = setup({ below: 'overlay', overlay });
       await twoFrames();
@@ -394,7 +396,7 @@ describe('SplitPane as an overlay', () => {
           'xl:visible',
           'xl:translate-none',
           'xl:opacity-100',
-          'xl:transition-[width]',
+          'xl:transition-none',
         ]),
       );
       cleanup();

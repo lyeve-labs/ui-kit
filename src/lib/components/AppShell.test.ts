@@ -191,17 +191,15 @@ describe('AppShell', () => {
     expect(container.querySelector('main')).toBeTruthy();
   });
 
-  it('closes the header row on its height and keeps the one bar mounted', async () => {
-    // Removing the bar moved the page up by its height in one frame, and back
-    // again when the page let it return.
+  it('opens and shuts the header row in one frame and keeps the one bar mounted', async () => {
+    // A row that travels lays out the page column below it on every frame, so
+    // the row changes at once and the bar plays in on transform and opacity.
     const { container, rerender } = render(AppShell, { props: base });
     const header = container.querySelector('header')!;
     const row = header.parentElement!.parentElement!;
     const clip = header.parentElement!;
     expect(row.classList).toContain('grid');
-    expect(row.classList).toContain('transition-[grid-template-rows]');
-    expect(row.classList).toContain('duration-base');
-    expect(row.classList).toContain('ease-move');
+    expect(row.className).not.toContain('transition-');
     expect(row.classList).toContain('grid-rows-[1fr]');
     expect(row.inert).toBe(false);
     expect(row.hasAttribute('aria-hidden')).toBe(false);
@@ -221,6 +219,7 @@ describe('AppShell', () => {
     await rerender({ headerHidden: false });
     expect(container.querySelector('header')).toBe(header);
     expect(row.classList).toContain('grid-rows-[1fr]');
+    expect(clip.classList).not.toContain('overflow-hidden');
     expect(row.inert).toBe(false);
   });
 
@@ -497,11 +496,11 @@ describe('the phone drawer slides from its own edge', () => {
 });
 
 /*
- * One sidebar that travels. The column, the rail and the shut sidebar were
- * separate branches, so collapsing removed the sidebar and every change of
- * state drew the new width in one frame. Now one element stays mounted and
- * its width moves. jsdom runs no transition, so these hold the structure and
- * the classes, and the browser test holds the motion.
+ * One sidebar across every state. The column, the rail and the shut sidebar
+ * were separate branches, so collapsing removed the sidebar. Now one element
+ * stays mounted. Its width lands in one frame, because a width that travels
+ * lays out the page column on every frame, and what it holds plays in on
+ * transform and opacity instead.
  */
 describe('AppShell sidebar across the column, the rail and the shut state', () => {
   const layer = (root: ParentNode) => aside(root).parentElement as HTMLElement;
@@ -553,31 +552,56 @@ describe('AppShell sidebar across the column, the rail and the shut state', () =
     expect(words(column(container))).toContain('w-sidebar');
   });
 
-  it('moves every width on the base rung and the move curve', async () => {
+  it('takes every width in one frame', async () => {
     width('desktop');
     const { container } = render(AppShell, { props: { ...railBase, collapsible: true } });
     await twoFrames();
-    for (const el of [column(container), layer(container), aside(container)]) {
-      const classes = words(el);
-      expect(classes.some((c) => c.startsWith('transition-['))).toBe(true);
-      expect(classes).toContain('ease-move');
-      expect(classes).not.toContain('transition-none!');
-    }
-    expect(words(column(container))).toContain('duration-base');
-    expect(words(aside(container))).toContain('duration-base');
-    // The layer also moves the opened rail's shadow, which takes the fast rung.
-    expect(words(layer(container))).toContain(
-      '[--tw-duration:var(--duration-base),var(--duration-base),var(--duration-fast)]',
-    );
+    for (const el of [column(container), layer(container), aside(container)])
+      expect(el.className).not.toMatch(/transition-\[|transition-all/);
+    // The opened rail's shadow is an elevation change in place, on the fast rung.
+    expect(words(layer(container))).toContain('transition-shadow');
   });
 
-  it('draws the first state it is given with nothing moving', () => {
-    // A server render cannot know the window, so a tablet hydrates from the
-    // full column to the rail. That change is the first paint, not a travel.
-    width('tablet');
-    const { container } = render(AppShell, { props: { ...railBase, collapsible: true } });
-    for (const el of [column(container), layer(container), aside(container)])
-      expect(words(el)).toContain('transition-none!');
+  it('plays the sidebar in as it comes back from shut, never on the first state', async () => {
+    width('desktop');
+    const animate = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'animate', { value: animate, configurable: true });
+    try {
+      const { container, getByLabelText } = render(AppShell, {
+        props: { ...railBase, collapsible: true },
+      });
+      await fireEvent.click(getByLabelText('Collapse navigation'));
+      await fireEvent.click(getByLabelText('Expand navigation'));
+      // Two frames have not passed, so this is still the first state.
+      expect(animate).not.toHaveBeenCalled();
+      await twoFrames();
+      await fireEvent.click(getByLabelText('Collapse navigation'));
+      expect(animate).not.toHaveBeenCalled();
+      await fireEvent.click(getByLabelText('Expand navigation'));
+      expect(animate).toHaveBeenCalledOnce();
+      expect(animate.mock.contexts[0]).toBe(layer(container));
+      const [frames] = animate.mock.calls[0];
+      expect(frames[0]).toMatchObject({ opacity: 0, transform: 'translateX(-8px)' });
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    }
+  });
+
+  it('leaves the icons still as the rail widens to the full column', async () => {
+    // The icons are on screen already. Fading them from nothing and sliding
+    // them would also open a gap at the column's end edge.
+    width('desktop');
+    const animate = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'animate', { value: animate, configurable: true });
+    try {
+      const { rerender } = render(AppShell, { props: { ...railBase, rail: true } });
+      await twoFrames();
+      await rerender({ ...railBase, rail: false });
+      await rerender({ ...railBase, rail: true });
+      expect(animate).not.toHaveBeenCalled();
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    }
   });
 
   it('keeps the shut column off paper as well as the sidebar', async () => {

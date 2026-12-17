@@ -11,6 +11,7 @@ import SplitPaneFoldLateStory from './SplitPaneFoldLateStory.svelte';
 import SplitPaneStory from './SplitPaneStory.svelte';
 import { tabTo } from './keys.js';
 import { styleWithKit } from './kit-css.js';
+import { pauseOnStart, playing } from './motion.js';
 
 const SOURCE = fileURLToPath(new URL('../../src/lib/components/SplitPane.svelte', import.meta.url));
 
@@ -175,8 +176,9 @@ test.describe('SplitPane with the kit styles', () => {
   });
 });
 
-// The fold is a sideways disclosure: the pane travels to its strip and back
-// on the base rung and the move curve, and a drag moves the edge with the
+// The fold takes the strip's width in one frame and back, because a width
+// that travels lays out the main column beside it on every frame, and the
+// body plays in on transform and opacity. A drag moves the edge with the
 // pointer and nothing trailing it.
 test.describe('SplitPane folding', () => {
   /** The width transitions running on the pane, as the browser plays them. */
@@ -191,32 +193,38 @@ test.describe('SplitPane folding', () => {
           easing: a.effect?.getTiming().easing,
         })),
     );
-  const settle = (aside: Locator) =>
-    aside.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const widthOf = (aside: Locator) =>
     aside.evaluate((el) => Math.round(el.getBoundingClientRect().width));
-  const BASE_MOVE = [
-    { property: 'width', duration: 200, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
+  const body = (aside: Locator) => aside.locator(':scope > div.relative');
+  const ENTERS = [
+    {
+      duration: 200,
+      properties: ['opacity', 'transform'],
+      from: { opacity: '0', transform: 'translateX(-8px)' },
+    },
   ];
 
-  test('folds to its strip and opens again on the base rung', async ({ mount, page }) => {
+  test('folds to its strip and opens again in one frame, and plays the body in', async ({
+    mount,
+    page,
+  }) => {
     const pane = await mount(SplitPaneFoldStory);
     await styleWithKit(page, 'dark', [SOURCE]);
+    await pauseOnStart(page);
     const aside = pane.locator('aside');
     expect(await widthOf(aside)).toBe(260);
 
     await pane.getByRole('button', { name: 'Collapse Layers' }).click();
-    expect(await travels(aside)).toEqual(BASE_MOVE);
-    await settle(aside);
+    expect(await travels(aside)).toEqual([]);
     expect(await widthOf(aside)).toBe(32);
 
     await pane.getByRole('button', { name: 'Expand Layers' }).click();
-    expect(await travels(aside)).toEqual(BASE_MOVE);
-    await settle(aside);
+    expect(await travels(aside)).toEqual([]);
     expect(await widthOf(aside)).toBe(260);
+    expect(await playing(body(aside))).toEqual(ENTERS);
   });
 
-  test('draws a fold set as it first draws with nothing moving, then travels', async ({
+  test('draws a fold set as it first draws with nothing moving, then plays the body in', async ({
     mount,
     page,
   }) => {
@@ -227,11 +235,14 @@ test.describe('SplitPane folding', () => {
     expect(await travels(aside)).toEqual([]);
     expect(await widthOf(aside)).toBe(32);
 
-    // Once the first state is drawn, a fold the reader asks for travels.
+    expect(await playing(body(aside))).toEqual([]);
+
+    // Once the first state is drawn, opening the pane plays its body in.
+    await pauseOnStart(page);
     await story.getByRole('button', { name: 'Expand Layers' }).click();
-    expect(await travels(aside)).toEqual(BASE_MOVE);
-    await settle(aside);
+    expect(await travels(aside)).toEqual([]);
     expect(await widthOf(aside)).toBe(260);
+    expect(await playing(body(aside))).toEqual(ENTERS);
   });
 
   test('follows a drag with no transition behind the pointer', async ({ mount, page }) => {

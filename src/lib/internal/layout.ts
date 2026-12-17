@@ -260,10 +260,12 @@ export function sectionHeading(level: 2 | 3, variant: SectionVariant = 'default'
  * transparent border. The border keeps the column's width, and a forced
  * colors scheme, which draws no gradient, paints that border in the system
  * text color, so the edge is still there.
+ *
+ * It takes each width in one frame. A width that travels lays out the page
+ * column beside it again on every frame, so what it holds moves instead.
  */
 export const APP_SIDEBAR =
-  'relative h-full shrink-0 flex-col border-e border-transparent bg-surface bg-sidebar ' +
-  'transition-[width] duration-base ease-move';
+  'relative h-full shrink-0 flex-col border-e border-transparent bg-surface bg-sidebar';
 
 /**
  * The faded edge of the sidebar, a 1px line laid over its transparent

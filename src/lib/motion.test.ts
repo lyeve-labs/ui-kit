@@ -13,6 +13,7 @@ import {
   FALLBACK,
   glide,
   popover,
+  reveal,
   scrim,
   still,
   swapPage,
@@ -429,5 +430,88 @@ describe('glide', () => {
     expect(steps.at(-1)).toBe(last);
     expect(last).toBeLessThan(1);
     expect(done).not.toHaveBeenCalled();
+  });
+});
+
+describe('reveal', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const frames = () =>
+    new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+
+  function box() {
+    const node = document.createElement('div');
+    const animate = vi.fn();
+    Object.defineProperty(node, 'animate', { value: animate });
+    return { node, animate };
+  }
+
+  it('plays the content in on transform and opacity when the level rises', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const { node, animate } = box();
+    const action = reveal(node, { level: 0, from: 'start' });
+    await frames();
+    action.update({ level: 1, from: 'start' });
+    expect(animate).toHaveBeenCalledOnce();
+    const [keyframes, timing] = animate.mock.calls[0];
+    expect(keyframes).toEqual([
+      { opacity: 0, transform: 'translateX(-8px)' },
+      { opacity: 1, transform: 'none' },
+    ]);
+    expect(timing).toEqual({ duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    action.destroy();
+  });
+
+  it('plays nothing when the level falls or holds', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const { node, animate } = box();
+    const action = reveal(node, { level: 2, from: 'end' });
+    await frames();
+    action.update({ level: 1, from: 'end' });
+    action.update({ level: 1, from: 'end' });
+    expect(animate).not.toHaveBeenCalled();
+    action.destroy();
+  });
+
+  it('plays nothing on the first state a page reads back after mount', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const { node, animate } = box();
+    const action = reveal(node, { level: 0, from: 'end' });
+    action.update({ level: 1, from: 'end' });
+    expect(animate).not.toHaveBeenCalled();
+    action.destroy();
+  });
+
+  it('plays nothing for a reader who asked for reduced motion', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const { node, animate } = box();
+    const action = reveal(node, { level: 0, from: 'start' });
+    await frames();
+    action.update({ level: 1, from: 'start' });
+    expect(animate).not.toHaveBeenCalled();
+    action.destroy();
+  });
+
+  it('comes in from the page end, from the top, and mirrored on a right-to-left page', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const shifts: string[] = [];
+    for (const [from, dir] of [
+      ['end', 'ltr'],
+      ['top', 'ltr'],
+      ['start', 'rtl'],
+    ] as const) {
+      const { node, animate } = box();
+      node.style.direction = dir;
+      document.body.append(node);
+      const action = reveal(node, { level: 0, from });
+      await frames();
+      action.update({ level: 1, from });
+      shifts.push(animate.mock.calls[0][0][0].transform);
+      action.destroy();
+      node.remove();
+    }
+    expect(shifts).toEqual(['translateX(8px)', 'translateY(-8px)', 'translateX(8px)']);
   });
 });

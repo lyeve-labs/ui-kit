@@ -135,14 +135,28 @@ toasts the `toast` service queues:
 
 | Call                               | Does                                      |
 | ---------------------------------- | ----------------------------------------- |
-| `toast.success(message, timeout?)` | queues a success toast and returns its id |
-| `toast.info(message, timeout?)`    | the same in the brand tone                |
-| `toast.warn(message, timeout?)`    | the same in the warning tone              |
-| `toast.error(message, timeout?)`   | the same in the danger tone               |
+| `toast.success(message, options?)` | queues a success toast and returns its id |
+| `toast.info(message, options?)`    | the same in the brand tone                |
+| `toast.warn(message, options?)`    | the same in the warning tone              |
+| `toast.error(message, options?)`   | the same in the danger tone               |
 | `toast.dismiss(id)`                | removes a toast before its timeout        |
 
+`options` is `{ timeout, action }`, or a number that is the timeout alone.
 `timeout` is in milliseconds and defaults to 4000. A timeout of 0 keeps the
-toast until it is dismissed.
+toast until it is dismissed. A warning or a failure always stays until it is
+dismissed, whatever the timeout.
+
+A timed toast stops counting while the pointer rests on it or focus is inside
+it, and counts on once both have left. A screen reader announces a warning or a failure at once,
+and every other toast when it pauses.
+
+`action` is `{ label, run }`, one button on the toast, such as Undo. Pressing
+it calls `run` and closes the toast. A toast with an action stays at least 10
+seconds, so the reader has time to reach it:
+
+```ts
+toast.success('Entry deleted.', { action: { label: 'Undo', run: restore } });
+```
 
 ## Theming
 
