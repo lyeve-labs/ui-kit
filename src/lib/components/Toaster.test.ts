@@ -204,6 +204,83 @@ describe('Toaster', () => {
     resume.mockRestore();
   });
 
+  describe('a toast that leaves with focus inside it', () => {
+    let origin: HTMLButtonElement;
+    let main: HTMLElement;
+    beforeEach(() => {
+      origin = document.createElement('button');
+      main = document.createElement('main');
+      main.tabIndex = -1;
+      document.body.append(origin, main);
+    });
+    afterEach(() => {
+      origin.remove();
+      main.remove();
+    });
+
+    /** Puts focus on the Close button of the toast that says `message`, coming from `origin`. */
+    function focusClose(getByText: (text: string) => HTMLElement, message: string) {
+      origin.focus();
+      const close = getByText(message).parentElement!.querySelector<HTMLElement>(
+        'button[aria-label="Close"]',
+      )!;
+      close.focus();
+      expect(document.activeElement).toBe(close);
+    }
+
+    it('hands focus back when the store dismisses it', () => {
+      const id = toast.success('Saved', 0);
+      const { getByText } = render(Toaster);
+      focusClose(getByText, 'Saved');
+      toast.dismiss(id);
+      flushSync();
+      expect(document.activeElement).toBe(origin);
+    });
+
+    it('hands focus back when a repeat replaces it', () => {
+      toast.error('Could not run the check.');
+      const { getByText } = render(Toaster);
+      focusClose(getByText, 'Could not run the check.');
+      toast.error('Could not run the check.');
+      flushSync();
+      expect(document.activeElement).toBe(origin);
+    });
+
+    it('moves focus to the next toast when where it came from is gone', () => {
+      const id = toast.success('Saved', 0);
+      toast.success('Published', 0);
+      const { getByText, getAllByLabelText } = render(Toaster);
+      focusClose(getByText, 'Saved');
+      origin.remove();
+      toast.dismiss(id);
+      flushSync();
+      expect(document.activeElement).toBe(getAllByLabelText('Close')[0]);
+      expect(getByText('Published').parentElement!.contains(document.activeElement)).toBe(true);
+    });
+
+    it('moves focus to the main region when no toast is left', () => {
+      const id = toast.success('Saved', 0);
+      const { getByText } = render(Toaster);
+      focusClose(getByText, 'Saved');
+      origin.remove();
+      toast.dismiss(id);
+      flushSync();
+      expect(document.activeElement).toBe(main);
+    });
+
+    it('forgets its hold when the store dismisses it', async () => {
+      const id = toast.success('Saved', 0);
+      const { getByText, unmount } = render(Toaster);
+      await fireEvent.pointerEnter(getByText('Saved').parentElement as HTMLElement);
+      toast.dismiss(id);
+      flushSync();
+      const resume = vi.spyOn(toast, 'resume');
+      unmount();
+      expect(resume).not.toHaveBeenCalledWith(id);
+      resume.mockRestore();
+    });
+  });
+
   it('applies the danger tone styles', () => {
     toast.push('danger', 'Error occurred', 0);
     const { container } = render(Toaster);

@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A warning or failure toast now stays until it is dismissed. Before, every toast closed after 4 seconds, so a reader who looked away never learned that a save failed.
 - A toast whose tone and message match one already on screen now replaces it, so a failure raised again does not stack the same sentence. A toast with an action is never replaced, so each Undo stays. The toast stack never runs past the window: past its height it scrolls inside itself, with the newest toast nearest the corner.
-- Closing a toast, or pressing its action, with focus inside it now hands focus back to where it was before it entered the toast. Before, focus fell to the start of the page.
+- A toast that leaves with focus inside it, by its own buttons, by a repeat that replaces it or from the store, now hands focus back to where it was before it entered the toast. When that element is gone, focus moves to the next toast's Close button, or to the main region when no toast is left. Before, focus fell to the start of the page.
 - A `Toaster` that unmounts while the pointer or focus holds a toast now starts that toast's clock again, so it still closes on time.
 - A screen reader now announces a warning or failure toast as soon as it appears, interrupting what it was reading. Every other toast still waits for a pause. The `Toaster` holds two live regions from its first paint, one for each, because a region whose politeness changes after the reader first saw it is announced unreliably.
 - A timed toast now stops counting while the pointer rests on it or focus is inside it, and counts on with the time it had left once both have left.

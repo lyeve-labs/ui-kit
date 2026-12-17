@@ -1,5 +1,6 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
+  import { untrack } from 'svelte';
   import { toast, type Toast } from '../stores/toast.svelte';
   import { HIT_AREA } from '../internal/touch.js';
   import { statusTone, type StatusTone } from '../internal/tone.js';
@@ -44,9 +45,9 @@
   });
 
   /**
-   * Where focus was before it first entered each toast. Undo and Close remove
-   * the button that has focus, and focus would fall to the page's start, so
-   * it goes back to where the reader was.
+   * Where focus was before it first entered each toast. A toast that leaves
+   * takes the button that has focus with it, and focus would fall to the
+   * page's start, so it goes back to where the reader was.
    */
   const origins = new Map<number, HTMLElement | null>();
   function focusIn(id: number, event: FocusEvent) {
@@ -55,18 +56,40 @@
     hold(id, 'focus', true);
   }
 
+  let stack: HTMLElement | undefined;
+
   /**
-   * Closes a toast from one of its buttons, with focus handed back when it was
-   * inside. Its hold goes with it, because a box taken away from under the
-   * pointer fires no pointerleave.
+   * A toast leaves by its own buttons, by a repeat that replaces it, or from
+   * the store. This runs before the stack redraws, while the leaving toast is
+   * still where focus is. Focus goes back to where it came from, or when that
+   * is gone to the next toast's Close, or to the main region when no toast is
+   * left. The leaving toast's hold and origin go with it, because a box taken
+   * away from under the pointer fires no pointerleave.
    */
-  function close(id: number, event: MouseEvent, finish: () => void) {
-    const box = (event.currentTarget as HTMLElement).closest('[data-toast]');
-    const back = box?.contains(document.activeElement) ? origins.get(id) : null;
-    origins.delete(id);
-    holds.delete(id);
-    finish();
-    if (back?.isConnected) back.focus();
+  $effect.pre(() => {
+    const live = new Set(toast.items.map((t) => t.id));
+    untrack(() => {
+      const box = document.activeElement?.closest<HTMLElement>('[data-toast]');
+      if (box && stack?.contains(box) && !live.has(Number(box.dataset.toast)))
+        refocus(Number(box.dataset.toast), box, live);
+      for (const id of [...holds.keys()]) if (!live.has(id)) holds.delete(id);
+      for (const id of [...origins.keys()]) if (!live.has(id)) origins.delete(id);
+    });
+  });
+
+  function refocus(id: number, box: HTMLElement, live: Set<number>) {
+    const back = origins.get(id);
+    if (back?.isConnected) return back.focus();
+    const staying = [...stack!.querySelectorAll<HTMLElement>('[data-toast]')].filter((b) =>
+      live.has(Number(b.dataset.toast)),
+    );
+    const next =
+      staying.find((b) => box.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) ??
+      staying.at(-1);
+    const target =
+      next?.querySelector<HTMLElement>('button[aria-label="Close"]') ??
+      document.querySelector<HTMLElement>('main');
+    target?.focus();
   }
 </script>
 
@@ -75,7 +98,7 @@
     class="pointer-events-auto flex items-start gap-3 overflow-hidden rounded-lg border border-line
            bg-surface ps-0 pe-3 py-3 shadow-popover inset-shadow-highlight"
     role="presentation"
-    data-toast
+    data-toast={t.id}
     onpointerenter={() => hold(t.id, 'pointer', true)}
     onpointerleave={() => hold(t.id, 'pointer', false)}
     onfocusin={(event) => focusIn(t.id, event)}
@@ -88,12 +111,7 @@
     <ToneGlyph tone={statusTone(t.tone)} class={styles[statusTone(t.tone)].icon} />
     <p class="flex-1 text-sm text-fg leading-snug">{t.message}</p>
     {#if t.action}
-      <Button
-        variant="ghost"
-        size="sm"
-        class="-my-1 shrink-0"
-        onclick={(event) => close(t.id, event, () => toast.act(t.id))}
-      >
+      <Button variant="ghost" size="sm" class="-my-1 shrink-0" onclick={() => toast.act(t.id)}>
         {t.action.label}
       </Button>
     {/if}
@@ -101,7 +119,7 @@
       type="button"
       class="{HIT_AREA} shrink-0 rounded text-faint transition-colors hover:text-fg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
       aria-label="Close"
-      onclick={(event) => close(t.id, event, () => toast.dismiss(t.id))}
+      onclick={() => toast.dismiss(t.id)}
     >
       <X size={16} aria-hidden="true" />
     </button>
@@ -124,6 +142,7 @@
      shadows room inside the box that clips them. Failures and warnings sit
      above the rest. -->
 <div
+  bind:this={stack}
   data-print="hide"
   class="pointer-events-none fixed bottom-0 end-0 z-toast box-content flex max-h-[calc(100dvh-2rem)] w-80 max-w-[calc(100vw-2rem)] flex-col-reverse overflow-y-auto p-4"
 >
