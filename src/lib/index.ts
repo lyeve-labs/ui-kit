@@ -125,6 +125,8 @@ export type { NavNode, NavTree } from './internal/nav-tree.js';
 export { default as Modal } from './components/Modal.svelte';
 export { default as Drawer } from './components/Drawer.svelte';
 export { default as Tooltip } from './components/Tooltip.svelte';
+export { default as CommandPalette } from './components/CommandPalette.svelte';
+export type { PaletteCommand } from './components/CommandPalette.svelte';
 
 // Feedback and status
 export { default as Alert } from './components/Alert.svelte';

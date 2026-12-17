@@ -76,6 +76,7 @@ const COMPONENTS = [
   'Modal',
   'Drawer',
   'Tooltip',
+  'CommandPalette',
   // Feedback & status
   'Alert',
   'Banner',

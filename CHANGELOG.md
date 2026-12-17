@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `CommandPalette`, a modal search over an app's pages and actions, named Search. Pass `commands`, each with an `id`, a `label` and either an `href` or a `run`, and optionally a `group`, `keywords`, an `icon` and a `hint`. Typing narrows the list without regard to case or accents. Within each group a label that starts with the query comes first, then a label with a word that starts with it, then any other label that holds it, then a keyword match. Each group shows once under its heading, and the groups follow their best match, with ungrouped commands first. With nothing typed the groups keep the order given. The arrow keys, Home, End, Page Up and Page Down move through the rows, Enter goes to the row's link or runs its action, and Escape closes the palette and returns focus to what opened it. A row with an `href` is a real link, so a router that handles link clicks takes the navigation, and once the address has changed focus stays where the new page put it. A `run` is called after the palette has closed, so an action that opens a dialog keeps focus in it. The number of matches is announced once typing pauses.
+- `AppShell` takes `commands`. When given, the header shows a Search button that opens a `CommandPalette` over them, and Ctrl+K, or Cmd+K on an Apple platform, opens it from anywhere on the page, on any keyboard layout. The shortcut gives way to an editable region such as a rich text editor, to an element that lists Ctrl+K or Cmd+K in `aria-keyshortcuts`, and to a handler that already prevented the key's default. Without `commands` the shell is unchanged.
+
+### Fixed
+
+- Escape with the `AppShell` navigation drawer or its side panel drawer open now closes only the newest overlay. Before, a dialog opened over either drawer closed together with it on one press.
+
 ## [0.69.0] - 2026-12-17
 
 ### Added
