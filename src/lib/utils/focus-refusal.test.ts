@@ -56,6 +56,58 @@ describe('focusRefusal', () => {
     expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
   });
 
+  it('leaves focus in a text input outside the form', async () => {
+    const other = form('<input id="password" type="password" />');
+    const node = form('<input id="name" aria-invalid="true" />');
+    other.querySelector<HTMLElement>('#password')?.focus();
+    focusRefusal('refused')(node);
+    await tick();
+    expect(document.activeElement?.id).toBe('password');
+  });
+
+  it('leaves focus on a combobox trigger outside the form', async () => {
+    const other = form('<button type="button" id="plan" role="combobox">Plan</button>');
+    const node = form('<input id="name" aria-invalid="true" />');
+    other.querySelector<HTMLElement>('#plan')?.focus();
+    focusRefusal('refused')(node);
+    await tick();
+    expect(document.activeElement?.id).toBe('plan');
+  });
+
+  it('moves focus from a button outside the form, such as a dialog opener', async () => {
+    const other = form('<button type="button" id="open">Cancel plan</button>');
+    const node = form('<input id="name" aria-invalid="true" />');
+    other.querySelector<HTMLElement>('#open')?.focus();
+    focusRefusal('refused')(node);
+    await tick();
+    expect(document.activeElement?.id).toBe('name');
+  });
+
+  it('moves focus from an image submit outside the form, which is pressed, not typed into', async () => {
+    const other = form('<input type="image" id="go" alt="Send" />');
+    const node = form('<input id="name" aria-invalid="true" />');
+    other.querySelector<HTMLElement>('#go')?.focus();
+    focusRefusal('refused')(node);
+    await tick();
+    expect(document.activeElement?.id).toBe('name');
+  });
+
+  it('moves focus from the body', async () => {
+    const node = form('<input id="name" aria-invalid="true" />');
+    expect(document.activeElement).toBe(document.body);
+    focusRefusal('refused')(node);
+    await tick();
+    expect(document.activeElement?.id).toBe('name');
+  });
+
+  it('moves focus from a text input inside the form to the first invalid field', async () => {
+    const node = form('<input id="name" aria-invalid="true" /><input id="note" />');
+    node.querySelector<HTMLElement>('#note')?.focus();
+    focusRefusal('refused')(node);
+    await tick();
+    expect(document.activeElement?.id).toBe('name');
+  });
+
   it('moves nothing once it was detached before it looked', async () => {
     const node = form('<input aria-invalid="true" />');
     const detach = focusRefusal('refused')(node);
