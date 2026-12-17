@@ -12,6 +12,11 @@
    * on the row's bottom edge, so a field with its label above it and a control
    * without one line up on the field.
    *
+   * From `md` the search never narrows below 20rem. When the row cannot hold
+   * that beside the filters and the actions, the filters wrap to a row of
+   * their own, and the actions after them, both at the trailing edge, so the
+   * search stays a field a person can type in.
+   *
    * Whether the filters apply as they change or wait for a submit is the
    * host's choice. A host that submits wraps the toolbar in its form and puts
    * the submit in `actions`.
@@ -38,8 +43,14 @@
 
 <Toolbar {label} class={klass}>
   {#if search}
-    <div class="{SLOT} md:max-w-md md:flex-1" data-slot="search">
-      {@render search()}
+    <!-- The slot takes the room the filters and the actions leave, and the
+         field inside it stops at its cap. The slot then holds the filters
+         at the trailing edge on a roomy row, and the actions' own auto
+         margin acts only on a row the actions start. -->
+    <div class="{SLOT} md:min-w-xs md:flex-1" data-slot="search">
+      <div class="md:max-w-md">
+        {@render search()}
+      </div>
     </div>
   {/if}
   {#if filters}
@@ -64,7 +75,7 @@
   {/if}
   {#if actions}
     <div
-      class="{SLOT} flex flex-wrap items-center justify-end gap-2 {filters ? '' : 'md:ms-auto'}"
+      class="{SLOT} flex flex-wrap items-center justify-end gap-2 md:ms-auto"
       data-slot="actions"
     >
       {@render actions()}

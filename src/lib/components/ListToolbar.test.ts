@@ -67,7 +67,7 @@ describe('ListToolbar', () => {
   it('pushes the filters to the trailing edge from md', () => {
     const { container } = render(ListToolbar, { props: { label: 'Filter entries', ...ALL } });
     expect(has(slot(container, 'filters'), 'md:ms-auto')).toBe(true);
-    expect(has(slot(container, 'actions'), 'md:ms-auto')).toBe(false);
+    expect(has(slot(container, 'actions'), 'md:ms-auto')).toBe(true);
   });
 
   it('pushes the actions to the trailing edge when no filters come before them', () => {
