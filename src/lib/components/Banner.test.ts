@@ -86,9 +86,14 @@ describe('the live region follows the tone', () => {
     expect(live({ tone })).toBe(expected);
   });
 
-  it('keeps a banner that clears itself polite, whatever its tone', () => {
-    expect(live({ tone: 'warn', autoDismiss: true })).toBe('no role polite');
-    expect(live({ tone: 'danger', autoDismiss: 3000 })).toBe('no role polite');
+  it('keeps a banner that clears itself polite', () => {
+    expect(live({ tone: 'success', autoDismiss: true })).toBe('no role polite');
+    expect(live({ tone: 'brand', autoDismiss: 3000 })).toBe('no role polite');
+  });
+
+  it('keeps a failure or a warning an alert when it is asked to clear itself', () => {
+    expect(live({ tone: 'warn', autoDismiss: true })).toBe('alert assertive');
+    expect(live({ tone: 'danger', autoDismiss: 3000 })).toBe('alert assertive');
   });
 });
 
@@ -110,6 +115,18 @@ describe('a confirmation that clears itself', () => {
     expect(root(container)).toBeTruthy();
     await vi.advanceTimersByTimeAsync(200);
     expect(root(container)).toBeNull();
+  });
+
+  it('never clears a failure or a warning, whatever it is passed', async () => {
+    for (const tone of ['danger', 'warn'] as const) {
+      const { container, getByLabelText, unmount } = render(Banner, {
+        props: { children: text('x'), tone, autoDismiss: 1_000 },
+      });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(root(container), tone).toBeTruthy();
+      expect(getByLabelText('Close'), tone).toBeTruthy();
+      unmount();
+    }
   });
 
   it('offers a dismiss button, so the reader need not wait', () => {

@@ -818,6 +818,14 @@ moves into the overlay still open under it, or else to the page's `<main>`.
 `AppShell` gives its main region `tabindex="-1"`, and a page that draws its
 own `<main>` does the same so the region can take focus.
 
+### A notice that clears itself
+
+`Alert` and `Banner` take `autoDismiss` for a confirmation, which closes itself
+after five seconds or the milliseconds passed, and pauses while the pointer or
+focus is on it. A `danger` or `warn` notice never clears itself: the reader has
+to act on it, so it stays an alert until it is dismissed, and `autoDismiss`
+only draws its close button.
+
 ## Local development
 
 The kit is developed on Node 26 and installs with pnpm only. Applications that

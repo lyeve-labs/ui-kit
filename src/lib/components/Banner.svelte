@@ -15,7 +15,8 @@
      * Milliseconds before the banner closes itself, or `true` for the default.
      *
      * A confirmation clears itself. A warning and a failure stay until
-     * dismissed, so this is off by default. Pass it wherever the banner
+     * dismissed, so this is off by default, and a `danger` or `warn` banner
+     * ignores it and only draws the close button. Pass it wherever the banner
      * reports the outcome of a submit. Leave it off where it states a standing
      * condition, which does not stop being true after five seconds.
      */
