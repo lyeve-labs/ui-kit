@@ -11,7 +11,7 @@
  * Not exported from the package entry point: this is an implementation detail.
  */
 
-import { confirm } from '../components/dialog/dialog-manager.svelte.js';
+import { confirm, hasContainer } from '../components/dialog/dialog-manager.svelte.js';
 import { countFields } from './field.js';
 
 /**
@@ -21,6 +21,12 @@ import { countFields } from './field.js';
  */
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * True in a development build. Vite and SvelteKit replace `import.meta.env`,
+ * and anywhere else it is undefined, which reads as production.
+ */
+const DEV = (import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV === true;
 
 /**
  * Counted rather than boolean: a dialog opened from inside a drawer must not
@@ -86,12 +92,22 @@ export function closeOnEscape(close: () => void): () => void {
  * never comes through here, so it never asks.
  *
  * The question opens in the dialog stack, so the page mounts a
- * DialogContainer, as it does for every confirm.
+ * DialogContainer, as it does for every confirm. With none mounted nobody
+ * could answer it, so the panel closes as a clean one does, with a warning
+ * in development.
  */
 export function guardClose(dirty: () => boolean, close: () => void): () => void {
   let asking = false;
   return () => {
     if (!dirty()) return close();
+    if (!hasContainer()) {
+      if (DEV) {
+        console.warn(
+          'A dirty Modal or Drawer closed without asking, because no DialogContainer is mounted to ask in.',
+        );
+      }
+      return close();
+    }
     if (asking) return;
     asking = true;
     const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;

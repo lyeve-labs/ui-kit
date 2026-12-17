@@ -802,7 +802,8 @@ unsaved changes?" before the panel closes, so a press that missed a button
 never drops the form. Cancel keeps the panel open with focus where it was.
 Closing the panel by setting `open`, as a submit does once it saved, never
 asks. The question opens in the dialog stack, so the page mounts a
-`DialogContainer`.
+`DialogContainer`. Without one nobody could answer it, so the panel closes
+without asking, and a development build warns in the console.
 
 ```svelte
 <Drawer bind:open title="Edit key" dirty={name !== saved.name}>
