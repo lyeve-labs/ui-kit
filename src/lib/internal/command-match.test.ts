@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchCommands, rankCommand, RANK } from './command-match.js';
+import { commandKey, matchCommands, rankCommand, RANK } from './command-match.js';
 
 /** Café with a precomposed e-acute, written as an escape so no editor folds it. */
 const CAFE = 'Café menu';
@@ -54,7 +54,7 @@ describe('rankCommand', () => {
 });
 
 describe('matchCommands', () => {
-  it('keeps every command in its order for an empty query', () => {
+  it('keeps every command in its order for an empty query when groups are already together', () => {
     expect(labels('')).toEqual(COMMANDS.map((c) => c.label));
     expect(labels('   ')).toEqual(COMMANDS.map((c) => c.label));
   });
@@ -68,25 +68,72 @@ describe('matchCommands', () => {
     expect(labels('café')).toEqual([CAFE]);
   });
 
-  it('orders by rank before group, and by group order within a rank', () => {
-    // "con": label prefix in Pages, word prefix in Actions.
+  it('keeps each group together and orders groups by their best match', () => {
+    // "con": Pages has a label prefix, Actions a word prefix.
     expect(labels('con')).toEqual(['Content types', 'New content type']);
-    // "us": two label prefixes in Pages, then a substring in Actions.
-    expect(labels('us')).toEqual(['Users', 'User roles', 'Reuse settings']);
+    // "new": Actions has a label prefix, so it leads the Pages word prefix.
+    const list = [
+      { label: 'Release news', group: 'Pages' },
+      { label: 'New content type', group: 'Actions' },
+    ];
+    expect(matchCommands(list, 'new').map((c) => c.label)).toEqual([
+      'New content type',
+      'Release news',
+    ]);
   });
 
-  it('keeps group order within a rank whatever the list order', () => {
-    const mixed = [
-      { label: 'Open a', group: 'Second' },
-      { label: 'Open b', group: 'First' },
+  it('ranks rows inside a group, list order breaking a tie', () => {
+    const list = [
+      { label: 'Reuse settings', group: 'Pages' },
+      { label: 'User roles', group: 'Pages' },
+      { label: 'Users', group: 'Pages' },
+    ];
+    expect(matchCommands(list, 'us').map((c) => c.label)).toEqual([
+      'User roles',
+      'Users',
+      'Reuse settings',
+    ]);
+  });
+
+  it('never splits a group, even when ranks interleave', () => {
+    const list = [
+      { label: 'Open a', group: 'First' },
+      { label: 'Reopen b', group: 'First' },
       { label: 'Open c', group: 'Second' },
     ];
-    // Groups are ordered by first appearance, so Second leads.
-    expect(matchCommands(mixed, 'open').map((c) => c.label)).toEqual([
+    // First's rows stay together although Open c outranks Reopen b.
+    expect(matchCommands(list, 'open').map((c) => c.label)).toEqual([
       'Open a',
+      'Reopen b',
       'Open c',
-      'Open b',
     ]);
+  });
+
+  it('puts ungrouped commands first, with an empty query and with a query', () => {
+    const list = [
+      { label: 'Users', group: 'Pages' },
+      { label: 'Use a template' },
+      { label: 'Usage', group: 'Reports' },
+    ];
+    expect(matchCommands(list, '').map((c) => c.label)).toEqual([
+      'Use a template',
+      'Users',
+      'Usage',
+    ]);
+    expect(matchCommands(list, 'us').map((c) => c.label)).toEqual([
+      'Use a template',
+      'Users',
+      'Usage',
+    ]);
+  });
+
+  it('keeps groups in the order given for an empty query', () => {
+    const list = [
+      { label: 'b', group: 'Second' },
+      { label: 'a', group: 'First' },
+      { label: 'c', group: 'Second' },
+    ];
+    expect(matchCommands(list, '').map((c) => c.label)).toEqual(['b', 'c', 'a']);
   });
 
   it('puts a keyword match after every label match', () => {
@@ -97,5 +144,21 @@ describe('matchCommands', () => {
 
   it('returns nothing when nothing matches', () => {
     expect(labels('zzz')).toEqual([]);
+  });
+});
+
+describe('commandKey', () => {
+  it('keeps letters, digits and hyphens as they are', () => {
+    expect(commandKey('page-12')).toBe('page-12');
+  });
+
+  it('writes every other character as its code point', () => {
+    expect(commandKey('a b')).toBe('a_20_b');
+    expect(commandKey('/admin/users')).toBe('_2f_admin_2f_users');
+  });
+
+  it('never writes two ids as one key', () => {
+    const ids = ['a_b', 'a b', 'a_5f_b', 'a\u00e9', 'ae\u0301'];
+    expect(new Set(ids.map(commandKey)).size).toBe(ids.length);
   });
 });

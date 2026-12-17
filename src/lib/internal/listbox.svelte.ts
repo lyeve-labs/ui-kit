@@ -55,6 +55,13 @@ export interface ListboxConfig<T extends ListboxItem> {
   typeahead?: () => boolean;
   /** The active row wraps past the ends. */
   loop?: () => boolean;
+  /**
+   * Names a row's id by the item rather than by its place, as a string safe
+   * in an id. A list that reorders under the keyboard needs it: with ids by
+   * place, the row under the ring changes and aria-activedescendant does not,
+   * so a screen reader announces nothing.
+   */
+  optionKey?: (item: T) => string;
 }
 
 export interface Listbox {
@@ -113,7 +120,11 @@ export function createListbox<T extends ListboxItem>(config: ListboxConfig<T>): 
   const typeahead = (): boolean => config.typeahead?.() ?? false;
 
   const listId = (): string => `${config.baseId()}-list`;
-  const optionId = (index: number): string => `${config.baseId()}-option-${index}`;
+  const optionId = (index: number): string => {
+    const item = config.optionKey === undefined ? undefined : items()[index];
+    const key = item === undefined ? index : config.optionKey!(item);
+    return `${config.baseId()}-option-${key}`;
+  };
 
   /**
    * The active row, clamped into the list as it stands now.

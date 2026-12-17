@@ -4,9 +4,9 @@
  * A reader types the start of what they want far more often than its middle,
  * so a label that starts with the query comes first, then a label with a word
  * that starts with it, then a label holding it anywhere, and last a command
- * found only by one of its keywords. Within a rank the commands keep the order
- * of their groups and the order the caller listed them in, so the list does
- * not reshuffle a group the reader already knows.
+ * found only by one of its keywords. A group's rows stay together under one
+ * heading, so the ranking orders the rows inside a group and the groups by
+ * their best row.
  *
  * Not exported from the package entry point: this is an implementation detail.
  */
@@ -59,25 +59,47 @@ export function rankCommand(command: Matchable, needle: string): Rank | undefine
 }
 
 /**
- * The commands that match a query, best rank first, in group order within a
- * rank and in list order within a group. Groups are ordered by where each
- * first appears in the list. An empty query keeps every command in its order.
+ * The commands that match a query, each group's rows together so its heading
+ * shows once. Ungrouped commands come first. With an empty query every
+ * command matches and the groups keep the order they first appear in. With a
+ * query, rows sort by rank within their group, list order breaking a tie, and
+ * the groups sort by their best match, first appearance breaking a tie.
  */
 export function matchCommands<T extends Matchable>(commands: readonly T[], query: string): T[] {
   const needle = normalize(query);
-  const groupAt = new Map<string | undefined, number>();
+  const groups = new Map<
+    string | undefined,
+    { best: number; hits: { command: T; rank: Rank }[] }
+  >();
+  // The ungrouped block exists from the start, so it always sorts first.
+  groups.set(undefined, { best: -1, hits: [] });
   for (const command of commands) {
-    if (!groupAt.has(command.group)) groupAt.set(command.group, groupAt.size);
+    const rank = rankCommand(command, needle);
+    let group = groups.get(command.group);
+    if (group === undefined) {
+      group = { best: Infinity, hits: [] };
+      groups.set(command.group, group);
+    }
+    if (rank === undefined) continue;
+    group.hits.push({ command, rank });
+    if (command.group !== undefined) group.best = Math.min(group.best, rank);
   }
 
-  const hits: { command: T; rank: Rank; group: number; index: number }[] = [];
-  commands.forEach((command, index) => {
-    const rank = rankCommand(command, needle);
-    if (rank !== undefined) {
-      hits.push({ command, rank, group: groupAt.get(command.group) ?? 0, index });
-    }
-  });
+  // Array.prototype.sort is stable, so equal ranks keep list order and equal
+  // groups keep the order they first appeared in.
+  return [...groups.values()]
+    .filter((group) => group.hits.length > 0)
+    .sort((a, b) => a.best - b.best)
+    .flatMap((group) => group.hits.sort((a, b) => a.rank - b.rank).map((hit) => hit.command));
+}
 
-  hits.sort((a, b) => a.rank - b.rank || a.group - b.group || a.index - b.index);
-  return hits.map((hit) => hit.command);
+/**
+ * A command id written with only the characters an id selector takes as is.
+ * Each other character becomes its code point in hex between underscores, so
+ * two different ids never write the same key.
+ */
+export function commandKey(id: string): string {
+  return Array.from(id, (ch) =>
+    /[A-Za-z0-9-]/.test(ch) ? ch : `_${ch.codePointAt(0)!.toString(16)}_`,
+  ).join('');
 }

@@ -45,7 +45,7 @@
    */
   import { untrack } from 'svelte';
   import SearchIcon from '@lucide/svelte/icons/search';
-  import { matchCommands } from '../internal/command-match.js';
+  import { commandKey, matchCommands } from '../internal/command-match.js';
   import { createListbox, type ListboxItem } from '../internal/listbox.svelte.js';
   import { OVERLAY_WIDTH } from '../internal/layout.js';
   import { closeOnEscape, overlay } from '../internal/overlay.js';
@@ -81,9 +81,8 @@
   );
 
   /**
-   * Runs of neighboring rows that share a group. Ranking can put one group's
-   * rows on both sides of another's, and then its heading shows twice rather
-   * than the rows moving out of their rank.
+   * One block per group. matchCommands already keeps each group's rows
+   * together, so a run of rows is a whole group and its heading shows once.
    */
   const blocks = $derived.by(() => {
     const out: { group: string | undefined; rows: { row: Row; index: number }[] }[] = [];
@@ -99,6 +98,7 @@
     items: () => rows,
     baseId: () => uid,
     onSelect: (_row, index) => activate(index),
+    optionKey: (row) => commandKey(row.value),
   });
   const anchor = box.anchor;
   const panel = box.panel;
@@ -344,7 +344,7 @@
           ? 'hidden'
           : ''}"
       >
-        {#each blocks as block, position (position)}
+        {#each blocks as block (block.group ?? null)}
           {#if block.group !== undefined}
             <!-- Named once, on the group. The heading repeats it on screen. -->
             <div role="group" aria-label={block.group}>

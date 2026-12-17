@@ -135,6 +135,36 @@ test.describe('CommandPalette', () => {
     await expect(page.getByRole('button', { name: 'Open palette' })).not.toBeFocused();
   });
 
+  test('shows each group once, ordered by its best match', async ({ page }) => {
+    await page.getByRole('button', { name: 'Open palette' }).click();
+    // "r" starts Release news and every report, starts a word in User roles
+    // and sits inside Users, all three in Pages.
+    await search(page).fill('r');
+    const groups = palette(page).getByRole('group');
+    await expect(groups).toHaveCount(2);
+    expect(await groups.evaluateAll((all) => all.map((g) => g.getAttribute('aria-label')))).toEqual(
+      ['Pages', 'Reports'],
+    );
+    await expect(
+      palette(page).getByRole('group', { name: 'Pages' }).getByRole('option'),
+    ).toHaveText(['Release news', 'User roles', /Users/]);
+    // A label prefix in a later group puts that group first.
+    await search(page).fill('new');
+    expect(await groups.evaluateAll((all) => all.map((g) => g.getAttribute('aria-label')))).toEqual(
+      ['Actions', 'Pages'],
+    );
+  });
+
+  test('names the active option after its command, not its place', async ({ page }) => {
+    await page.getByRole('button', { name: 'Open palette' }).click();
+    const first = await search(page).getAttribute('aria-activedescendant');
+    expect(first).toMatch(/-option-users$/);
+    await search(page).fill('webh');
+    const next = await search(page).getAttribute('aria-activedescendant');
+    expect(next).toMatch(/-option-webhooks$/);
+    expect(next).not.toBe(first);
+  });
+
   test('closes on Escape and returns focus to the opener', async ({ page }) => {
     const opener = page.getByRole('button', { name: 'Open palette' });
     await opener.click();
