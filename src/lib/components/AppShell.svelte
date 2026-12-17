@@ -413,7 +413,7 @@
     <div
       data-print="hide"
       transition:motion.scrim|global
-      class="fixed inset-0 z-overlay bg-black/60 backdrop-blur-sm"
+      class="fixed inset-0 z-overlay bg-black/60"
       role="presentation"
       onclick={() => (navOpen = false)}
     ></div>
@@ -584,7 +584,7 @@
     <div
       data-print="hide"
       transition:motion.scrim|global
-      class="fixed inset-0 z-overlay bg-black/60 backdrop-blur-sm"
+      class="fixed inset-0 z-overlay bg-black/60"
       role="presentation"
       onclick={() => (panelOpen = false)}
     ></div>

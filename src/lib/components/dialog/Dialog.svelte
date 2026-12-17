@@ -76,7 +76,7 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     transition:motion.scrim|global
-    class="absolute inset-0 bg-black/60 backdrop-blur-sm"
+    class="absolute inset-0 bg-black/60"
     onclick={handleBackdropClick}
     role="presentation"
   ></div>

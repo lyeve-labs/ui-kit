@@ -83,7 +83,7 @@
       type="button"
       tabindex="-1"
       aria-hidden="true"
-      class="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-default"
+      class="absolute inset-0 bg-black/60 cursor-default"
       onmousedown={(e) => e.preventDefault()}
       onclick={close}
       transition:motion.scrim|global
