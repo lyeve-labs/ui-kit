@@ -826,6 +826,18 @@ focus is on it. A `danger` or `warn` notice never clears itself: the reader has
 to act on it, so it stays an alert until it is dismissed, and `autoDismiss`
 only draws its close button.
 
+### A status dot
+
+`Indicator` draws a status as a colored dot, and color alone tells nobody who
+cannot see it. Give it `label` to say the status in words: a screen reader
+reads it, and `showLabel` shows it beside the dot too. A dot without a label
+is decoration, hidden from assistive technology, so the text next to it has to
+say the status.
+
+```svelte
+<Indicator tone="danger" label="Offline" showLabel />
+```
+
 ## Local development
 
 The kit is developed on Node 26 and installs with pnpm only. Applications that
