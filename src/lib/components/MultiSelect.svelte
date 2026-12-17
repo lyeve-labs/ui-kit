@@ -38,8 +38,8 @@
     label?: string;
     /**
      * The id of a label drawn outside the field, for a form that draws its
-     * own. The trigger and the search box take their name from it, and it
-     * wins over `label`.
+     * own. The trigger and the search box take their name from it, and the
+     * field then draws no `label` of its own.
      */
     labelledby?: string;
     hint?: string;
@@ -307,7 +307,10 @@
   class="{FIELD_WRAP} {cls}{assist.pending ? ASSIST_WRAP : ''}"
 >
   <AssistRow field={assist}>
-    {#if label}
+    <!-- A label outside the field names it, so none is drawn here: a second,
+         different label on screen would not match the name a screen reader
+         reads. -->
+    {#if label && !labelledby}
       <FieldLabel id="{fieldId}-label" for={fieldId} text={label} {required} {assist} />
     {/if}
   </AssistRow>

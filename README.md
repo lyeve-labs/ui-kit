@@ -872,7 +872,9 @@ danger `Alert` or `FormMessage`. A message that takes no focus gets
 A form that draws its field labels itself passes the label's id to
 `MultiSelect` as `labelledby`. The trigger takes its name from that label and
 the search box reads "Search" followed by it. Without a name the trigger is a
-combobox a screen reader announces with no name.
+combobox a screen reader announces with no name. With `labelledby` set the
+field draws no `label` of its own, so the label on screen is the name a screen
+reader reads.
 
 ```svelte
 <span id="tags-label">Tags</span>

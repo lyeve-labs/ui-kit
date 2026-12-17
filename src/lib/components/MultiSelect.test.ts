@@ -805,12 +805,14 @@ describe('a server search', () => {
 describe('MultiSelect named by a label outside it', () => {
   // A form that draws the field's label itself names the trigger by that
   // label's id. Unnamed, the trigger is a combobox read with no name.
-  function withOutsideLabel() {
+  function withOutsideLabel(own?: string) {
     const label = document.createElement('span');
     label.id = 'tags-label';
     label.textContent = 'Tags';
     document.body.append(label);
-    const view = render(MultiSelect, { props: { options, labelledby: 'tags-label' } });
+    const view = render(MultiSelect, {
+      props: { options, label: own, labelledby: 'tags-label' },
+    });
     return { ...view, done: () => label.remove() };
   }
 
@@ -825,6 +827,15 @@ describe('MultiSelect named by a label outside it', () => {
     const { container, getByRole, done } = withOutsideLabel();
     await fireEvent.click(trigger(container));
     expect(getByRole('combobox', { name: 'Search Tags' })).toBe(searchBox(container));
+    done();
+  });
+
+  it('draws no label of its own beside it, so what shows is what is read', () => {
+    // A visible label that differs from the spoken name fails WCAG 2.5.3.
+    const { container, queryByText, done } = withOutsideLabel('Labels');
+    expect(queryByText('Labels')).toBeNull();
+    expect(container.querySelector(`#${trigger(container).id}-label`)).toBeNull();
+    expect(trigger(container).getAttribute('aria-labelledby')).toBe('tags-label');
     done();
   });
 
