@@ -47,6 +47,10 @@
   import Menu from '@lucide/svelte/icons/menu';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
+  import SearchIcon from '@lucide/svelte/icons/search';
+  import Button from './Button.svelte';
+  import CommandPalette, { type PaletteCommand } from './CommandPalette.svelte';
+  import Kbd from './Kbd.svelte';
   import OverlayHeader from '../internal/OverlayHeader.svelte';
   import {
     clampWidth,
@@ -56,7 +60,13 @@
     viewerStorage,
     writeAside,
   } from '../internal/aside.js';
-  import { overlay } from '../internal/overlay.js';
+  import { closeOnEscape, overlay } from '../internal/overlay.js';
+  import {
+    PALETTE_TRIGGER_ATTR,
+    isApplePlatform,
+    opensPalette,
+    paletteShortcut,
+  } from '../internal/palette-shortcut.js';
   import * as motion from '../motion.js';
   import {
     APP_BRAND,
@@ -136,6 +146,15 @@
      * one the width lasts the page.
      */
     panelStorageKey?: string;
+    /**
+     * Every page and action the reader can reach. When given, the header
+     * shows a Search button that opens a command palette over them, and
+     * Ctrl+K, or Cmd+K on an Apple platform, opens it from anywhere. The
+     * shortcut gives way to an editable region, to an element that declares
+     * it in `aria-keyshortcuts`, and to a handler that already prevented
+     * the key's default. Without it the header is unchanged.
+     */
+    commands?: PaletteCommand[];
     class?: string;
     children: Snippet;
   }
@@ -157,6 +176,7 @@
     panelOpen = $bindable(false),
     panelLabel = 'Panel',
     panelStorageKey = undefined,
+    commands = undefined,
     class: klass = '',
     children,
   }: Props = $props();
@@ -386,10 +406,33 @@
     railOpen = false;
   }
 
-  /** The backdrop is the pointer's way out of the drawer. A keyboard has none. */
+  let paletteOpen = $state(false);
+  /** Ctrl until the browser says otherwise, since the server cannot know the platform. */
+  let apple = $state(false);
+  $effect(() => {
+    apple = isApplePlatform(navigator);
+  });
+
+  /*
+   * The backdrop is the pointer's way out of the drawer and the modal panel,
+   * and Escape is the keyboard's. Both join the overlays' one Escape stack,
+   * so one press closes only the newest overlay: a palette opened over the
+   * drawer closes alone.
+   */
+  $effect(() => {
+    if (drawerOpen) return closeOnEscape(() => (navOpen = false));
+  });
+  $effect(() => {
+    if (panelModal) return closeOnEscape(() => (panelOpen = false));
+  });
+
   function onWindowKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape' && navOpen) navOpen = false;
-    if (event.key === 'Escape' && panelModal) panelOpen = false;
+    if (commands !== undefined && opensPalette(event, apple)) {
+      // Taken even while the palette is open, so the browser's own Ctrl+K
+      // never moves focus to its address bar from inside the search box.
+      event.preventDefault();
+      paletteOpen = true;
+    }
   }
 </script>
 
@@ -536,8 +579,35 @@
             {/if}
           </div>
 
-          {#if headerActions}
-            <div class="flex shrink-0 items-center gap-1">{@render headerActions()}</div>
+          {#if headerActions || commands}
+            <div class="flex shrink-0 items-center gap-1">
+              {#if commands}
+                <!-- The keys are named on screen from md: up, where a reader
+                     has a keyboard, and to a screen reader by
+                     aria-keyshortcuts at every width. The word shows from sm:
+                     up and names the button at every width. -->
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-keyshortcuts={paletteShortcut(apple)}
+                  aria-haspopup="dialog"
+                  {...{ [PALETTE_TRIGGER_ATTR]: '' }}
+                  onclick={() => (paletteOpen = true)}
+                >
+                  <SearchIcon size={14} aria-hidden="true" />
+                  <span class="sr-only sm:not-sr-only">Search</span>
+                  <span class="hidden items-center gap-0.5 md:inline-flex" aria-hidden="true">
+                    <!-- Wider than Ctrl whichever word it holds, so the
+                         button keeps its width when a Mac swaps in Cmd after
+                         the first paint. -->
+                    <Kbd class="min-w-[calc(4.5ch+0.75rem+2px)]">{apple ? 'Cmd' : 'Ctrl'}</Kbd><Kbd>
+                      K
+                    </Kbd>
+                  </span>
+                </Button>
+              {/if}
+              {#if headerActions}{@render headerActions()}{/if}
+            </div>
           {/if}
         </header>
       </div>
@@ -566,6 +636,10 @@
       {@render content()}
     {/if}
   </div>
+
+  {#if commands}
+    <CommandPalette bind:open={paletteOpen} {commands} />
+  {/if}
 </div>
 
 {#snippet content()}

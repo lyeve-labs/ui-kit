@@ -125,6 +125,8 @@ export type { NavNode, NavTree } from './internal/nav-tree.js';
 export { default as Modal } from './components/Modal.svelte';
 export { default as Drawer } from './components/Drawer.svelte';
 export { default as Tooltip } from './components/Tooltip.svelte';
+export { default as CommandPalette } from './components/CommandPalette.svelte';
+export type { PaletteCommand } from './components/CommandPalette.svelte';
 
 // Feedback and status
 export { default as Alert } from './components/Alert.svelte';
@@ -246,4 +248,4 @@ export type { Rung as MotionRung, Curve as MotionCurve } from './motion.js';
 // Version
 // Generated from package.json by `pnpm version:sync`. Bump package.json, never
 // this line. The build and the test suite fail when the two disagree.
-export const VERSION = '0.69.0';
+export const VERSION = '0.70.0';

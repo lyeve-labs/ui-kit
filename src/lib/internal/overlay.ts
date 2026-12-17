@@ -163,8 +163,16 @@ function focusable(node: HTMLElement): HTMLElement[] {
  *
  * Moves focus in on mount, keeps Tab inside the panel, locks the page behind
  * it, and returns focus to whatever opened it on unmount.
+ *
+ * `returnFocus` is asked at unmount whether to hand focus back at all. A
+ * panel that sent the reader to another page answers false: the router has
+ * already put focus where the new page wants it, and the exit plays after
+ * that, so handing it back would move it to the old page's opener.
  */
-export function overlay(node: HTMLElement): { destroy(): void } {
+export function overlay(
+  node: HTMLElement,
+  options: { returnFocus?: () => boolean } = {},
+): { destroy(): void } {
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   lockBodyScroll();
@@ -212,6 +220,7 @@ export function overlay(node: HTMLElement): { destroy(): void } {
       node.removeEventListener('keydown', onkeydown);
       unlockBodyScroll();
       panels.splice(panels.lastIndexOf(node), 1);
+      if (options.returnFocus?.() === false) return;
       previous?.focus?.();
       // The opener can be gone by now, for instance a row action whose row the
       // dialog just deleted. Focus left inside the closing panel, or on the
