@@ -98,14 +98,15 @@ pnpm format:check   # prettier
 pnpm build          # svelte-package and publint
 ```
 
-CI runs the same four on every push to `main` and `dev` and on every pull
-request against them, and they gate every pull request.
+The workflow in `.github/workflows/ci.yml` runs the same four, but GitHub
+Actions is turned off for this repository, so no check runs on a pull
+request. Run all four yourself before you open one.
 
 `pnpm test:ct` runs the component specs in `tests/ct` in a real Chromium,
 which sees focus, pointer and keyboard behavior that the vitest DOM does
 not. Run it when you change how a component handles focus, the keyboard, the
 pointer or an overlay. It needs the browser once, outside the repository:
-`pnpm exec playwright install chromium`. CI does not run it.
+`pnpm exec playwright install chromium`. The workflow does not run it.
 
 ## Commits
 
