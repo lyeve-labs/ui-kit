@@ -183,6 +183,27 @@ describe('Toaster', () => {
     }
   });
 
+  it('starts a held clock again when the Toaster unmounts', async () => {
+    vi.useFakeTimers();
+    toast.success('Saved', 1000);
+    const { getByText, unmount } = render(Toaster);
+    await fireEvent.pointerEnter(getByText('Saved').parentElement as HTMLElement);
+    unmount();
+    vi.advanceTimersByTime(1000);
+    expect(toast.items).toHaveLength(0);
+  });
+
+  it('forgets the hold on a toast its own button closed', async () => {
+    const id = toast.success('Saved', 0);
+    const { getByText, getByLabelText, unmount } = render(Toaster);
+    await fireEvent.pointerEnter(getByText('Saved').parentElement as HTMLElement);
+    await fireEvent.click(getByLabelText('Close'));
+    const resume = vi.spyOn(toast, 'resume');
+    unmount();
+    expect(resume).not.toHaveBeenCalledWith(id);
+    resume.mockRestore();
+  });
+
   it('applies the danger tone styles', () => {
     toast.push('danger', 'Error occurred', 0);
     const { container } = render(Toaster);

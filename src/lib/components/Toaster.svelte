@@ -36,6 +36,13 @@
     }
   }
 
+  // A Toaster that unmounts while a toast is held would leave that clock
+  // paused in the store for good, so every held clock starts again.
+  $effect(() => () => {
+    for (const id of holds.keys()) toast.resume(id);
+    holds.clear();
+  });
+
   /**
    * Where focus was before it first entered each toast. Undo and Close remove
    * the button that has focus, and focus would fall to the page's start, so
@@ -48,11 +55,16 @@
     hold(id, 'focus', true);
   }
 
-  /** Closes a toast from one of its buttons, with focus handed back when it was inside. */
+  /**
+   * Closes a toast from one of its buttons, with focus handed back when it was
+   * inside. Its hold goes with it, because a box taken away from under the
+   * pointer fires no pointerleave.
+   */
   function close(id: number, event: MouseEvent, finish: () => void) {
     const box = (event.currentTarget as HTMLElement).closest('[data-toast]');
     const back = box?.contains(document.activeElement) ? origins.get(id) : null;
     origins.delete(id);
+    holds.delete(id);
     finish();
     if (back?.isConnected) back.focus();
   }
