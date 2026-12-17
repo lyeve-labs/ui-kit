@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Mounting `Tabs` no longer makes the browser lay out the whole page before it paints. The strip read its boxes and its scroll sizes as it mounted, which laid out the page early inside the click that opened it: 25 to 35 ms of a frame beside 1,500 elements on a CPU four times slower. It now reads them once the browser has laid it out, before the first paint, so the underline still sits under the chosen tab in the first frame, the chosen tab is still scrolled into view and the fades are right once the strip is laid out. A `Table`'s fades read the same way.
 - `ListToolbar` no longer squeezes its search field to nothing when the filters and actions fill the row. From the `md` breakpoint the search keeps at least 20rem, and when the row cannot hold that beside them, the filters move to a row of their own below it, followed by the actions, which stay at the trailing edge. A row with room to spare draws as before.
 - `CopyButton`'s live region no longer carries `role="generic"`, which axe reported as an invalid role on every page with a copy button. Laid out by the button's own wrapper, the region stays a section in Chrome and Firefox, so Orca still reads "Copied" once per copy, and a copy button inside a paragraph still leaves the paragraph whole.
 - Two mounted `DialogContainer`s, such as one in a layout and one in a nested layout, no longer draw every dialog twice. Only the first mounted draws the stack, and the next takes over when it unmounts.

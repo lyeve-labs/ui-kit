@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import { assertLinked, safeHref } from '../internal/href.js';
   import { createScrollFades } from '../internal/scroll-fades.svelte.js';
   import ScrollFades from '../internal/ScrollFades.svelte';
@@ -84,7 +83,8 @@
    * Only the strip's own offset moves. scrollIntoView moves every scroll box
    * above the tab, the page among them, so a strip below the fold pulled the
    * page down to it as soon as it mounted. A test DOM lays nothing out, so
-   * every box is empty and nothing moves.
+   * every box is empty and nothing moves. The strip reveals the tab from the
+   * resize callback below, once the browser has laid it out.
    */
   function reveal(tab: HTMLElement) {
     const el = scroller;
@@ -100,11 +100,6 @@
   }
 
   const activeIndex = $derived(items.findIndex((t) => t.id === active));
-
-  $effect(() => {
-    const tab = activeIndex === -1 ? undefined : tabAt(activeIndex);
-    if (tab) reveal(tab);
-  });
 
   /*
    * The strip is one stop in the tab order. A strip of five tabs cost five
@@ -207,8 +202,7 @@
     const ratio = px(width * 10000) / 10000;
     // The computed direction follows the dir attribute the rtl: variant
     // matches, so the mirror and its placement agree. A :dir() selector would
-    // throw on an engine that lacks it, and this runs from an effect and a
-    // resize callback.
+    // throw on an engine that lacks it, and this runs from a resize callback.
     const rtl = getComputedStyle(scroller).direction === 'rtl';
     const transform = rtl
       ? `translateX(${-px(x + at.width / scale)}px) scaleX(${ratio})`
@@ -218,22 +212,35 @@
     placedFor = active;
   }
 
-  $effect(() => {
-    void active;
-    void activeIndex;
-    untrack(place);
-  });
-
-  // A tab changing size moves every tab after it, so each one is watched,
-  // and the strip itself for the window.
+  /*
+   * Every box is read in a resize callback, which the browser runs after it
+   * lays the page out and before it paints. A read from an effect, which runs
+   * before layout, made the browser lay out the whole page early, inside the
+   * click that mounted the strip. A new observer reports each box it watches
+   * once, in the next frame, so the strip watches afresh when the chosen tab
+   * changes, and that first report reveals the tab and places the line.
+   *
+   * A tab changing size moves every tab after it, so each one is watched,
+   * and the strip itself for the window.
+   */
   $effect(() => {
     const el = scroller;
     if (!el || typeof ResizeObserver !== 'function') return;
-    const watch = new ResizeObserver(() => place());
-    watch.observe(el);
+    void active;
+    void activeIndex;
     // Read so a new list of tabs, which the keyed loop renders as new
     // elements, is watched again.
     void items.map((t) => t.id);
+    let first = true;
+    const watch = new ResizeObserver(() => {
+      if (first) {
+        first = false;
+        const tab = activeIndex === -1 ? undefined : tabAt(activeIndex);
+        if (tab) reveal(tab);
+      }
+      place();
+    });
+    watch.observe(el);
     for (const tab of el.querySelectorAll('[data-tab]')) watch.observe(tab);
     return () => watch.disconnect();
   });
