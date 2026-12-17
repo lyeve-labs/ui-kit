@@ -571,7 +571,7 @@ describe('placePanel', () => {
     });
 
     it('still caps a list to a side that holds a few of its rows', () => {
-      // 4 rows of 36px and the list's padding fit above, so it opens there
+      // 3 rows of 36px and the list's padding fit above, so it opens there
       // and scrolls, as it always has.
       const f = mount({ anchor: [300, 340], clip: [100, 360], natural: 440 });
       for (let i = 0; i < 12; i++) {
@@ -584,6 +584,29 @@ describe('placePanel', () => {
       const action = placePanel(f.surface);
       expect(hasAll(f.surface.className, PANEL_ABOVE)).toBe(true);
       expect(f.list.style.maxHeight).toBe('min(var(--spacing-panel-max), 192px)');
+      expect(f.anchor.style.marginBottom).toBe('');
+      action.destroy();
+    });
+
+    it('caps a list of tall rows under a heading to a side that holds three of them', () => {
+      // A problems menu in a short window: rows of 54px under a 32px heading,
+      // 234px below the trigger and little above. Four rows and the heading
+      // need 248px, three need 194px, so the list scrolls in the room below
+      // instead of lengthening the page around the trigger.
+      const f = mount({ anchor: [100, 148], natural: 464, viewport: 390 });
+      for (let i = 0; i < 8; i++) {
+        const row = document.createElement('div');
+        row.setAttribute('role', 'menuitem');
+        Object.defineProperty(row, 'offsetHeight', { get: () => 54 });
+        f.list.append(row);
+      }
+      Object.defineProperty(f.list, 'scrollHeight', { get: () => 432 });
+      Object.defineProperty(f.list, 'offsetHeight', { get: () => 432 });
+      Object.defineProperty(f.surface, 'offsetHeight', { get: () => 464 });
+      const action = placePanel(f.surface);
+      expect(hasAll(f.surface.className, PANEL_BELOW)).toBe(true);
+      // 390 - 148 - 8, less the heading.
+      expect(f.list.style.maxHeight).toBe('min(var(--spacing-panel-max), 202px)');
       expect(f.anchor.style.marginBottom).toBe('');
       action.destroy();
     });
