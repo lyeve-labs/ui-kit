@@ -917,6 +917,23 @@ describe('component consistency', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('moves no row of the shell, which would lay out the page column on every frame', () => {
+    // The header bar's row closed on grid-template-rows and moved the page up
+    // with it, one layout of the whole column per frame. A collapse inside a
+    // card or a panel keeps the rows move: motion.collapse and Collapsible.
+    const shell = [
+      files.find((f) => f.name === 'AppShell')!,
+      { name: 'internal/layout.ts', src: readFileSync(join(INTERNAL, 'layout.ts'), 'utf8') },
+    ];
+    const offenders = shell.flatMap((f) =>
+      f.src
+        .split('\n')
+        .filter((line) => /transition-\[[^\]]*grid-template-rows/.test(line))
+        .map((line) => `${f.name}: ${line.trim()}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
   it('enters and leaves through the motion presets and nothing else', () => {
     // svelte/transition and svelte/easing each carry their own numbers. One
     // fly({ y: 8, duration: 150 }) in a component is a fifth vocabulary, and
