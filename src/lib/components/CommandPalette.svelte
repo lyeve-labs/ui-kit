@@ -92,10 +92,12 @@
   );
 
   /**
-   * The rows drawn with the dialog. The list is at most 76dvh tall, about 24
-   * rows on a 1080-pixel screen, so these fill it. The rest are drawn in the
-   * frame after the first paint, below the fold: mounting every row in the opening click held its
-   * paint for the whole list. Everything else reads the whole list, so the
+   * The rows drawn with the dialog. A row is 36px and the list is at most
+   * 76dvh tall, so 24 rows fill it in a window up to about 1300px high. In a
+   * taller window the list grows downward at the next frame and nothing on
+   * screen moves. The rest are drawn in the frame after the first paint:
+   * mounting every row in the opening click held its paint for the whole
+   * list. Everything else reads the whole list, so the
    * count, the keyboard and the empty state never see the difference.
    */
   const FIRST_SCREEN = 24;
