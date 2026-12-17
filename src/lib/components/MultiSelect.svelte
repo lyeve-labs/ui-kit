@@ -36,6 +36,12 @@
     value?: string[];
     options: ListOption[];
     label?: string;
+    /**
+     * The id of a label drawn outside the field, for a form that draws its
+     * own. The trigger and the search box take their name from it, and the
+     * field then draws no `label` of its own.
+     */
+    labelledby?: string;
     hint?: string;
     error?: string;
     placeholder?: string;
@@ -93,6 +99,7 @@
     value = $bindable<string[]>([]),
     options,
     label = undefined,
+    labelledby = undefined,
     hint = undefined,
     error = undefined,
     placeholder = 'None selected',
@@ -300,7 +307,10 @@
   class="{FIELD_WRAP} {cls}{assist.pending ? ASSIST_WRAP : ''}"
 >
   <AssistRow field={assist}>
-    {#if label}
+    <!-- A label outside the field names it, so none is drawn here: a second,
+         different label on screen would not match the name a screen reader
+         reads. -->
+    {#if label && !labelledby}
       <FieldLabel id="{fieldId}-label" for={fieldId} text={label} {required} {assist} />
     {/if}
   </AssistRow>
@@ -349,7 +359,7 @@
         role="combobox"
         tabindex={disabled ? -1 : 0}
         aria-disabled={disabled ? 'true' : undefined}
-        aria-labelledby={label ? `${fieldId}-label` : undefined}
+        aria-labelledby={labelledby ?? (label ? `${fieldId}-label` : undefined)}
         aria-required={required ? 'true' : undefined}
         aria-describedby={describedBy(fieldId, error, hint)}
         onkeydown={onTriggerKeydown}
@@ -417,6 +427,9 @@
       <div use:placePanel transition:motion.popover|global class="{PANEL_SURFACE} w-full">
         {#if searchable}
           <div class="border-b border-line p-2">
+            {#if labelledby}
+              <span id="{fieldId}-search" class="sr-only">Search</span>
+            {/if}
             <input
               bind:this={searchEl}
               type="text"
@@ -427,7 +440,8 @@
                 box.onkeydown(event);
               }}
               placeholder="Search"
-              aria-label={label ? `Search ${label}` : 'Search options'}
+              aria-label={labelledby ? undefined : label ? `Search ${label}` : 'Search options'}
+              aria-labelledby={labelledby ? `${fieldId}-search ${labelledby}` : undefined}
               {...box.triggerAttrs}
               class={PANEL_SEARCH}
             />

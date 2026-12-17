@@ -315,60 +315,28 @@
   let railOpen = $state(false);
   /**
    * The width the sidebar's content is drawn at, and what the snippets are
-   * told. A shut sidebar keeps the width it would open to, so it travels shut
-   * and open clipped rather than reflowing into a narrowing column.
+   * told. A shut sidebar keeps the width it would open to, so the rail never
+   * reflows its content into a narrower column.
    */
   const railIcons = $derived(railWanted && !railOpen);
   let railRest: ReturnType<typeof setTimeout> | undefined;
 
   /**
    * One column at every width above md:, mounted whether it is the full
-   * column, the rail or put away, so each change of state moves its width.
+   * column, the rail or put away, so each change of state keeps the one sidebar.
    * The column is the room the page leaves it: 224px, 56px or nothing. The
    * layer inside it carries what the reader sees. It is as wide as the
    * column, except on the open rail, where it lies over the page at the full
-   * column's width. It clips the sidebar to its own width, so a sidebar
-   * traveling shut is cut off at the moving edge, not squeezed into it.
+   * column's width. It clips the sidebar to its own width.
+   *
+   * Each width lands in one frame. A width that travels lays out the page
+   * column beside it on every frame, so the sidebar plays in instead, on
+   * transform and opacity, when it comes back from shut. Widening the rail
+   * plays nothing: its icons are on screen already, and sliding them would
+   * open a gap at the column's end edge.
    */
   const columnWidth = $derived(railHidden ? 'w-0' : railMode ? APP_SIDEBAR_RAIL : APP_SIDEBAR_WIDE);
   const layerWidth = $derived(railHidden ? 'w-0' : railIcons ? APP_SIDEBAR_RAIL : APP_SIDEBAR_WIDE);
-
-  /**
-   * Widths move only once the first state is drawn. A server render cannot
-   * know the window, so a tablet hydrates from the full column to the rail,
-   * and that is the first paint, not a travel. One frame is not enough: the
-   * first frame's callbacks run before it computes any style, so the change
-   * and the transition would land together and play. The server runs no
-   * effect, so it renders every width still. The docked side panel takes the
-   * same guard: the room the window leaves, a stored width or an open state the
-   * page reads back after mount is its first state too.
-   */
-  let settled = $state(false);
-  $effect(() => {
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => (settled = true));
-    });
-    return () => cancelAnimationFrame(frame);
-  });
-  const still = $derived(settled ? '' : 'transition-none!');
-
-  /**
-   * The header bar's row clips the bar while it is shut and while it travels
-   * open, so the bar never draws over the page in a row still too short for
-   * it. At rest it clips nothing, because a menu opened from the bar hangs
-   * below it. The row knows it has opened only when its own travel ends.
-   * Before the first state is drawn nothing travels, so nothing waits.
-   */
-  let barRested = $state(true);
-  $effect(() => {
-    if (barHidden) barRested = false;
-    else if (!settled) barRested = true;
-  });
-  const barClipped = $derived(barHidden || !barRested);
-  function onBarTransitionEnd(event: TransitionEvent) {
-    if (event.target !== event.currentTarget) return;
-    if (event.propertyName === 'grid-template-rows' && !barHidden) barRested = true;
-  }
 
   /** Every move starts the rest again, so only a pointer that stops opens the column. */
   function onRailPointerMove() {
@@ -445,7 +413,7 @@
     <div
       data-print="hide"
       transition:motion.scrim|global
-      class="fixed inset-0 z-overlay bg-black/60 backdrop-blur-sm"
+      class="fixed inset-0 z-overlay bg-black/60"
       role="presentation"
       onclick={() => (navOpen = false)}
     ></div>
@@ -474,7 +442,7 @@
       aria-label={drawerLabel}
       use:overlay
     >
-      {@render sidebar(false, false, '')}
+      {@render sidebar(false, false)}
     </div>
   {:else}
     <!--
@@ -482,18 +450,17 @@
       The layer is taken out of the column's flow so that, on the opened rail,
       it lies over the page at the dropdown layer instead of pushing it 168px
       sideways and back on every pass of the pointer. Put away, the column and
-      the layer travel to nothing and the sidebar is inert and hidden once the
-      travel ends, so focus never lands in it.
+      the layer take no width and the sidebar is inert and hidden, so focus
+      never lands in it.
 
-      The width travels on the base rung, with the visibility that keeps the
-      sidebar drawn until it has traveled shut. The shadow of the opened rail
-      is an elevation change in place, so it moves on the fast rung.
+      The shadow of the opened rail is an elevation change in place, so it
+      moves on the fast rung.
     -->
     <div
       data-testid={railMode ? 'app-rail' : undefined}
       data-print="hide"
       role="presentation"
-      class="relative hidden shrink-0 md:block {columnWidth} transition-[width] duration-base ease-move {still}"
+      class="relative hidden shrink-0 md:block {columnWidth}"
       onpointerenter={onRailPointerMove}
       onpointermove={onRailPointerMove}
       onpointerleave={onRailPointerLeave}
@@ -503,11 +470,12 @@
       onfocusout={onRailFocusOut}
     >
       <div
-        class="absolute inset-y-0 start-0 flex overflow-hidden {layerWidth} transition-[width,visibility,box-shadow] [--tw-duration:var(--duration-base),var(--duration-base),var(--duration-fast)] ease-move {still} {railMode
+        use:motion.reveal={{ level: railHidden ? 0 : 1, from: 'start' }}
+        class="absolute inset-y-0 start-0 flex overflow-hidden {layerWidth} transition-shadow {railMode
           ? 'z-dropdown'
           : ''} {railOpen ? 'shadow-popover' : ''} {railHidden ? 'invisible' : ''}"
       >
-        {@render sidebar(isMobile || railHidden, railIcons, still)}
+        {@render sidebar(isMobile || railHidden, railIcons)}
       </div>
     </div>
   {/if}
@@ -516,22 +484,23 @@
        translucent header and the page under it share one canvas. The main
        region paints nothing of its own for that reason. -->
   <div class="flex min-w-0 flex-1 flex-col bg-ink bg-canvas">
-    <!-- The bar stays mounted and its row closes on its height, so the page
-         moves up with it rather than jumping by the bar's height in one
-         frame. Put away, the row is inert and hidden, so focus never lands
-         in the bar. The first paint draws the state it is given, as the
-         sidebar's does. min-w-0 on the item lets the column shrink below the
+    <!-- The bar stays mounted and its row takes its height in one frame. A
+         row that travels lays out the page column below it on every frame,
+         so the bar plays in instead. Put away, the row is inert and hidden,
+         so focus never lands in the bar, and clipped, so the bar never draws
+         over the page. At rest it clips nothing, because a menu opened from
+         the bar hangs below it. min-w-0 on the item lets the column shrink below the
          header's content, as a grid item is otherwise as wide as the whole
          section name plus the actions, and the page scrolled sideways. -->
     <div
-      class="grid shrink-0 transition-[grid-template-rows] duration-base ease-move {still} {barHidden
-        ? 'grid-rows-[0fr]'
-        : 'grid-rows-[1fr]'}"
+      class="grid shrink-0 {barHidden ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}"
       inert={barHidden}
       aria-hidden={barHidden ? 'true' : undefined}
-      ontransitionend={onBarTransitionEnd}
     >
-      <div class="min-h-0 min-w-0 {barClipped ? 'overflow-hidden' : ''}">
+      <div
+        class="min-h-0 min-w-0 {barHidden ? 'overflow-hidden' : ''}"
+        use:motion.reveal={{ level: barHidden ? 0 : 1, from: 'top' }}
+      >
         <header data-print="hide" class={APP_HEADER}>
           <div class="flex min-w-0 flex-1 items-center gap-2">
             {#if isMobile}
@@ -615,7 +584,7 @@
     <div
       data-print="hide"
       transition:motion.scrim|global
-      class="fixed inset-0 z-overlay bg-black/60 backdrop-blur-sm"
+      class="fixed inset-0 z-overlay bg-black/60"
       role="presentation"
       onclick={() => (panelOpen = false)}
     ></div>
@@ -629,8 +598,8 @@
 
     Closed, the panel keeps its content mounted at no width, so whatever the
     reader typed in it survives, and inert keeps it out of reach. Docked, the
-    content holds the panel's own width while the column travels, so it
-    slides rather than reflowing.
+    column takes its width in one frame, because a width that travels lays
+    out the page beside it on every frame, and the content plays in instead.
   -->
   <div
     data-print="hide"
@@ -653,7 +622,9 @@
       inert={!panelOpen}
       style="--panel-w:{panelShown}px"
       class="relative flex shrink-0 flex-col overflow-hidden bg-surface {isWide
-        ? `${panelOpen ? 'w-(--panel-w)' : 'w-0'} ${panelDrag ? '' : `transition-[width] duration-base ease-move ${still}`}`
+        ? panelOpen
+          ? 'w-(--panel-w)'
+          : 'w-0'
         : 'w-full border-s border-line sm:w-(--panel-w)'}"
     >
       {#if panelModal}
@@ -671,6 +642,7 @@
         class="flex min-h-0 flex-1 flex-col {isWide
           ? 'w-(--panel-w) shrink-0 border-s border-line'
           : 'w-full'}"
+        use:motion.reveal={{ level: panelOpen && isWide ? 1 : 0, from: 'end' }}
       >
         {@render body()}
       </div>
@@ -702,7 +674,7 @@
   </div>
 {/snippet}
 
-{#snippet sidebar(hidden: boolean, rail: boolean, still: string)}
+{#snippet sidebar(hidden: boolean, rail: boolean)}
   <!-- The bands clip on the rail: a brand row that ignores the argument still
        holds its wordmark, and 56px of it is better than the wordmark running
        out over the page. -->
@@ -710,9 +682,7 @@
     aria-label={sidebarLabel}
     data-print="hide"
     data-testid="app-sidebar"
-    class="{APP_SIDEBAR} {APP_SIDEBAR_EDGE} {rail
-      ? APP_SIDEBAR_RAIL
-      : APP_SIDEBAR_WIDE} flex {still}"
+    class="{APP_SIDEBAR} {APP_SIDEBAR_EDGE} {rail ? APP_SIDEBAR_RAIL : APP_SIDEBAR_WIDE} flex"
     inert={hidden}
     aria-hidden={hidden ? 'true' : undefined}
   >

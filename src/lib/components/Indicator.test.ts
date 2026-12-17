@@ -56,3 +56,36 @@ describe('Indicator', () => {
     expect(container.querySelector('.w-3\\.5')).toBeTruthy();
   });
 });
+
+describe('Indicator label', () => {
+  // A status drawn only as a colored dot reaches nobody who cannot see the
+  // color, so a labeled dot carries its status in words.
+  it('stays hidden from screen readers without a label', () => {
+    const { container } = render(Indicator, { props: {} });
+    expect(container.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('gives a screen reader the label and hides it on screen', () => {
+    const { getByText } = render(Indicator, { props: { tone: 'danger', label: 'Offline' } });
+    const label = getByText('Offline');
+    expect(label.closest('[aria-hidden="true"]')).toBeNull();
+    expect(label.classList.contains('sr-only')).toBe(true);
+  });
+
+  it('shows the label as text when asked', () => {
+    const { getByText } = render(Indicator, {
+      props: { tone: 'success', label: 'Running', showLabel: true },
+    });
+    const label = getByText('Running');
+    expect(label.closest('[aria-hidden="true"]')).toBeNull();
+    expect(label.classList.contains('sr-only')).toBe(false);
+  });
+
+  it('keeps the pulsing ring on the dot, not over the label', () => {
+    const { container, getByText } = render(Indicator, {
+      props: { pulse: true, label: 'Live', showLabel: true },
+    });
+    const ring = container.querySelector('.animate-ping')!;
+    expect(ring.parentElement?.contains(getByText('Live'))).toBe(false);
+  });
+});

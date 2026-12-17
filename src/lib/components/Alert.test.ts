@@ -103,10 +103,10 @@ describe('Alert', () => {
       expect(root(container)?.tagName).toBe('DIV');
     });
 
-    it('waits, whatever its tone, when it clears itself', () => {
+    it('waits when it clears itself', () => {
       // Interrupting to say something and then taking it away leaves the
       // reader nothing to act on.
-      for (const tone of ['danger', 'warn', 'success', 'brand', 'neutral'] as const) {
+      for (const tone of ['success', 'brand', 'neutral'] as const) {
         for (const autoDismiss of [true, 3000]) {
           const { container, unmount } = render(Alert, {
             props: { children: text('x'), tone, autoDismiss },
@@ -115,6 +115,19 @@ describe('Alert', () => {
           // nothing inserted into one.
           expect(root(container)?.hasAttribute('role'), tone).toBe(false);
           expect(root(container)?.getAttribute('aria-live'), tone).toBe('polite');
+          unmount();
+        }
+      }
+    });
+
+    it('stays an alert when a failure or a warning is asked to clear itself', () => {
+      for (const tone of ['danger', 'warn'] as const) {
+        for (const autoDismiss of [true, 3000]) {
+          const { container, unmount } = render(Alert, {
+            props: { children: text('x'), tone, autoDismiss },
+          });
+          expect(root(container)?.getAttribute('role'), tone).toBe('alert');
+          expect(root(container)?.getAttribute('aria-live'), tone).toBe('assertive');
           unmount();
         }
       }
@@ -139,6 +152,21 @@ describe('Alert', () => {
       expect(root(container)).toBeTruthy();
       await vi.advanceTimersByTimeAsync(200);
       expect(root(container)).toBeNull();
+    });
+
+    it('never clears a failure or a warning, whatever it is passed', async () => {
+      for (const tone of ['danger', 'warn'] as const) {
+        const ondismiss = vi.fn();
+        const { container, getByLabelText, unmount } = render(Alert, {
+          props: { children: text('x'), tone, autoDismiss: 1_000, ondismiss },
+        });
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(root(container), tone).toBeTruthy();
+        expect(ondismiss, tone).not.toHaveBeenCalled();
+        // It still offers the close it was asked for.
+        expect(getByLabelText('Close'), tone).toBeTruthy();
+        unmount();
+      }
     });
 
     it('takes an explicit delay in milliseconds', async () => {

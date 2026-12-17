@@ -53,6 +53,32 @@ function layOut(el: HTMLElement, scrollWidth: number, clientWidth: number, scrol
   });
 }
 
+/**
+ * Stands in for the browser's ResizeObserver, which jsdom lacks. The strip
+ * reads its boxes only in the observer's callback, which a browser runs once
+ * it has laid the boxes out, so `resize` plays the next frame's report.
+ */
+const observers = new Set<FakeResizeObserver>();
+
+class FakeResizeObserver {
+  constructor(private readonly cb: () => void) {
+    observers.add(this);
+  }
+  fire() {
+    this.cb();
+  }
+  observe() {}
+  unobserve() {}
+  disconnect() {
+    observers.delete(this);
+  }
+}
+
+const resize = async () => {
+  for (const observer of [...observers]) observer.fire();
+  await tick();
+};
+
 const strip = (root: ParentNode) => root.querySelector('[role="tablist"]') as HTMLElement;
 
 const edges = (root: ParentNode) => ({
@@ -134,19 +160,27 @@ describe('Tabs on a screen too narrow for the strip', () => {
     // A page that opens on its fifth tab must not open on a strip that hides
     // it. jsdom lays nothing out, so the strip and the tabs are given boxes:
     // the strip is 300px wide and each tab 100px.
-    const { container, rerender } = render(Tabs, {
-      props: { items: five, active: 'overview', onchange: vi.fn() },
-    });
-    const list = strip(container);
-    layOut(list, 500, 300, 0);
-    list.getBoundingClientRect = () => new DOMRect(0, 0, 300, 40);
-    container.querySelectorAll<HTMLElement>('[role="tab"]').forEach((tab, i) => {
-      tab.getBoundingClientRect = () => new DOMRect(i * 100 - list.scrollLeft, 0, 100, 40);
-    });
-    await rerender({ items: five, active: 'transcripts', onchange: vi.fn() });
-    expect(list.scrollLeft).toBe(200);
-    await rerender({ items: five, active: 'overview', onchange: vi.fn() });
-    expect(list.scrollLeft).toBe(0);
+    observers.clear();
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    try {
+      const { container, rerender } = render(Tabs, {
+        props: { items: five, active: 'overview', onchange: vi.fn() },
+      });
+      const list = strip(container);
+      layOut(list, 500, 300, 0);
+      list.getBoundingClientRect = () => new DOMRect(0, 0, 300, 40);
+      container.querySelectorAll<HTMLElement>('[role="tab"]').forEach((tab, i) => {
+        tab.getBoundingClientRect = () => new DOMRect(i * 100 - list.scrollLeft, 0, 100, 40);
+      });
+      await rerender({ items: five, active: 'transcripts', onchange: vi.fn() });
+      await resize();
+      expect(list.scrollLeft).toBe(200);
+      await rerender({ items: five, active: 'overview', onchange: vi.fn() });
+      await resize();
+      expect(list.scrollLeft).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('never scrolls the page to reach the strip', async () => {
@@ -313,19 +347,9 @@ describe('Tabs from the keyboard', () => {
  */
 describe('Tabs underline', () => {
   const UNDERLINE = 'after:bg-accent';
-  let observers: (() => void)[] = [];
-
-  class FakeResizeObserver {
-    constructor(private readonly cb: () => void) {
-      observers.push(() => this.cb());
-    }
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
 
   beforeEach(() => {
-    observers = [];
+    observers.clear();
     vi.stubGlobal('ResizeObserver', FakeResizeObserver);
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -342,11 +366,6 @@ describe('Tabs underline', () => {
     });
   }
 
-  const resize = async () => {
-    for (const fire of observers) fire();
-    await tick();
-  };
-
   /**
    * A right-to-left page. A browser gives an element under dir="rtl" the
    * computed direction rtl, and jsdom neither applies that rule nor inherits
@@ -361,6 +380,26 @@ describe('Tabs underline', () => {
     document.body.append(page);
     return page;
   }
+
+  it('reads no box or size while it mounts', async () => {
+    // Mounting runs after the new DOM is inserted and before the browser
+    // paints, so a read there forces a style and layout pass of the whole
+    // page inside the click that opened the strip. The strip waits for the
+    // resize callback, which runs once the browser has laid it out.
+    const spies = [
+      vi.spyOn(Element.prototype, 'getBoundingClientRect'),
+      vi.spyOn(Element.prototype, 'scrollWidth', 'get'),
+      vi.spyOn(Element.prototype, 'clientWidth', 'get'),
+      vi.spyOn(window, 'getComputedStyle'),
+    ];
+    try {
+      render(Tabs, { props: { items: five, active: 'prices', onchange: vi.fn() } });
+      await tick();
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+  });
 
   it('draws the underline under the chosen tab until the strip is measured', () => {
     // A server render and a page whose scripts never run measure nothing, and
@@ -395,6 +434,7 @@ describe('Tabs underline', () => {
     lay(container);
     await resize();
     await rerender({ items: five, active: 'providers', onchange: vi.fn() });
+    await resize();
     const bar = indicator(container)!;
     expect(bar.style.transform).toBe('translateX(300px) scaleX(0.25)');
     expect(bar.className).toContain('transition-transform');
@@ -413,6 +453,7 @@ describe('Tabs underline', () => {
     lay(container, () => w);
     await resize();
     await rerender({ items: five, active: 'providers', onchange: vi.fn() });
+    await resize();
     w = 80;
     await resize();
     const bar = indicator(container)!;

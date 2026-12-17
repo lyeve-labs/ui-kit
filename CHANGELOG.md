@@ -5,6 +5,37 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.69.0] - 2026-12-17
+
+### Added
+
+- `motion.reveal`, a Svelte action that plays what a rail, a docked panel or a strip beside the page holds into place on transform and opacity, on the base rung and the enter curve. Pass `{ level, from }`: the content slides a few pixels in from `start`, `end` or `top` when `level` rises, and draws at once when it falls. Nothing plays until two frames after mount, so a state read back after hydration is drawn as the first paint.
+- `Drawer` and `Modal` take `dirty`. While it is set, Escape, the scrim and the close cross ask "Discard your unsaved changes?" before they close the panel, in the kit's confirm. Cancel keeps the panel open with focus where it was. A submit that closes the panel by setting `open` never asks. The question opens in the dialog stack, so the page mounts a `DialogContainer`. Without one the panel closes without asking, and a development build warns in the console. A question still open when the panel closes from code or unmounts goes with it. Browser Back and a route change stay with the app's own navigation guard.
+- `Indicator` takes `label`, the status the dot stands for in words, which a screen reader reads, and `showLabel`, which shows it as text beside the dot. Without a label the dot stays hidden from assistive technology, so the text beside it has to say the status.
+- `focusRefusal`, an attachment for a form that moves focus after a refused submit. Pass it the refusal, as in `{@attach focusRefusal(form?.error)}`, never SvelteKit's whole `form`, which holds a success's data too. Focus goes to the first field marked invalid, whose error a screen reader reads as its description, opening a closed `details` around it, or else to the message marked `data-refusal` or the first alert, which becomes focusable for it. A new refusal moves focus again, and an empty one moves nothing.
+- `MultiSelect` takes `labelledby`, the id of a label drawn outside the field. Its trigger takes its name from that label and its search box reads "Search" followed by it, so a form that draws its own labels no longer leaves the field unnamed. The field then draws no `label` of its own, so the label on screen is the name a screen reader reads.
+- A toast can carry one action, such as Undo: pass `{ action: { label, run } }` as the options of `toast.success`, `toast.info`, `toast.warn`, `toast.error` or `toast.push`. The `Toaster` draws it as a button. Pressing it calls `run` and closes the toast. A toast with an action stays at least 10 seconds. A number in that place is still the timeout, so every existing call keeps working.
+
+### Changed
+
+- The scrim behind a `Drawer`, a `Modal`, a dialog and the `AppShell` navigation drawer and side panel now dims the page and no longer blurs it. A browser without GPU compositing, such as one in a remote desktop session or a virtual machine, drew the blur again on every change above it, so each key typed into an open drawer took several frames to paint. The dim alone keeps the overlay apart from the page in both themes.
+
+### Fixed
+
+- Mounting `Tabs` no longer makes the browser lay out the whole page before it paints. The strip read its boxes and its scroll sizes as it mounted, which laid out the page early inside the click that opened it: 25 to 35 ms of a frame beside 1,500 elements on a CPU four times slower. It now reads them once the browser has laid it out, before the first paint, so the underline still sits under the chosen tab in the first frame, the chosen tab is still scrolled into view and the fades are right once the strip is laid out. A `Table`'s fades read the same way.
+- `ListToolbar` no longer squeezes its search field to nothing when the filters and actions fill the row. From the `md` breakpoint the search keeps at least 20rem, and when the row cannot hold that beside them, the filters move to a row of their own below it, followed by the actions, which stay at the trailing edge. A row with room to spare draws as before.
+- `CopyButton`'s live region no longer carries `role="generic"`, which axe reported as an invalid role on every page with a copy button. Laid out by the button's own wrapper, the region stays a section in Chrome and Firefox, so Orca still reads "Copied" once per copy, and a copy button inside a paragraph still leaves the paragraph whole.
+- Two mounted `DialogContainer`s, such as one in a layout and one in a nested layout, no longer draw every dialog twice. Only the first mounted draws the stack, and the next takes over when it unmounts.
+- When a `Modal`, `Drawer` or dialog closes and the control that opened it is gone, such as a row deleted from its own dialog, focus now moves into the overlay still open under it, or else to the main region. Before, it fell to the start of the page.
+- A `danger` or `warn` `Alert` or `Banner` now stays until it is dismissed and stays an alert, whatever `autoDismiss` says. Before, the timer cleared a failure after five seconds and the message lost its alert role, so a screen reader waited for a pause to read it.
+- A warning or failure toast now stays until it is dismissed. Before, every toast closed after 4 seconds, so a reader who looked away never learned that a save failed.
+- A toast whose tone and message match one already on screen now replaces it, so a failure raised again does not stack the same sentence. A toast with an action is never replaced, so each Undo stays. The toast stack never runs past the window: past its height it scrolls inside itself, and the newest toast is scrolled into sight. Only a stack that scrolls takes the pointer, so its scrollbar can be dragged and the space around a short stack passes clicks to the page.
+- A toast that leaves with focus inside it, by its own buttons, by a repeat that replaces it or from the store, now hands focus back to where it was before it entered the toast. When that element is gone, focus moves to the next toast's Close button, or to the main region when no toast is left. Before, focus fell to the start of the page.
+- A `Toaster` that unmounts while the pointer or focus holds a toast now starts that toast's clock again, so it still closes on time.
+- A screen reader now announces a warning or failure toast as soon as it appears, interrupting what it was reading. Every other toast still waits for a pause. The `Toaster` holds two live regions from its first paint, one for each, because a region whose politeness changes after the reader first saw it is announced unreliably.
+- A timed toast now stops counting while the pointer rests on it or focus is inside it, and counts on with the time it had left once both have left.
+- The `AppShell` sidebar, its rail, its docked side panel and its header bar, and a docked `SplitPane`, no longer animate their width or rows. Each frame of that travel laid out the whole page column again, every table in it included. Each now takes its new size in one frame, and what it holds plays in on transform and opacity.
+
 ## [0.68.2] - 2026-12-17
 
 ### Fixed

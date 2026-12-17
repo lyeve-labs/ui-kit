@@ -136,10 +136,12 @@ describe('CopyButton live region', () => {
     expect(region.textContent).toBe('');
     expect(region.getAttribute('aria-live')).toBe('polite');
     // A status role reads as a status bar to Orca, which speaks nothing put
-    // into one. Generic is a section, which Orca reads even right after the
-    // region appears. A span keeps a paragraph that holds the button whole.
-    expect(region.getAttribute('role')).toBe('generic');
+    // into one, and axe rejects role="generic". With no role, the region is a
+    // section only while it is laid out as a block, which the inline-flex
+    // wrapper makes it. A span keeps a paragraph that holds the button whole.
+    expect(region.hasAttribute('role')).toBe(false);
     expect(region.tagName).toBe('SPAN');
+    expect(region.parentElement?.classList.contains('inline-flex')).toBe(true);
 
     await fireEvent.click(getByRole('button'));
     await settle();

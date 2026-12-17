@@ -1,16 +1,18 @@
 /**
- * The sidebar moving between the column, the rail and the shut state.
+ * The sidebar moving between the column, the rail and the shut state, and the
+ * header bar put away and shown again.
  *
- * The three were separate branches, so collapsing removed the sidebar and
- * every change of state drew the new width in one frame. jsdom lays nothing
- * out and runs no transition, so only a browser can say that the width
- * travels, on which rung and curve, and what the reader sees halfway.
+ * A width or a row that travels lays out the whole page column again on every
+ * frame. Each box takes its new size in one frame, and what it holds plays in
+ * on transform and opacity. jsdom lays nothing out and plays nothing, so only
+ * a browser can say that no width moves and which entrance plays.
  */
 
 import { fileURLToPath } from 'node:url';
 import { test, expect, type Page } from '@playwright/experimental-ct-svelte';
 import AppShellTravelStory from './AppShellTravelStory.svelte';
 import { styleWithKit } from './kit-css.js';
+import { pauseOnStart, playing } from './motion.js';
 
 const SOURCES = ['AppShell', 'SidebarNav'].map((name) =>
   fileURLToPath(new URL(`../../src/lib/components/${name}.svelte`, import.meta.url)),
@@ -20,20 +22,9 @@ const SOURCES = ['AppShell', 'SidebarNav'].map((name) =>
 const BEFORE_MOUNT = ['./AppShellTravelStory.svelte', '../../src/lib/internal/layout.ts'].map(
   (path) => fileURLToPath(new URL(path, import.meta.url)),
 );
-const MOVE = 'cubic-bezier(0.65, 0, 0.35, 1)';
+type Seen = { box: 'column' | 'layer' | 'aside' };
 
-type Seen = {
-  box: 'column' | 'layer' | 'aside';
-  property: string;
-  duration: number;
-  easing: string;
-};
-
-/**
- * Collects every transition the sidebar's boxes start from here on, paused
- * the moment each starts, so a loaded run cannot let one end before the case
- * reads it.
- */
+/** Collects every width transition the sidebar's boxes start from here on. */
 function watch(page: Page) {
   return page.evaluate(() => {
     const seen: Seen[] = [];
@@ -46,18 +37,7 @@ function watch(page: Page) {
     };
     document.addEventListener('transitionrun', (e) => {
       const box = (Object.keys(boxes) as (keyof typeof boxes)[]).find((k) => boxes[k] === e.target);
-      if (!box || (e as TransitionEvent).propertyName !== 'width') return;
-      for (const a of boxes[box].getAnimations()) {
-        if (!(a instanceof CSSTransition) || a.transitionProperty !== 'width') continue;
-        a.pause();
-        const timing = a.effect!.getTiming();
-        seen.push({
-          box,
-          property: a.transitionProperty,
-          duration: Number(timing.duration),
-          easing: String(timing.easing),
-        });
-      }
+      if (box && (e as TransitionEvent).propertyName === 'width') seen.push({ box });
     });
   });
 }
@@ -65,30 +45,20 @@ function watch(page: Page) {
 const seen = (page: Page) =>
   page.evaluate(() => (window as unknown as { seen: Seen[] }).seen.map((s) => s.box).sort());
 
-const travels = (page: Page) => page.evaluate(() => (window as unknown as { seen: Seen[] }).seen);
-
-/** Moves every paused transition in the sidebar to a share of its length. */
-const holdAt = (page: Page, share: number) =>
-  page.evaluate((at) => {
-    for (const a of document.getAnimations()) {
-      if (a instanceof CSSTransition) a.currentTime = Number(a.effect!.getTiming().duration) * at;
-    }
-  }, share);
-
-/**
- * Plays every transition to its end. The header button's hover colors are
- * among them, and the travel can move the button from under the pointer,
- * which cancels them. A canceled color is no travel, so it is not waited on.
- */
-const finish = (page: Page) =>
-  page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a instanceof CSSTransition)
-        .map((a) => (a.play(), a.finished.catch(() => undefined))),
-    ),
+/** Two frames, so a width set in one frame has been laid out and any transition has started. */
+const frames = (page: Page) =>
+  page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
+
+/** The entrance the sidebar's content plays, from its first frame. */
+const ENTERS = [
+  {
+    duration: 200,
+    properties: ['opacity', 'transform'],
+    from: { opacity: '0', transform: 'translateX(-8px)' },
+  },
+];
 
 /** The widths a reader sees: the sidebar's, the box that clips it, and where the page starts. */
 const widths = (page: Page) =>
@@ -116,88 +86,79 @@ async function mount(
   );
 }
 
-const ALL = ['aside', 'column', 'layer'];
-
-test.describe('the sidebar travels at 1280px', () => {
+test.describe('the sidebar at 1280px', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('closes to nothing and opens again on its width, clipping what does not fit', async ({
+  test('closes to nothing and opens again in one frame, and plays its content in', async ({
     mount: m,
     page,
   }) => {
     await mount(page, m);
     const sidebar = page.getByTestId('app-sidebar');
+    const layer = sidebar.locator('..');
     const handle = await sidebar.elementHandle();
     await watch(page);
+    await pauseOnStart(page);
 
     await page.getByRole('button', { name: 'Collapse navigation' }).click();
-    await expect.poll(() => seen(page)).toEqual(['column', 'layer']);
-    for (const t of await travels(page))
-      expect(t).toMatchObject({ property: 'width', duration: 200, easing: MOVE });
-    // Halfway, the page has taken half of the width back, and the sidebar
-    // keeps its own width inside a box that cuts it off.
-    await holdAt(page, 0.5);
-    const half = await widths(page);
-    expect(half.aside).toBeCloseTo(224, 0);
-    expect(half.layer).toBeGreaterThan(20);
-    expect(half.layer).toBeLessThan(204);
-    expect(half.column).toBeCloseTo(half.layer, 0);
-    expect(half.main).toBeCloseTo(half.column, 0);
-    await finish(page);
-    expect((await widths(page)).column).toBe(0);
-    expect((await widths(page)).main).toBe(0);
+    await frames(page);
+    expect(await widths(page)).toMatchObject({ column: 0, main: 0 });
     await expect(sidebar).toBeHidden();
     await expect(sidebar).toHaveAttribute('inert', '');
+    // Putting it away plays nothing.
+    expect(await playing(layer)).toEqual([]);
     // One sidebar throughout, never a second one mounted in its place.
     expect(await handle!.evaluate((el) => el.isConnected)).toBe(true);
 
-    await page.evaluate(() => ((window as unknown as { seen: Seen[] }).seen.length = 0));
     await page.getByRole('button', { name: 'Expand navigation' }).click();
-    await expect.poll(() => seen(page)).toEqual(['column', 'layer']);
-    await finish(page);
+    await frames(page);
     expect((await widths(page)).column).toBeCloseTo(224, 0);
+    expect(await playing(layer)).toEqual(ENTERS);
     await expect(sidebar).toBeVisible();
     await expect(sidebar).not.toHaveAttribute('inert', '');
     expect(await handle!.evaluate((el) => el.isConnected)).toBe(true);
+    expect(await seen(page)).toEqual([]);
   });
 
-  test('narrows to the rail a page asks for, and widens back', async ({ mount: m, page }) => {
+  test('narrows to the rail a page asks for, and widens back in one frame with the icons still', async ({
+    mount: m,
+    page,
+  }) => {
     await mount(page, m);
+    const layer = page.getByTestId('app-sidebar').locator('..');
     await watch(page);
+    await pauseOnStart(page);
     await page.getByTestId('ask-rail').click();
-    await expect.poll(() => seen(page)).toEqual(ALL);
-    for (const t of await travels(page))
-      expect(t).toMatchObject({ property: 'width', duration: 200, easing: MOVE });
-    await finish(page);
+    await frames(page);
     expect((await widths(page)).column).toBeCloseTo(56, 0);
     await expect(page.getByTestId('app-rail')).toBeVisible();
+    expect(await playing(layer)).toEqual([]);
 
-    await page.evaluate(() => ((window as unknown as { seen: Seen[] }).seen.length = 0));
     await page.getByTestId('ask-rail').click();
-    await expect.poll(() => seen(page)).toEqual(ALL);
-    await finish(page);
+    await frames(page);
     expect((await widths(page)).column).toBeCloseTo(224, 0);
+    // The icons were on screen already, so nothing fades or slides them, and
+    // the layer stays flush with the column's start edge.
+    expect(await playing(layer)).toEqual([]);
+    expect(await layer.evaluate((el) => el.getBoundingClientRect().left)).toBe(0);
+    expect(await seen(page)).toEqual([]);
   });
 
-  test('travels to the rail as the window crosses the breakpoint, and back', async ({
+  test('takes the rail as the window crosses the breakpoint, and back, with no width moving', async ({
     mount: m,
     page,
   }) => {
     await mount(page, m);
     await watch(page);
     await page.setViewportSize({ width: 900, height: 800 });
-    await expect.poll(() => seen(page)).toEqual(ALL);
-    await finish(page);
-    expect((await widths(page)).column).toBeCloseTo(56, 0);
-
-    await page.evaluate(() => ((window as unknown as { seen: Seen[] }).seen.length = 0));
+    await expect.poll(async () => (await widths(page)).column).toBeCloseTo(56, 0);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect.poll(() => seen(page)).toEqual(ALL);
-    await finish(page);
-    expect((await widths(page)).column).toBeCloseTo(224, 0);
+    await expect.poll(async () => (await widths(page)).column).toBeCloseTo(224, 0);
+    await frames(page);
+    expect(await seen(page)).toEqual([]);
   });
 
-  test('moves the shadow of the opened rail on the fast rung and its width on the base rung', async ({
+  test('moves the shadow of the opened rail on the fast rung and no width', async ({
     mount: m,
     page,
   }) => {
@@ -209,7 +170,7 @@ test.describe('the sidebar travels at 1280px', () => {
         style.transitionProperty.split(', ').map((name, i) => [name, lengths[i]]),
       );
     });
-    expect(rungs).toEqual({ width: '0.2s', visibility: '0.2s', 'box-shadow': '0.12s' });
+    expect(rungs).toEqual({ 'box-shadow': '0.12s' });
   });
 
   test('leaves the shut sidebar out of the tab order', async ({ mount: m, page }) => {
@@ -239,30 +200,19 @@ test.describe('the first paint at 900px', () => {
   });
 });
 
-/**
- * Collects every move of the header bar's row from here on, paused the moment
- * each starts, so a loaded run cannot let one end before the case reads it.
- */
+/** Counts every transition of the header bar's row from here on. */
 function watchBar(page: Page) {
   return page.evaluate(() => {
-    const rows: { duration: number; easing: string }[] = [];
-    (window as unknown as { rows: typeof rows }).rows = rows;
+    (window as unknown as { rows: number }).rows = 0;
     const row = document.querySelector('header')!.parentElement!.parentElement!;
     row.addEventListener('transitionrun', (e) => {
-      if (e.target !== row || e.propertyName !== 'grid-template-rows') return;
-      for (const a of row.getAnimations()) {
-        if (!(a instanceof CSSTransition) || a.transitionProperty !== 'grid-template-rows')
-          continue;
-        a.pause();
-        const timing = a.effect!.getTiming();
-        rows.push({ duration: Number(timing.duration), easing: String(timing.easing) });
-      }
+      if (e.target === row && e.propertyName === 'grid-template-rows')
+        (window as unknown as { rows: number }).rows += 1;
     });
   });
 }
 
-const barMoves = (page: Page) =>
-  page.evaluate(() => (window as unknown as { rows: unknown[] }).rows);
+const barMoves = (page: Page) => page.evaluate(() => (window as unknown as { rows: number }).rows);
 
 /** Where the page starts below the bar, how much of the bar shows, and what its row clips. */
 const bar = (page: Page) =>
@@ -279,43 +229,39 @@ const bar = (page: Page) =>
 test.describe('the header bar at 1280px', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('closes its row on the height and opens it again, with the page moving along', async ({
+  test('shuts its row and opens it again in one frame, and plays the bar in', async ({
     mount: m,
     page,
   }) => {
     await mount(page, m);
     const header = page.locator('header');
+    const clip = header.locator('..');
     const handle = await header.elementHandle();
     expect(await bar(page)).toEqual({ main: 56, shown: 56, overflow: 'visible', inert: false });
     await watchBar(page);
+    await pauseOnStart(page);
 
     await page.getByTestId('ask-header').click();
-    await expect.poll(() => barMoves(page)).toEqual([{ duration: 200, easing: MOVE }]);
-    // Halfway, the page has moved up part of the way, under a bar cut off at
-    // the row's edge.
-    await holdAt(page, 0.5);
-    const half = await bar(page);
-    expect(half.main).toBeGreaterThan(4);
-    expect(half.main).toBeLessThan(52);
-    expect(half.overflow).toBe('hidden');
-    await finish(page);
+    await frames(page);
     expect(await bar(page)).toEqual({ main: 0, shown: 0, overflow: 'hidden', inert: true });
+    expect(await playing(clip)).toEqual([]);
     await expect(page.getByRole('button', { name: 'Collapse navigation' })).toBeHidden();
     expect(await handle!.evaluate((el) => el.isConnected)).toBe(true);
 
-    await page.evaluate(() => ((window as unknown as { rows: unknown[] }).rows.length = 0));
     await page.getByTestId('ask-header').click();
-    await expect.poll(() => barMoves(page)).toEqual([{ duration: 200, easing: MOVE }]);
-    await holdAt(page, 0.5);
-    // Opening, the bar is still cut off at the row's edge, never drawn over the page.
-    expect((await bar(page)).overflow).toBe('hidden');
-    await finish(page);
+    await frames(page);
     // At rest the row clips nothing, so a menu opened from the bar hangs below it.
-    await expect
-      .poll(() => bar(page))
-      .toEqual({ main: 56, shown: 56, overflow: 'visible', inert: false });
+    expect(await bar(page)).toEqual({ main: 56, shown: 56, overflow: 'visible', inert: false });
+    expect(await playing(clip)).toEqual([
+      {
+        duration: 200,
+        properties: ['opacity', 'transform'],
+        from: { opacity: '0', transform: 'translateY(-8px)' },
+      },
+    ]);
     await expect(page.getByRole('button', { name: 'Collapse navigation' })).toBeVisible();
     expect(await handle!.evaluate((el) => el.isConnected)).toBe(true);
+    expect(await barMoves(page)).toBe(0);
   });
 });
 

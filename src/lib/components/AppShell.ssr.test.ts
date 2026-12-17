@@ -23,7 +23,7 @@ describe('the AppShell sidebar, rendered on the server', () => {
     const tag = asideTag(body);
     expect(tag).not.toContain('inert');
     expect(tag).toContain('w-sidebar');
-    expect(tag).toContain('transition-none!');
+    expect(tag).not.toContain('transition-[width]');
   });
 
   it('renders a put away sidebar mounted, out of reach and hidden', () => {

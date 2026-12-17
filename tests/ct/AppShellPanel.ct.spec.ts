@@ -3,13 +3,16 @@
  * the default width and the panel shut, and the page then gives the shell the
  * reader's state: a width kept in storage, the room the window leaves, or an
  * open panel read back after mount. That is the first state, not a travel, so
- * no width moves until two frames have drawn it. A later toggle travels.
+ * nothing plays until two frames have drawn it. A width never travels, because
+ * a width that travels lays out the page beside it on every frame. A later
+ * toggle takes the width in one frame and plays the content in.
  */
 
 import { fileURLToPath } from 'node:url';
 import { test, expect, type Page } from '@playwright/experimental-ct-svelte';
 import AppShellPanelStory from './AppShellPanelStory.svelte';
 import { styleWithKit } from './kit-css.js';
+import { pauseOnStart, playing } from './motion.js';
 
 const SOURCES = [
   '../../src/lib/components/AppShell.svelte',
@@ -62,9 +65,25 @@ for (const [name, width, props, drawn] of [
   });
 }
 
-test('travels on its width once the first state is drawn', async ({ mount: m, page }) => {
+test('opens in one frame and plays its content in once the first state is drawn', async ({
+  mount: m,
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await mount(page, m, { open: true });
+  const content = page.getByTestId('app-panel').locator(':scope > div.flex-1');
+  await pauseOnStart(page);
   await page.getByTestId('toggle-panel').click();
-  await expect.poll(() => widthMoves(page)).toBe(1);
+  await expect.poll(() => panelWidth(page)).toBe(0);
+  expect(await playing(content)).toEqual([]);
+  await page.getByTestId('toggle-panel').click();
+  await expect.poll(() => panelWidth(page)).toBeCloseTo(400, 0);
+  expect(await playing(content)).toEqual([
+    {
+      duration: 200,
+      properties: ['opacity', 'transform'],
+      from: { opacity: '0', transform: 'translateX(8px)' },
+    },
+  ]);
+  expect(await widthMoves(page)).toBe(0);
 });

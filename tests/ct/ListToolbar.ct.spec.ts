@@ -6,6 +6,8 @@
  * here, with the kit's styles on the page.
  */
 import { test, expect, type Locator, type Page } from '@playwright/experimental-ct-svelte';
+import ListToolbarCrowdedStory from './ListToolbarCrowdedStory.svelte';
+import ListToolbarRoomyStory from './ListToolbarRoomyStory.svelte';
 import ListToolbarStory from './ListToolbarStory.svelte';
 import { styleWithKit } from './kit-css.js';
 
@@ -168,5 +170,63 @@ test.describe('from md', () => {
     await styleWithKit(page, 'dark');
     const hidden = await parts(page).status.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(hidden).toBe(0);
+  });
+});
+
+test.describe('with filters and actions that fill the row', () => {
+  // The search's least width, 20rem.
+  const least = 320;
+
+  test.describe('at 1440', () => {
+    test.use({ viewport: { width: 1440, height: 800 } });
+
+    test('keeps the search usable and moves the filters below it', async ({ mount, page }) => {
+      await mount(ListToolbarCrowdedStory);
+      await styleWithKit(page, 'dark');
+      const { bar, search, filters, actions } = parts(page);
+      const row = await box(bar);
+      const [s, f, a] = [await box(search), await box(filters), await box(actions)];
+      const field = await box(search.locator(':scope > *').first());
+      expect(field.width).toBeGreaterThanOrEqual(least);
+      expect(s.left).toBeCloseTo(row.left, 0);
+      expect(f.top).toBeGreaterThanOrEqual(s.bottom);
+      expect(a.top).toBeGreaterThanOrEqual(f.top);
+      expect(a.right).toBeCloseTo(row.right, 0);
+    });
+  });
+
+  test.describe('at 390', () => {
+    test.use({ viewport: { width: 390, height: 800 } });
+
+    test('never scrolls the page sideways', async ({ mount, page }) => {
+      await mount(ListToolbarCrowdedStory);
+      await styleWithKit(page, 'dark');
+      const sideways = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(sideways).toBe(0);
+    });
+  });
+});
+
+test.describe('with room to spare at 1440', () => {
+  test.use({ viewport: { width: 1440, height: 800 } });
+
+  // The places a search, one segmented control and two buttons have always
+  // taken: the field at its 448px cap, then the filter and the buttons
+  // together at the trailing edge.
+  test('draws the search at its cap and the rest at the trailing edge', async ({ mount, page }) => {
+    await mount(ListToolbarRoomyStory);
+    await styleWithKit(page, 'dark');
+    const { bar, search, filters, actions } = parts(page);
+    const row = await box(bar);
+    const field = await box(search.locator(':scope > *').first());
+    const [f, a] = [await box(filters), await box(actions)];
+    expect(field.left).toBeCloseTo(row.left, 0);
+    expect(field.width).toBe(448);
+    expect(f.left).toBeCloseTo(956.625, 0);
+    expect(a.left).toBeCloseTo(1271.4375, 0);
+    expect(a.right).toBeCloseTo(row.right, 0);
+    expect(f.top).toBeCloseTo(a.top, 0);
   });
 });

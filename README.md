@@ -135,14 +135,28 @@ toasts the `toast` service queues:
 
 | Call                               | Does                                      |
 | ---------------------------------- | ----------------------------------------- |
-| `toast.success(message, timeout?)` | queues a success toast and returns its id |
-| `toast.info(message, timeout?)`    | the same in the brand tone                |
-| `toast.warn(message, timeout?)`    | the same in the warning tone              |
-| `toast.error(message, timeout?)`   | the same in the danger tone               |
+| `toast.success(message, options?)` | queues a success toast and returns its id |
+| `toast.info(message, options?)`    | the same in the brand tone                |
+| `toast.warn(message, options?)`    | the same in the warning tone              |
+| `toast.error(message, options?)`   | the same in the danger tone               |
 | `toast.dismiss(id)`                | removes a toast before its timeout        |
 
+`options` is `{ timeout, action }`, or a number that is the timeout alone.
 `timeout` is in milliseconds and defaults to 4000. A timeout of 0 keeps the
-toast until it is dismissed.
+toast until it is dismissed. A warning or a failure always stays until it is
+dismissed, whatever the timeout.
+
+A timed toast stops counting while the pointer rests on it or focus is inside
+it, and counts on once both have left. A screen reader announces a warning or a failure at once,
+and every other toast when it pauses.
+
+`action` is `{ label, run }`, one button on the toast, such as Undo. Pressing
+it calls `run` and closes the toast. A toast with an action stays at least 10
+seconds, so the reader has time to reach it:
+
+```ts
+toast.success('Entry deleted.', { action: { label: 'Undo', run: restore } });
+```
 
 ## Theming
 
@@ -779,6 +793,100 @@ const JOB_TONE: Record<JobState, StatusTone> = {
   done: 'success',
 };
 ```
+
+### A form in a drawer or a modal
+
+`Drawer` and `Modal` take `dirty` for a body that holds edits nobody saved.
+While it is set, Escape, the scrim and the close cross ask "Discard your
+unsaved changes?" before the panel closes, so a press that missed a button
+never drops the form. Cancel keeps the panel open with focus where it was.
+Closing the panel by setting `open`, as a submit does once it saved, never
+asks. The question opens in the dialog stack, so the page mounts a
+`DialogContainer`. Without one nobody could answer it, so the panel closes
+without asking, and a development build warns in the console. A question
+still open when the panel closes from code or unmounts goes with it. The guard
+covers the panel's own close paths only: browser Back and a route change
+belong to the app's own `beforeNavigate` guard.
+
+```svelte
+<Drawer bind:open title="Edit key" dirty={name !== saved.name}>
+  <Input label="Name" bind:value={name} />
+</Drawer>
+```
+
+### Where focus goes when an overlay closes
+
+A `Modal`, `Drawer` or dialog hands focus back to the control that opened it.
+When that control is gone, such as a row deleted from its own dialog, focus
+moves into the overlay still open under it, or else to the page's `<main>`.
+`AppShell` gives its main region `tabindex="-1"`, and a page that draws its
+own `<main>` does the same so the region can take focus.
+
+### A notice that clears itself
+
+`Alert` and `Banner` take `autoDismiss` for a confirmation, which closes itself
+after five seconds or the milliseconds passed, and pauses while the pointer or
+focus is on it. A `danger` or `warn` notice never clears itself: the reader has
+to act on it, so it stays an alert until it is dismissed, and `autoDismiss`
+only draws its close button.
+
+### A status dot
+
+`Indicator` draws a status as a colored dot, and color alone tells nobody who
+cannot see it. Give it `label` to say the status in words: a screen reader
+reads it, and `showLabel` shows it beside the dot too. A dot without a label
+is decoration, hidden from assistive technology, so the text next to it has to
+say the status.
+
+```svelte
+<Indicator tone="danger" label="Offline" showLabel />
+```
+
+### Focus after a refused submit
+
+A refused submit leaves focus on the button, below an answer a keyboard or
+screen reader user never reaches. Attach `focusRefusal` to the form with the
+refusal as its argument, such as `form?.error`. Never pass SvelteKit's whole
+`form`, which holds a success's data too, so a save would move focus. Written
+inline, the argument reads `form`, so each new result moves focus again even
+when the words repeat. Focus moves to the first field marked invalid, whose
+error a screen reader reads as the field's description, opening a closed
+`details` around it first. With no such field, or one that still cannot take
+focus, such as a field in a hidden tab panel, focus goes to the message: the
+first element marked `data-refusal`, or the first `role="alert"`, such as a
+danger `Alert` or `FormMessage`. A message that takes no focus gets
+`tabindex="-1"`. An empty refusal moves nothing.
+
+```svelte
+<form method="POST" use:enhance {@attach focusRefusal(form?.error)}>
+  {#if form?.error}
+    <Alert tone="danger">{form.error}</Alert>
+  {/if}
+  <Input label="Email" name="email" error={form?.emailError} />
+  <Button type="submit">Save</Button>
+</form>
+```
+
+### A field named by a label outside it
+
+A form that draws its field labels itself passes the label's id to
+`MultiSelect` as `labelledby`. The trigger takes its name from that label and
+the search box reads "Search" followed by it. Without a name the trigger is a
+combobox a screen reader announces with no name. With `labelledby` set the
+field draws no `label` of its own, so the label on screen is the name a screen
+reader reads.
+
+```svelte
+<span id="tags-label">Tags</span>
+<MultiSelect labelledby="tags-label" {options} bind:value={tags} />
+```
+
+### The dialog stack
+
+`openDialog` and `confirm` push onto one stack, and a `DialogContainer` draws
+it. Mount one near the app root. A second one, such as one in a nested
+layout, draws nothing while the first is mounted and takes over when it
+unmounts, so no dialog shows twice.
 
 ## Local development
 

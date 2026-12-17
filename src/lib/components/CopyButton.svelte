@@ -76,10 +76,15 @@
   text is not a change. Toaster carries the same rule for the same reason. It
   stays a span, so a CopyButton inside a paragraph keeps that paragraph whole.
   It is never role="status", which browsers expose as a status bar and Orca
-  never speaks. It is role="generic": Firefox exposes a bare span as static
-  text, created only once it holds the message, and Orca drops a sentence
-  that comes within a tenth of a second of that arrival unless its region is
-  a section, which generic is.
+  never speaks. It carries no role at all, because axe reports
+  role="generic" as an invalid role.
+
+  Orca drops a sentence that arrives within a tenth of a second of another
+  text change on the page unless its region is a section. The span is a flex
+  item of the inline-flex wrapper, so it is laid out as a block, and Chrome
+  and Firefox both expose it as a section. Firefox exposes an inline span as
+  static text instead, which Orca filters, so the region stays a direct child
+  of that wrapper.
 
   The gap exists only while there is a message, so an idle button is the width
   of its icon and a row of them lines up.
@@ -92,7 +97,6 @@
   {/if}
 
   <span
-    role="generic"
     aria-live="polite"
     aria-atomic="true"
     class="text-xs {copier.status === 'failed' ? 'text-danger' : 'text-success'}"
