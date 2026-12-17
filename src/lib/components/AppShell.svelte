@@ -597,7 +597,12 @@
                   <SearchIcon size={14} aria-hidden="true" />
                   <span class="sr-only sm:not-sr-only">Search</span>
                   <span class="hidden items-center gap-0.5 md:inline-flex" aria-hidden="true">
-                    <Kbd>{apple ? 'Cmd' : 'Ctrl'}</Kbd><Kbd>K</Kbd>
+                    <!-- Wider than Ctrl whichever word it holds, so the
+                         button keeps its width when a Mac swaps in Cmd after
+                         the first paint. -->
+                    <Kbd class="min-w-[calc(4.5ch+0.75rem+2px)]">{apple ? 'Cmd' : 'Ctrl'}</Kbd><Kbd>
+                      K
+                    </Kbd>
                   </span>
                 </Button>
               {/if}

@@ -195,7 +195,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     test('CommandPalette, open with an active row', async ({ mount, page }) => {
       await mount(CommandPaletteStory, { props: { startOpen: true } });
-      const field = page.getByRole('combobox', { name: 'Go to' });
+      const field = page.getByRole('combobox', { name: 'Search' });
       await expect(field).toBeFocused();
       await page.keyboard.press('ArrowDown');
       await styled(page);
@@ -204,7 +204,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     test('CommandPalette, nothing matches', async ({ mount, page }) => {
       await mount(CommandPaletteStory, { props: { startOpen: true } });
-      await page.getByRole('combobox', { name: 'Go to' }).fill('zzz');
+      await page.getByRole('combobox', { name: 'Search' }).fill('zzz');
       await expect(page.getByText('No commands match.').first()).toBeVisible();
       await styled(page);
       expect(await blocking(page)).toEqual([]);

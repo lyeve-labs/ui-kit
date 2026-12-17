@@ -18,11 +18,11 @@ const SOURCES = [
 ].map((path) => fileURLToPath(new URL(`../../src/lib/${path}`, import.meta.url)));
 
 function palette(page: Page) {
-  return page.getByRole('dialog', { name: 'Go to' });
+  return page.getByRole('dialog', { name: 'Search' });
 }
 
 function search(page: Page) {
-  return palette(page).getByRole('combobox', { name: 'Go to' });
+  return palette(page).getByRole('combobox', { name: 'Search' });
 }
 
 /** The label of the option aria-activedescendant names. */
@@ -191,6 +191,9 @@ test.describe('CommandPalette', () => {
     await page.getByRole('button', { name: 'Open palette' }).click();
     const region = palette(page).locator('[aria-live="polite"]');
     await search(page).fill('zzz');
+    // Nothing is said while the reader may still be typing.
+    await page.waitForTimeout(200);
+    expect(await region.textContent()).toBe('');
     await expect(
       palette(page).getByText('No commands match.', { exact: true }).first(),
     ).toBeVisible();

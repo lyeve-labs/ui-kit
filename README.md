@@ -884,10 +884,13 @@ reader reads.
 ### A command palette
 
 Hand `AppShell` the pages and actions a reader can reach, and the header
-gains a Search button that opens a `CommandPalette` over them. Ctrl+K, or
+gains a Search button that opens a `CommandPalette`, also named Search,
+over them. Ctrl+K, or
 Cmd+K on an Apple platform, opens it from anywhere. A row with an `href` is a
-real link, so a SvelteKit app routes it on the client. A row with `run` calls
-it once the palette has closed.
+real link, so a SvelteKit app routes it on the client, and focus stays where
+the new page puts it. A row with `run` calls it once the palette has closed.
+Each group shows once under its heading, and as the reader types the groups
+follow their best match.
 
 ```svelte
 <script lang="ts">

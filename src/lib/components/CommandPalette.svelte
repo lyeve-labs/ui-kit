@@ -62,7 +62,7 @@
     placeholder?: string;
   }
 
-  let { open = $bindable(false), commands, label = 'Go to', placeholder }: Props = $props();
+  let { open = $bindable(false), commands, label = 'Search', placeholder }: Props = $props();
 
   interface Row extends ListboxItem {
     command: PaletteCommand;

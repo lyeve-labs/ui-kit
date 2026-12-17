@@ -1241,9 +1241,9 @@ describe('a field says that it is one', () => {
     const src = code(f.src);
     // An internal piece renders inside a field and is never one itself.
     if (f.name.startsWith('internal/')) return false;
-    // An overlay is the surface, not a field inside one. The command
-    // palette's search box would otherwise read as a field to be counted.
-    if (PORTALLED.includes(f.name)) return false;
+    // The command palette is the surface, not a field inside one. Its
+    // search box would otherwise read as a field to be counted.
+    if (f.name === 'CommandPalette') return false;
     return (
       /FIELD_WRAP/.test(src) ||
       /role="radiogroup"|CHOICE_GROUP/.test(src) ||
