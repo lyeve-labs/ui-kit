@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `AppShell` takes `paletteLabel`, the word its header button shows and the name its command palette carries, so an app with a Search page of its own can call the palette something else. It defaults to Search, and the button's accessible name stays the word on screen.
+- `CommandPalette` takes `noun`, what one row is in the singular and the plural, and `AppShell` passes it on as `paletteNoun`. The empty state reads "No pages match." and the count "1 page" or "12 pages" for a palette of pages. It defaults to command and commands.
 
 ### Fixed
 

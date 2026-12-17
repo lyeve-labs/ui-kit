@@ -634,3 +634,17 @@ describe('AppShell names its palette', () => {
     expect(within(dialog).getByRole('combobox', { name: 'Go to' })).toBeTruthy();
   });
 });
+
+describe('AppShell hands its palette the noun', () => {
+  it('names the rows with the noun the app gives', async () => {
+    const commands = [{ id: 'users', label: 'Users', href: '#users' }];
+    const { getByRole, getByText } = render(AppShell, {
+      props: { ...base, commands, paletteNoun: { one: 'page', other: 'pages' } },
+    });
+    await fireEvent.click(getByRole('button', { name: 'Search' }));
+    await fireEvent.input(getByRole('combobox', { name: 'Search' }), {
+      target: { value: 'zzz' },
+    });
+    expect(getByText('No pages match.', { selector: 'p' })).toBeTruthy();
+  });
+});

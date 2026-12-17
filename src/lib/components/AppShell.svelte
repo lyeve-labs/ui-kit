@@ -161,6 +161,11 @@
      * so one word does not name two places.
      */
     paletteLabel?: string;
+    /**
+     * What the palette's rows are, in the singular and the plural, for its
+     * empty state and its count. Commands unless the app says otherwise.
+     */
+    paletteNoun?: { one: string; other: string };
     class?: string;
     children: Snippet;
   }
@@ -184,6 +189,7 @@
     panelStorageKey = undefined,
     commands = undefined,
     paletteLabel = 'Search',
+    paletteNoun = undefined,
     class: klass = '',
     children,
   }: Props = $props();
@@ -645,7 +651,7 @@
   </div>
 
   {#if commands}
-    <CommandPalette bind:open={paletteOpen} {commands} label={paletteLabel} />
+    <CommandPalette bind:open={paletteOpen} {commands} label={paletteLabel} noun={paletteNoun} />
   {/if}
 </div>
 

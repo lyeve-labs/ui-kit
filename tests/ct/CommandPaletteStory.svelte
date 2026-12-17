@@ -13,7 +13,10 @@
   import Users from '@lucide/svelte/icons/users';
   import { tick } from 'svelte';
 
-  let { startOpen = false }: { startOpen?: boolean } = $props();
+  let {
+    startOpen = false,
+    noun = undefined,
+  }: { startOpen?: boolean; noun?: { one: string; other: string } } = $props();
 
   let open = $state(startOpen);
   let ran = $state('');
@@ -74,7 +77,7 @@
   {/if}
 </main>
 
-<CommandPalette bind:open {commands} />
+<CommandPalette bind:open {commands} {noun} />
 
 <Modal bind:open={creating} title="New content type">
   <Input label="Name" />

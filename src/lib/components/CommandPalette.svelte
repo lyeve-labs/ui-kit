@@ -60,9 +60,20 @@
     label?: string;
     /** A format example at most. The field is already named by `label`. */
     placeholder?: string;
+    /**
+     * What one row is, in the singular and the plural, for the empty state
+     * and the count: "No pages match.", "1 page", "12 pages".
+     */
+    noun?: { one: string; other: string };
   }
 
-  let { open = $bindable(false), commands, label = 'Search', placeholder }: Props = $props();
+  let {
+    open = $bindable(false),
+    commands,
+    label = 'Search',
+    placeholder,
+    noun = { one: 'command', other: 'commands' },
+  }: Props = $props();
 
   interface Row extends ListboxItem {
     command: PaletteCommand;
@@ -225,9 +236,11 @@
   let spoken = $state({ n: 0, text: '' });
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
+  const emptyText = $derived(`No ${noun.other} match.`);
+
   function countText(count: number): string {
-    if (count === 0) return 'No commands match.';
-    return count === 1 ? '1 command' : `${count} commands`;
+    if (count === 0) return emptyText;
+    return count === 1 ? `1 ${noun.one}` : `${count} ${noun.other}`;
   }
 
   function settle(): void {
@@ -380,7 +393,7 @@
       </div>
 
       {#if rows.length === 0}
-        <div class="px-1 py-1"><p class={PANEL_EMPTY}>No commands match.</p></div>
+        <div class="px-1 py-1"><p class={PANEL_EMPTY}>{emptyText}</p></div>
       {/if}
 
       <!-- A div with no role, because Orca speaks nothing inserted into a

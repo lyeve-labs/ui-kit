@@ -220,3 +220,18 @@ test.describe('CommandPalette', () => {
     await expect(region).toHaveText('11 commands');
   });
 });
+
+test.describe('CommandPalette with a noun of its own', () => {
+  test('says the noun in the empty state and the count', async ({ mount, page }) => {
+    await mount(CommandPaletteStory, { props: { noun: { one: 'page', other: 'pages' } } });
+    await page.getByRole('button', { name: 'Open palette' }).click();
+    const region = palette(page).locator('[aria-live="polite"]');
+    await search(page).fill('zzz');
+    await expect(palette(page).getByText('No pages match.', { exact: true }).first()).toBeVisible();
+    await expect(region).toHaveText('No pages match.');
+    await search(page).fill('webhooks');
+    await expect(region).toHaveText('1 page');
+    await search(page).fill('report 1');
+    await expect(region).toHaveText('11 pages');
+  });
+});
