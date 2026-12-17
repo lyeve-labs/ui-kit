@@ -562,7 +562,7 @@ describe('AppShell sidebar across the column, the rail and the shut state', () =
     expect(words(layer(container))).toContain('transition-shadow');
   });
 
-  it('plays the sidebar in as it shows more, never on the first state', async () => {
+  it('plays the sidebar in as it comes back from shut, never on the first state', async () => {
     width('desktop');
     const animate = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'animate', { value: animate, configurable: true });
@@ -582,6 +582,23 @@ describe('AppShell sidebar across the column, the rail and the shut state', () =
       expect(animate.mock.contexts[0]).toBe(layer(container));
       const [frames] = animate.mock.calls[0];
       expect(frames[0]).toMatchObject({ opacity: 0, transform: 'translateX(-8px)' });
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    }
+  });
+
+  it('leaves the icons still as the rail widens to the full column', async () => {
+    // The icons are on screen already. Fading them from nothing and sliding
+    // them would also open a gap at the column's end edge.
+    width('desktop');
+    const animate = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'animate', { value: animate, configurable: true });
+    try {
+      const { rerender } = render(AppShell, { props: { ...railBase, rail: true } });
+      await twoFrames();
+      await rerender({ ...railBase, rail: false });
+      await rerender({ ...railBase, rail: true });
+      expect(animate).not.toHaveBeenCalled();
     } finally {
       delete (HTMLElement.prototype as { animate?: unknown }).animate;
     }

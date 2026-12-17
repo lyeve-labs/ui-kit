@@ -330,12 +330,13 @@
    * column's width. It clips the sidebar to its own width.
    *
    * Each width lands in one frame. A width that travels lays out the page
-   * column beside it on every frame, so what the sidebar holds plays in
-   * instead, on transform and opacity, as the sidebar shows more of it.
+   * column beside it on every frame, so the sidebar plays in instead, on
+   * transform and opacity, when it comes back from shut. Widening the rail
+   * plays nothing: its icons are on screen already, and sliding them would
+   * open a gap at the column's end edge.
    */
   const columnWidth = $derived(railHidden ? 'w-0' : railMode ? APP_SIDEBAR_RAIL : APP_SIDEBAR_WIDE);
   const layerWidth = $derived(railHidden ? 'w-0' : railIcons ? APP_SIDEBAR_RAIL : APP_SIDEBAR_WIDE);
-  const sidebarLevel = $derived(railHidden ? 0 : railIcons ? 1 : 2);
 
   /** Every move starts the rest again, so only a pointer that stops opens the column. */
   function onRailPointerMove() {
@@ -469,7 +470,7 @@
       onfocusout={onRailFocusOut}
     >
       <div
-        use:motion.reveal={{ level: sidebarLevel, from: 'start' }}
+        use:motion.reveal={{ level: railHidden ? 0 : 1, from: 'start' }}
         class="absolute inset-y-0 start-0 flex overflow-hidden {layerWidth} transition-shadow {railMode
           ? 'z-dropdown'
           : ''} {railOpen ? 'shadow-popover' : ''} {railHidden ? 'invisible' : ''}"

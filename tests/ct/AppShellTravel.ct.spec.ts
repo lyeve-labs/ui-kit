@@ -120,7 +120,7 @@ test.describe('the sidebar at 1280px', () => {
     expect(await seen(page)).toEqual([]);
   });
 
-  test('narrows to the rail a page asks for, and widens back, in one frame', async ({
+  test('narrows to the rail a page asks for, and widens back in one frame with the icons still', async ({
     mount: m,
     page,
   }) => {
@@ -137,7 +137,10 @@ test.describe('the sidebar at 1280px', () => {
     await page.getByTestId('ask-rail').click();
     await frames(page);
     expect((await widths(page)).column).toBeCloseTo(224, 0);
-    expect(await playing(layer)).toEqual(ENTERS);
+    // The icons were on screen already, so nothing fades or slides them, and
+    // the layer stays flush with the column's start edge.
+    expect(await playing(layer)).toEqual([]);
+    expect(await layer.evaluate((el) => el.getBoundingClientRect().left)).toBe(0);
     expect(await seen(page)).toEqual([]);
   });
 
