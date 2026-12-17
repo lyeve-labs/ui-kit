@@ -7,6 +7,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/experimental-ct-svelte';
 import ColorField from '../../src/lib/components/ColorField.svelte';
+import CommandPaletteStory from './CommandPaletteStory.svelte';
 import DiffView from '../../src/lib/components/DiffView.svelte';
 import MultiSelect from '../../src/lib/components/MultiSelect.svelte';
 import Select from '../../src/lib/components/Select.svelte';
@@ -187,6 +188,23 @@ for (const theme of ['dark', 'light'] as const) {
       await field.locator('input[type="text"]').fill('x');
       await field.update({ props: { loading: true } });
       await expect(field.getByText('Loading authors')).toBeVisible();
+      await styled(page);
+      expect(await blocking(page)).toEqual([]);
+    });
+
+    test('CommandPalette, open with an active row', async ({ mount, page }) => {
+      await mount(CommandPaletteStory, { props: { startOpen: true } });
+      const field = page.getByRole('combobox', { name: 'Go to' });
+      await expect(field).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await styled(page);
+      expect(await blocking(page)).toEqual([]);
+    });
+
+    test('CommandPalette, nothing matches', async ({ mount, page }) => {
+      await mount(CommandPaletteStory, { props: { startOpen: true } });
+      await page.getByRole('combobox', { name: 'Go to' }).fill('zzz');
+      await expect(page.getByText('No commands match.').first()).toBeVisible();
       await styled(page);
       expect(await blocking(page)).toEqual([]);
     });

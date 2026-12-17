@@ -50,7 +50,7 @@ Button, ButtonGroup, Input, PasswordInput, CopyField, Textarea, NumberInput, Sea
 Breadcrumb, Tabs, Pagination, StepIndicator, Dropdown, SidebarNav, AccountMenu, AccountMenuItem
 
 **Overlays**
-Modal, Drawer, Tooltip
+Modal, Drawer, Tooltip, CommandPalette
 
 **Dialogs**
 Dialog, DialogContainer, ConfirmDialog (plus the `openDialog` and `confirm` services)
