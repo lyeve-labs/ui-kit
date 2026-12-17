@@ -31,6 +31,16 @@ test.describe('AppShell with commands', () => {
     await expect(button).toBeFocused();
   });
 
+  test('names the button and the palette with the word the app chose', async ({ mount, page }) => {
+    await mount(AppShellPaletteStory, { props: { paletteLabel: 'Go to' } });
+    const button = page.getByRole('button', { name: 'Go to', exact: true });
+    await expect(button.getByText('Go to', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Search' })).toHaveCount(0);
+    await button.click();
+    const dialog = page.getByRole('dialog', { name: 'Go to' });
+    await expect(dialog.getByRole('combobox', { name: 'Go to' })).toBeFocused();
+  });
+
   test('opens the palette on Ctrl+K from a field and returns focus to it', async ({
     mount,
     page,

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `AppShell` takes `paletteLabel`, the word its header button shows and the name its command palette carries, so an app with a Search page of its own can call the palette something else. It defaults to Search, and the button's accessible name stays the word on screen.
+
 ### Fixed
 
 - `focusRefusal` leaves focus where it is when it rests in a field outside the form, such as a text input, a select or a combobox. Before, a refusal that arrived late pulled focus out of the field the reader had moved on to. Focus on the page, on a button such as a dialog's opener, or inside the form still moves to the refusal.

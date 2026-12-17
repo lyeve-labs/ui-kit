@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/svelte';
+import { fireEvent, render, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppShell, { RAIL_REST_MS } from './AppShell.svelte';
@@ -608,5 +608,29 @@ describe('AppShell sidebar across the column, the rail and the shut state', () =
     width('desktop');
     const { container } = render(AppShell, { props: railBase });
     expect(column(container).getAttribute('data-print')).toBe('hide');
+  });
+});
+
+describe('AppShell names its palette', () => {
+  const commands = [{ id: 'users', label: 'Users', href: '#users' }];
+
+  it('calls the button and the dialog Search unless the app names them', async () => {
+    const { getByRole } = render(AppShell, { props: { ...base, commands } });
+    const button = getByRole('button', { name: 'Search' });
+    await fireEvent.click(button);
+    expect(getByRole('dialog', { name: 'Search' })).toBeTruthy();
+  });
+
+  it('gives the button and the dialog the name the app chose', async () => {
+    const { getByRole, queryByRole } = render(AppShell, {
+      props: { ...base, commands, paletteLabel: 'Go to' },
+    });
+    expect(queryByRole('button', { name: 'Search' })).toBeNull();
+    const button = getByRole('button', { name: 'Go to' });
+    // The name a screen reader hears is the word on screen.
+    expect(within(button).getByText('Go to', { exact: true })).toBeTruthy();
+    await fireEvent.click(button);
+    const dialog = getByRole('dialog', { name: 'Go to' });
+    expect(within(dialog).getByRole('combobox', { name: 'Go to' })).toBeTruthy();
   });
 });
