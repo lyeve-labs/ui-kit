@@ -7,6 +7,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/experimental-ct-svelte';
 import ColorField from '../../src/lib/components/ColorField.svelte';
+import AppShellPaletteStory from './AppShellPaletteStory.svelte';
 import CommandPaletteStory from './CommandPaletteStory.svelte';
 import DiffView from '../../src/lib/components/DiffView.svelte';
 import MultiSelect from '../../src/lib/components/MultiSelect.svelte';
@@ -205,6 +206,13 @@ for (const theme of ['dark', 'light'] as const) {
       await mount(CommandPaletteStory, { props: { startOpen: true } });
       await page.getByRole('combobox', { name: 'Go to' }).fill('zzz');
       await expect(page.getByText('No commands match.').first()).toBeVisible();
+      await styled(page);
+      expect(await blocking(page)).toEqual([]);
+    });
+
+    test('AppShell, the Search button in the header', async ({ mount, page }) => {
+      await mount(AppShellPaletteStory);
+      await expect(page.getByRole('button', { name: 'Search' })).toBeVisible();
       await styled(page);
       expect(await blocking(page)).toEqual([]);
     });

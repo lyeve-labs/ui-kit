@@ -881,6 +881,32 @@ reader reads.
 <MultiSelect labelledby="tags-label" {options} bind:value={tags} />
 ```
 
+### A command palette
+
+Hand `AppShell` the pages and actions a reader can reach, and the header
+gains a Search button that opens a `CommandPalette` over them. Ctrl+K, or
+Cmd+K on an Apple platform, opens it from anywhere. A row with an `href` is a
+real link, so a SvelteKit app routes it on the client. A row with `run` calls
+it once the palette has closed.
+
+```svelte
+<script lang="ts">
+  import type { PaletteCommand } from '@lyeve-labs/ui-kit';
+  const commands: PaletteCommand[] = [
+    { id: 'users', label: 'Users', group: 'Pages', href: '/admin/users' },
+    { id: 'theme', label: 'Switch theme', group: 'Actions', run: toggleTheme },
+  ];
+</script>
+
+<AppShell {commands}>...</AppShell>
+```
+
+The shortcut leaves the keys alone inside an editable region and inside an
+element that lists Ctrl+K or Cmd+K in `aria-keyshortcuts`, so a rich text
+editor's link dialog and a widget that binds the keys keep them. A handler
+that calls `preventDefault` on the key keeps it too. `CommandPalette` also
+mounts on its own, with `open` bound to a control of your own.
+
 ### The dialog stack
 
 `openDialog` and `confirm` push onto one stack, and a `DialogContainer` draws
