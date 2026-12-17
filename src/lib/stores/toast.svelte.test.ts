@@ -152,10 +152,11 @@ describe('toast store', () => {
     expect(toast.items.map((t) => t.id)).toContain(c);
   });
 
-  it('drops the replaced toast clock, so it never closes the new one', () => {
+  it('stops the replaced toast clock and runs the new one in full', () => {
     toast.success('Saved', 1000);
     vi.advanceTimersByTime(900);
     toast.success('Saved', 1000);
+    expect(vi.getTimerCount()).toBe(1);
     vi.advanceTimersByTime(999);
     expect(toast.items).toHaveLength(1);
     vi.advanceTimersByTime(1);
