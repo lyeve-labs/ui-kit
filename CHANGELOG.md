@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `CopyButton`'s live region no longer carries `role="generic"`, which axe reported as an invalid role on every page with a copy button. Laid out by the button's own wrapper, the region stays a section in Chrome and Firefox, so Orca still reads "Copied" once per copy, and a copy button inside a paragraph still leaves the paragraph whole.
 - Two mounted `DialogContainer`s, such as one in a layout and one in a nested layout, no longer draw every dialog twice. Only the first mounted draws the stack, and the next takes over when it unmounts.
 - When a `Modal`, `Drawer` or dialog closes and the control that opened it is gone, such as a row deleted from its own dialog, focus now moves into the overlay still open under it, or else to the main region. Before, it fell to the start of the page.
 - A `danger` or `warn` `Alert` or `Banner` now stays until it is dismissed and stays an alert, whatever `autoDismiss` says. Before, the timer cleared a failure after five seconds and the message lost its alert role, so a screen reader waited for a pause to read it.
