@@ -14,7 +14,7 @@ pnpm add @lyeve-labs/ui-kit @lucide/svelte
 
 ```svelte
 <script lang="ts">
-  import { Button, Card, toast } from '@lyeve-labs/ui-kit';
+  import { Button, Card, Toaster, toast } from '@lyeve-labs/ui-kit';
   import '@lyeve-labs/ui-kit/styles.css';
 </script>
 
@@ -22,10 +22,13 @@ pnpm add @lyeve-labs/ui-kit @lucide/svelte
   <p>Your account is ready.</p>
   <Button onclick={() => toast.success('Invitation sent.')}>Invite teammate</Button>
 </Card>
+
+<Toaster />
 ```
 
-Importing the stylesheet is the only setup. There is no config file and no
-theme provider.
+With Tailwind's Vite plugin in place (see [Install](#install)), importing the
+stylesheet is the only setup. There is no config file and no theme provider.
+The toast shows only where a `<Toaster />` is mounted.
 
 ## What the package holds
 
@@ -84,11 +87,9 @@ pnpm add @lyeve-labs/ui-kit @lucide/svelte
 # or yarn add @lyeve-labs/ui-kit @lucide/svelte
 ```
 
-The icon set is a peer dependency, so it installs once and the application
-picks the version. Most applications already depend on it directly, and while
-the kit owned a copy of its own they resolved two: the same icons shipped twice
-in the bundle and an upgrade on the application's side moved only one of them.
-A missing peer is resolved for you by pnpm and by npm, and not by yarn.
+The icon set is a peer dependency, so it installs once, the application picks
+the version, and the bundle carries one copy of each icon. pnpm and npm install
+a missing peer for you. yarn does not, so name it in the command as above.
 
 If you don't have Tailwind v4 yet:
 
@@ -187,11 +188,37 @@ The helpers write `light` or `dark` to the attribute and resolve the `system`
 preference when they run. Only markup names `system`, for a page that runs no
 script.
 
-To keep the first paint in the reader's theme, inline the output of
-`themeBootScript()` from `@lyeve-labs/ui-kit` in the `<head>` of your
-`app.html`, before any stylesheet. Put a `<meta name="theme-color">` above
-it: the script paints it with the theme's ink and repaints it whenever the
-theme changes, so the browser chrome matches the page.
+To keep the first paint in the reader's theme, run the script that
+`themeBootScript()` returns before the page draws. In SvelteKit:
+
+1. In `src/app.html`, put a theme color and a placeholder in the `<head>`,
+   before `%sveltekit.head%`:
+
+   ```html
+   <meta name="theme-color" content="#0b1422" />
+   <script>
+     %theme-boot%
+   </script>
+   ```
+
+2. In `src/hooks.server.ts`, write the script into the placeholder:
+
+   ```ts
+   import type { Handle } from '@sveltejs/kit';
+   import { themeBootScript } from '@lyeve-labs/ui-kit';
+
+   const boot = themeBootScript();
+
+   export const handle: Handle = ({ event, resolve }) =>
+     resolve(event, { transformPageChunk: ({ html }) => html.replace('%theme-boot%', boot) });
+   ```
+
+The page source then shows the script inside the tag. It sets `data-theme`
+from the stored choice or the operating system, paints the theme color with
+the theme's ink, and repaints it whenever the theme changes, so the browser
+chrome matches the page. Under a content security policy, give the tag
+`nonce="%sveltekit.nonce%"` or allow the script by its hash, which stays the
+same for a given kit version.
 
 To match your own brand, override individual tokens after the import, once
 for each theme. The `@theme` block sets the dark palette. The
@@ -236,12 +263,12 @@ too:
 ```
 
 Colors interact. In the light theme a filled button's label is near white,
-and the primary button lays a faint white lift over its fill, so a bright
-hover color fails there: `#e91e63` as the light `brand-light` leaves the
-label at 3.77:1. `checkPalette` finds pairs like that. It runs the contrast
-rules the kit's own palettes pass over your colors and returns each pair
-below its WCAG 2.2 floor with the theme, where it is painted, the two
-tokens, the ratio and the floor. An empty list means the palette passes:
+and the primary button lays a faint white lift over its fill. A bright hover
+color fails there: `#e91e63` as the light `brand-light` leaves the label at
+3.77:1. `checkPalette` finds pairs like that. It runs the contrast rules the
+kit's own palettes pass over your colors. It returns each pair below its WCAG
+2.2 floor with the theme, where it is painted, the two tokens, the ratio and
+the floor. An empty list means the palette passes:
 
 ```ts
 import { checkPalette } from '@lyeve-labs/ui-kit';
@@ -259,12 +286,12 @@ it does not check and on a theme other than `dark` and `light`, so a typo
 cannot pass.
 
 Every color above follows the theme, which is right for anything the app
-paints itself. An outline the app draws over content it does not own, such as
-a hover or a selection ring over a customer's page, cannot know the colors
-under it, and no theme color reads on all of them: the brand ring measures
-1.77:1 on a white page in the dark theme and 2.40:1 on a near-black page in the
-light theme, where an outline needs 3:1. For that outline the kit declares a
-pair that stays the same in every theme and scheme:
+paints itself. Some outlines sit over content the app does not own, such as a
+hover or a selection ring over a customer's page. Such an outline cannot know
+the colors under it, and no theme color reads on all of them. The brand ring
+measures 1.77:1 on a white page in the dark theme and 2.40:1 on a near-black
+page in the light theme, where an outline needs 3:1. For that outline the kit
+declares a pair that stays the same in every theme and scheme:
 
 | Token                     | Value     |
 | ------------------------- | --------- |
@@ -355,9 +382,9 @@ palette, so a value set on `:root` alone stops at the part.
 
 A page put together from several server renders, such as one for each block,
 passes each render its own `idPrefix`. Ids the components make count from
-the start of each render, so without it two renders repeat them: a label
-points at another block's field, and two accordions share a name, where
-opening an item in one closes an item in the other.
+the start of each render, so without it two renders repeat them. A label then
+points at another block's field, and two accordions share a name, so opening
+an item in one closes an item in the other.
 
 ## Motion
 
@@ -402,7 +429,8 @@ leaves through the same presets the kit's overlays use:
 ```
 
 `dialog`, `scrim`, `drawer`, `popover`, `toast`, `fade` and `collapse` read
-the tokens at run time, so retuning a token retunes them, and every one of them
+the tokens once the page is idle, and again when the root element's attributes
+change, such as on a theme switch. A retuned token reaches them that way. Each
 plays nothing for a reader who has asked for reduced motion. `fade` moves
 opacity alone, for an item that appears or leaves in place, such as a list row
 beside `animate:motion.reorder`: the row fades out where it stood while the
@@ -479,9 +507,9 @@ A page picks a role and `PageShell` picks the cap:
 | `full`    | none   | a canvas or a split pane                   |
 
 A surface lifted off the page (`Modal`, `Drawer`, a dialog) takes a rung of
-one shared ladder, so the same form is the same size whichever of the three a
-page opens it in: `sm` 448px, `md` 576px, `lg` 704px, `xl` 896px, and `full`
-1088px for a dialog holding a table.
+one shared ladder, so a form is the same size in any of the three. The rungs
+are `sm` 448px, `md` 576px, `lg` 704px, `xl` 896px, and `full` 1088px for a
+dialog holding a table.
 
 `Modal` and `Drawer` default to `size="auto"` and take the rung their body
 earns: `md` up to four fields, `lg` past four, `xl` past eight. The count is
@@ -685,7 +713,8 @@ palettes. A `Dropdown` item with `checked` is a `menuitemcheckbox` with
 in one order: `search` at the leading edge, then `filters`, then `actions` at
 the trailing edge. Below `md` each one takes a whole row. From `md` they share
 one row and sit on its bottom edge, so a field with a label above it lines up
-with a control that has none. The actions stay at the trailing edge at every
+with a control that has none. When the search would narrow below 20rem, the
+filters and the actions wrap to a row of their own. The actions stay at the trailing edge at every
 width. A `SegmentedControl` of options in `filters` scrolls sideways inside
 itself when its options are wider than the screen, so the page never scrolls
 sideways. A `SegmentedControl` of links stacks into a column instead, as it
@@ -851,10 +880,10 @@ refusal as its argument, such as `form?.error`. Never pass SvelteKit's whole
 inline, the argument reads `form`, so each new result moves focus again even
 when the words repeat. Focus moves to the first field marked invalid, whose
 error a screen reader reads as the field's description, opening a closed
-`details` around it first. With no such field, or one that still cannot take
-focus, such as a field in a hidden tab panel, focus goes to the message: the
-first element marked `data-refusal`, or the first `role="alert"`, such as a
-danger `Alert` or `FormMessage`. A message that takes no focus gets
+`details` around it first. Some fields still cannot take focus, such as one
+in a hidden tab panel. With no such field, or one of those, focus goes to the
+message: the first element marked `data-refusal`, or the first
+`role="alert"`, such as a danger `Alert` or `FormMessage`. A message that takes no focus gets
 `tabindex="-1"`. An empty refusal moves nothing.
 
 ```svelte
@@ -904,9 +933,9 @@ follow their best match.
 <AppShell {commands}>...</AppShell>
 ```
 
-The shortcut leaves the keys alone inside an editable region and inside an
-element that lists Ctrl+K or Cmd+K in `aria-keyshortcuts`, so a rich text
-editor's link dialog and a widget that binds the keys keep them. A handler
+The shortcut leaves the keys alone inside an editable region. It also leaves
+them inside an element that lists Ctrl+K or Cmd+K in `aria-keyshortcuts`, so a
+rich text editor's link dialog and a widget that binds the keys keep them. A handler
 that calls `preventDefault` on the key keeps it too. `CommandPalette` also
 mounts on its own, with `open` bound to a control of your own.
 
@@ -925,8 +954,8 @@ consume it need Node 24 or newer and may use any package manager.
 ```bash
 pnpm install            # install dependencies
 pnpm test               # run unit tests
-pnpm check              # type-check and svelte-check
-pnpm build              # svelte-package and publint, into dist/
+pnpm check              # svelte-check, which type-checks the TypeScript too
+pnpm build              # svelte-package into dist/, then publint
 ```
 
 ## Project layout
@@ -952,9 +981,10 @@ Maintainers: the release workflow is [`CONTRIBUTING.md`](CONTRIBUTING.md#release
 
 ## Contributing
 
-Bug reports, prop suggestions and component proposals are welcome. See
-[`CONTRIBUTING.md`](CONTRIBUTING.md) for the development setup and the coding
-conventions.
+Bug reports, prop suggestions and component proposals are welcome. Branch off
+`dev` and open your pull request against `dev`. `main` carries only releases.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the development setup and the
+coding conventions.
 
 ## License
 

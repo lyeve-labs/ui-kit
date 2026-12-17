@@ -6,9 +6,12 @@ document covers the setup, the conventions and the checks a change passes.
 
 ## Quick start
 
+Fork the repository on GitHub, then clone your fork and check out `dev`:
+
 ```bash
-git clone git@github.com:lyeve-labs/ui-kit.git
+git clone https://github.com/<your-account>/ui-kit.git
 cd ui-kit
+git checkout dev
 pnpm install
 pnpm test
 ```
@@ -43,11 +46,13 @@ tests/
   `Button`).
 - **Svelte 5 only.** Use runes (`$state`, `$derived`, `$effect`) and snippets.
   No `writable()`, no `$:` reactive statements, no `<slot />`.
-- **Type the props.** Every component has an explicit `interface Props { ... }`
-  and destructures with `let { ... }: Props = $props();`.
-- **Forward rest props with `[key: string]: unknown`** when the component is a
-  thin wrapper around a native element (Input, Textarea, Select). Consumers
-  pass `autocomplete`, `min` and `data-*` attributes through to the element.
+- **Type the props.** Declare an `interface Props { ... }` and destructure
+  with `let { ... }: Props = $props();`, or type the destructure inline.
+- **Forward the element's attributes** when the component wraps one native
+  element, as `Input` and `Button` do. Type the props as the element's
+  attributes from `svelte/elements`, minus the ones the component owns, and
+  spread the rest onto the element. Consumers then pass `autocomplete`, `min`
+  and `data-*` attributes through.
 - **Read tokens, not hex.** Use `bg-surface`, `text-fg` and `border-line`,
   never `#151D30` or `gray-700`, so a palette change reaches every component.
 - **Take a `class` prop.** A consumer appends classes through `class={cls}`
@@ -58,7 +63,7 @@ tests/
 - The Svelte compiler is configured to **throw on any a11y warning** (see
   `svelte.config.js`). Fix the markup rather than turning the check off.
 - Every interactive element must be keyboard-reachable and have a visible
-  focus style. Reuse the global `:focus-visible` token from `theme.css`.
+  focus style. Reuse the global `:focus-visible` style from `theme.css`.
 - Form inputs always have an associated label, either via the `label` prop or
   a wrapping `<Label />` and matching `id`/`for`.
 
@@ -79,14 +84,15 @@ tests/
 3. Write a sentence of JSDoc on every prop, which is what a consumer reads in
    the editor.
 4. Add a colocated `<Name>.test.ts`.
-5. Add an entry to [`CHANGELOG.md`](CHANGELOG.md) under `[Unreleased]`.
+5. Add an entry to [`CHANGELOG.md`](CHANGELOG.md) under an `[Unreleased]`
+   heading at the top. Add the heading when the file has none.
 
 ## Verifying changes
 
 Before pushing:
 
 ```bash
-pnpm check          # tsc and svelte-check
+pnpm check          # svelte-check, which type-checks the TypeScript too
 pnpm test           # vitest
 pnpm format:check   # prettier
 pnpm build          # svelte-package and publint
@@ -131,10 +137,17 @@ One logical change per branch.
 
 ## Releases
 
-Releases are cut from `main` after the relevant changelog section is moved
-out of `[Unreleased]` and the version is bumped in `package.json`. A
-maintainer tags that commit `v<version>`, pushes the tag, and then publishes the
-package to npm from that tag.
+A release goes from `dev` to `main` in a pull request merged with a merge
+commit. Before it, a maintainer lands one change on `dev` that:
+
+1. Sets the new version in `package.json`.
+2. Carries the output of `pnpm version:sync`, which writes that version into
+   the `VERSION` that `src/lib/index.ts` exports.
+3. Renames `[Unreleased]` in the changelog to that version and the date.
+
+`pnpm build` fails while the three disagree. Once the pull request is merged,
+the maintainer tags the merge commit on `main` as `v<version>`, pushes the tag
+and publishes the package to npm from it.
 
 Publishing runs the type check, the unit tests and the component tests first,
 through the package's `prepublishOnly` script, and any failure stops the
@@ -150,4 +163,5 @@ Two failures come from the machine rather than the code:
 
 ## Questions
 
-Open an issue with the `question` label.
+Open an issue with the bug report or feature request form, whichever is
+closer to your question. A maintainer labels it `question`.
