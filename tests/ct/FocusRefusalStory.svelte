@@ -8,7 +8,7 @@
 
   type Answer = { error?: string; emailError?: string; at: number } | null;
 
-  let { answers }: { answers: Answer[] } = $props();
+  let { answers, standing = false }: { answers: Answer[]; standing?: boolean } = $props();
 
   let form = $state<Answer>(null);
   let submits = $state(0);
@@ -20,7 +20,10 @@
   }
 </script>
 
-<form {onsubmit} {@attach focusRefusal(form)}>
+<form {onsubmit} {@attach focusRefusal(form?.error || form?.emailError)}>
+  {#if standing}
+    <Alert tone="warn">Your trial ends in three days.</Alert>
+  {/if}
   {#if form?.error}
     <Alert tone="danger">{form.error}</Alert>
   {/if}

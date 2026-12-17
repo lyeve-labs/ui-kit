@@ -10,10 +10,12 @@ const CONTROL =
  * hears the answer instead of staying on the button below it.
  *
  * Attach it to the form, or to the element holding the form and its
- * refusal, with the refusal as its argument. Each new refusal is a new value,
- * so the attachment runs again and focus moves again:
+ * refusal, with the refusal as its argument. Pass the refusal itself, never
+ * SvelteKit's whole `form`, which holds a success's data too. Written inline,
+ * the argument reads `form`, so each new result runs the attachment again,
+ * even when the words repeat:
  *
- *     <form method="POST" use:enhance {@attach focusRefusal(form)}>
+ *     <form method="POST" use:enhance {@attach focusRefusal(form?.error)}>
  *
  * Nothing moves while the argument is empty. Otherwise focus goes to the
  * first field marked `aria-invalid="true"`, in page order, because fixing it

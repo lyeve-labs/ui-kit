@@ -46,8 +46,8 @@ test('moves focus again on each refusal', async ({ mount, page }) => {
   await expect(page.getByRole('alert')).toBeFocused();
 });
 
-test('leaves focus alone when nothing was refused', async ({ mount, page }) => {
-  await mount(FocusRefusalStory, { props: { answers: [null] } });
+test('leaves focus alone after a save, beside a standing warning', async ({ mount, page }) => {
+  await mount(FocusRefusalStory, { props: { answers: [{ at: 1 }], standing: true } });
   const save = page.getByRole('button', { name: 'Save' });
   await save.click();
   await expect(save).toBeFocused();
