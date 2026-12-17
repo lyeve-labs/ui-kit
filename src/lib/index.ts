@@ -202,6 +202,9 @@ export type { DialogOptions, DialogEntry, DialogSize } from './components/dialog
 
 // Utilities
 export { cn, type ClassValue } from './utils/cn.js';
+// Moves focus to the first field a refused submit names, or else to the
+// refusal itself, attached to the form with the refusal as its argument.
+export { focusRefusal } from './utils/focus-refusal.js';
 // The placement the kit's own menus open through, for a popover an app draws
 // itself. It fits the panel to the column that clips it and refits on resize.
 export { placePanel } from './internal/panel.js';

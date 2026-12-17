@@ -838,6 +838,27 @@ say the status.
 <Indicator tone="danger" label="Offline" showLabel />
 ```
 
+### Focus after a refused submit
+
+A refused submit leaves focus on the button, below an answer a keyboard or
+screen reader user never reaches. Attach `focusRefusal` to the form with the
+refusal as its argument. Focus moves to the first field marked invalid, whose
+error a screen reader reads as the field's description, or else to the
+message: the first element marked `data-refusal`, or the first `role="alert"`,
+such as a danger `Alert` or `FormMessage`. A message that takes no focus
+gets `tabindex="-1"`. Each new refusal moves focus again, and an empty one
+moves nothing.
+
+```svelte
+<form method="POST" use:enhance {@attach focusRefusal(form)}>
+  {#if form?.error}
+    <Alert tone="danger">{form.error}</Alert>
+  {/if}
+  <Input label="Email" name="email" error={form?.emailError} />
+  <Button type="submit">Save</Button>
+</form>
+```
+
 ## Local development
 
 The kit is developed on Node 26 and installs with pnpm only. Applications that
