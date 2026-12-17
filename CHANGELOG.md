@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- A toast can carry one action, such as Undo: pass `{ action: { label, run } }` as the options of `toast.success`, `toast.info`, `toast.warn`, `toast.error` or `toast.push`. The `Toaster` draws it as a button. Pressing it calls `run` and closes the toast. A toast with an action stays at least 10 seconds. A number in that place is still the timeout, so every existing call keeps working.
+
+### Fixed
+
+- A warning or failure toast now stays until it is dismissed. Before, every toast closed after 4 seconds, so a reader who looked away never learned that a save failed.
+- A timed toast now stops counting while the pointer rests on it or focus is inside it, and counts on with the time it had left once both have left.
+
 ## [0.68.2] - 2026-12-17
 
 ### Fixed

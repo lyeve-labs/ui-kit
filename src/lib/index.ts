@@ -182,7 +182,7 @@ export { default as Toaster } from './components/Toaster.svelte';
 
 // The toast queue
 export { toast } from './stores/toast.svelte.js';
-export type { Toast, ToastTone } from './stores/toast.svelte.js';
+export type { Toast, ToastAction, ToastOptions, ToastTone } from './stores/toast.svelte.js';
 
 // Dialogs, opened with openDialog or confirm
 export { default as DialogContainer } from './components/dialog/DialogContainer.svelte';

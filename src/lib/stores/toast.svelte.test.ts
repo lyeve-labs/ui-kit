@@ -51,7 +51,7 @@ describe('toast store', () => {
   });
 
   it('auto-expires a toast exactly at its timeout', () => {
-    toast.push('warn', 'expiring', 1000);
+    toast.push('success', 'expiring', 1000);
     expect(toast.items).toHaveLength(1);
     vi.advanceTimersByTime(999);
     expect(toast.items).toHaveLength(1);
@@ -77,6 +77,53 @@ describe('toast store', () => {
     vi.advanceTimersByTime(500);
     expect(toast.items).toHaveLength(1);
     expect(toast.items[0].id).toBe(keep);
+  });
+
+  it.each(['danger', 'warn'] as const)('keeps a %s toast until it is dismissed', (tone) => {
+    const id = toast.push(tone, 'Could not save the entry.');
+    vi.advanceTimersByTime(60_000);
+    expect(toast.items).toHaveLength(1);
+    expect(toast.items[0].timeout).toBe(0);
+    toast.dismiss(id);
+    expect(toast.items).toHaveLength(0);
+  });
+
+  it('keeps an error toast even when the caller asks for a timeout', () => {
+    toast.error('Could not save the entry.', 1000);
+    vi.advanceTimersByTime(60_000);
+    expect(toast.items).toHaveLength(1);
+  });
+
+  it('pauses the clock and resumes it with the time left', () => {
+    const id = toast.success('Saved', 1000);
+    vi.advanceTimersByTime(600);
+    toast.pause(id);
+    vi.advanceTimersByTime(10_000);
+    expect(toast.items).toHaveLength(1);
+    toast.resume(id);
+    vi.advanceTimersByTime(399);
+    expect(toast.items).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(toast.items).toHaveLength(0);
+  });
+
+  it('keeps a toast with an action long enough to use it', () => {
+    toast.success('Entry deleted.', { action: { label: 'Undo', run: () => {} } });
+    expect(toast.items[0].timeout).toBe(10_000);
+    vi.advanceTimersByTime(9_999);
+    expect(toast.items).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(toast.items).toHaveLength(0);
+  });
+
+  it('runs the action once and closes the toast', () => {
+    const run = vi.fn();
+    const id = toast.success('Entry deleted.', { action: { label: 'Undo', run } });
+    toast.act(id);
+    expect(run).toHaveBeenCalledOnce();
+    expect(toast.items).toHaveLength(0);
+    toast.act(id);
+    expect(run).toHaveBeenCalledOnce();
   });
 
   describe('tone helpers', () => {

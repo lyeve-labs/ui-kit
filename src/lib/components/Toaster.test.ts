@@ -1,5 +1,6 @@
 import { fireEvent, render } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { flushSync } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from '../stores/toast.svelte.js';
 import Toaster from './Toaster.svelte';
 
@@ -9,6 +10,68 @@ describe('Toaster', () => {
   });
   afterEach(() => {
     toast.items = [];
+    vi.useRealTimers();
+  });
+
+  it('keeps a failure toast on screen past the old four seconds', () => {
+    vi.useFakeTimers();
+    toast.error('Could not save the entry.');
+    const { queryByText } = render(Toaster);
+    vi.advanceTimersByTime(60_000);
+    flushSync();
+    expect(queryByText('Could not save the entry.')).not.toBeNull();
+  });
+
+  it('holds a timed toast while the pointer rests on it', async () => {
+    vi.useFakeTimers();
+    toast.success('Saved', 1000);
+    const { getByText, queryByText } = render(Toaster);
+    const box = getByText('Saved').parentElement as HTMLElement;
+    await fireEvent.pointerEnter(box);
+    vi.advanceTimersByTime(5000);
+    flushSync();
+    expect(queryByText('Saved')).not.toBeNull();
+    await fireEvent.pointerLeave(box);
+    vi.advanceTimersByTime(1000);
+    flushSync();
+    expect(queryByText('Saved')).toBeNull();
+  });
+
+  it('holds a timed toast while focus is inside it', async () => {
+    vi.useFakeTimers();
+    toast.success('Saved', 1000);
+    const { getByLabelText, queryByText } = render(Toaster);
+    const close = getByLabelText('Close');
+    await fireEvent.focusIn(close);
+    vi.advanceTimersByTime(5000);
+    flushSync();
+    expect(queryByText('Saved')).not.toBeNull();
+    await fireEvent.focusOut(close, { relatedTarget: document.body });
+    vi.advanceTimersByTime(1000);
+    flushSync();
+    expect(queryByText('Saved')).toBeNull();
+  });
+
+  it('keeps holding while the pointer leaves and focus stays inside', async () => {
+    vi.useFakeTimers();
+    toast.success('Saved', 1000);
+    const { getByText, getByLabelText, queryByText } = render(Toaster);
+    const box = getByText('Saved').parentElement as HTMLElement;
+    await fireEvent.pointerEnter(box);
+    await fireEvent.focusIn(getByLabelText('Close'));
+    await fireEvent.pointerLeave(box);
+    vi.advanceTimersByTime(5000);
+    flushSync();
+    expect(queryByText('Saved')).not.toBeNull();
+  });
+
+  it('runs the action and closes the toast', async () => {
+    const run = vi.fn();
+    toast.success('Entry deleted.', { action: { label: 'Undo', run } });
+    const { getByRole, queryByText } = render(Toaster);
+    await fireEvent.click(getByRole('button', { name: 'Undo' }));
+    expect(run).toHaveBeenCalledOnce();
+    expect(queryByText('Entry deleted.')).toBeNull();
   });
 
   it('renders a pushed toast message', () => {
