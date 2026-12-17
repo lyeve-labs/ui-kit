@@ -10,9 +10,8 @@ import { styleWithKit } from './kit-css.js';
 const QUESTION = 'Discard your unsaved changes?';
 
 // The question mounts after the page is styled, so its classes come from its
-// sources: unstyled, it would sit under the panel it asks about. The stack
-// takes its layer from the modal token, which the Modal's class emits.
-const ASK = ['dialog/Dialog.svelte', 'dialog/ConfirmDialog.svelte', 'Modal.svelte'].map(
+// sources: unstyled, it would sit under the panel it asks about.
+const ASK = ['dialog/Dialog.svelte', 'dialog/ConfirmDialog.svelte'].map(
   (file) => new URL(`../../src/lib/components/${file}`, import.meta.url).pathname,
 );
 
