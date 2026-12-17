@@ -3,6 +3,8 @@
   // and enough pages to scroll. One action opens a Modal of its own. A click
   // on a link to /next-page is taken the way a client router takes it: the
   // address changes and the new page's autofocus field takes focus at once.
+  // A link to /kept-page changes the address and leaves focus where it is,
+  // as a router told to keep focus does.
   import CommandPalette, {
     type PaletteCommand,
   } from '../../src/lib/components/CommandPalette.svelte';
@@ -21,10 +23,11 @@
   $effect(() => {
     function takeLink(event: MouseEvent) {
       const link = (event.target as Element).closest('a');
-      if (link === null || link.getAttribute('href') !== '/next-page') return;
+      const href = link?.getAttribute('href');
+      if (href !== '/next-page' && href !== '/kept-page') return;
       event.preventDefault();
-      history.pushState({}, '', '/next-page');
-      navigate('next');
+      history.pushState({}, '', href);
+      if (href === '/next-page') navigate('next');
     }
     document.addEventListener('click', takeLink);
     return () => document.removeEventListener('click', takeLink);
@@ -55,6 +58,7 @@
     },
     { id: 'news', label: 'Release news', group: 'Pages', href: '#news' },
     { id: 'next', label: 'Next page', group: 'Pages', href: '/next-page' },
+    { id: 'kept', label: 'Kept focus page', group: 'Pages', href: '/kept-page' },
     ...pages,
     { id: 'new', label: 'New content type', group: 'Actions', run: () => (creating = true) },
     { id: 'theme', label: 'Switch theme', group: 'Actions', run: () => (ran = 'theme') },

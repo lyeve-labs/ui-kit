@@ -90,13 +90,27 @@ test.describe('CommandPalette', () => {
     ]);
   });
 
-  test('follows a link row on Enter and closes', async ({ page }) => {
+  test('follows a link row on Enter, closes, and returns focus to the opener', async ({ page }) => {
     const opener = page.getByRole('button', { name: 'Open palette' });
     await opener.click();
     await search(page).fill('webh');
     await page.keyboard.press('Enter');
     await expect(palette(page)).toHaveCount(0);
     expect(await page.evaluate(() => location.hash)).toBe('#webhooks');
+    // A fragment link leaves focus in the panel, so it goes back to the opener.
+    await expect(opener).toBeFocused();
+  });
+
+  test('returns focus to the opener after a navigation that keeps focus', async ({ page }) => {
+    const opener = page.getByRole('button', { name: 'Open palette' });
+    await opener.click();
+    await search(page).fill('kept');
+    await page.keyboard.press('Enter');
+    await expect(palette(page)).toHaveCount(0);
+    expect(await page.evaluate(() => location.pathname)).toBe('/kept-page');
+    await expect(opener).toBeFocused();
+    await page.waitForTimeout(300);
+    await expect(opener).toBeFocused();
   });
 
   test('leaves focus where the new page put it after a link row navigates', async ({ page }) => {

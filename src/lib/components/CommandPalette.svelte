@@ -107,12 +107,28 @@
   let pending: (() => void) | undefined;
 
   /**
-   * The address the reader left from by a link row, or undefined. A router
-   * that finishes the navigation before the exit ends has already put focus
-   * on the new page, and the overlay must not hand it back to the opener.
+   * The address the reader left from by a link row, or undefined, and
+   * whether anything outside the panel took focus since. A router that moved
+   * focus to the new page keeps it there. Focus goes back to the opener when
+   * the address did not change, or when nothing took focus: a fragment link,
+   * or a router asked to keep focus.
+   *
+   * Where focus sits at unmount says nothing, because the exit makes the
+   * panel inert and the browser drops its focus to the body before then.
    */
   let leftFrom: string | undefined;
-  const returnFocus = (): boolean => leftFrom === undefined || location.href === leftFrom;
+  let focusTaken = false;
+  const returnFocus = (): boolean =>
+    leftFrom === undefined || location.href === leftFrom || !focusTaken;
+
+  function watchFocus(panel: HTMLElement): () => void {
+    const taken = (event: FocusEvent) => {
+      if (leftFrom === undefined) return;
+      if (event.target instanceof Node && !panel.contains(event.target)) focusTaken = true;
+    };
+    document.addEventListener('focusin', taken, true);
+    return () => document.removeEventListener('focusin', taken, true);
+  }
 
   function close(): void {
     open = false;
@@ -225,6 +241,7 @@
     if (!open) return;
     untrack(() => {
       leftFrom = undefined;
+      focusTaken = false;
       query = '';
       spoken = { n: 0, text: '' };
       box.setActive(-1);
@@ -298,6 +315,7 @@
     <div
       use:overlay={{ returnFocus }}
       use:anchor
+      {@attach watchFocus}
       {@attach runAfterClose}
       transition:motion.dialog|global
       role="dialog"
