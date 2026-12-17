@@ -64,9 +64,19 @@ class ToastStore {
   /** Kept out of `items`, so a tick of the clock never redraws the stack. */
   #clocks = new Map<number, Clock>();
 
-  /** `options` as a number is the timeout, the signature every caller had. */
+  /**
+   * `options` as a number is the timeout, the signature every caller had.
+   *
+   * A visible toast with the same tone and message gives way to the new one.
+   * A failure stays until it is dismissed, so a button pressed again after
+   * each failure would otherwise stack the same sentence up the window.
+   */
   push(tone: ToastTone, message: string, options: number | ToastOptions = {}): number {
     const opts = typeof options === 'number' ? { timeout: options } : options;
+    const same = this.items.find(
+      (t) => t.message === message && statusTone(t.tone) === statusTone(tone),
+    );
+    if (same) this.dismiss(same.id);
     const id = ++seq;
     const timeout = timeoutFor(tone, opts);
     this.items.push(

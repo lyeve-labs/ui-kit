@@ -126,6 +126,27 @@ describe('toast store', () => {
     expect(run).toHaveBeenCalledOnce();
   });
 
+  it('replaces a visible toast of the same tone and message with the new one', () => {
+    const first = toast.error('Could not run the check.');
+    const other = toast.error('Could not save the entry.');
+    const second = toast.error('Could not run the check.');
+    expect(second).not.toBe(first);
+    expect(toast.items.map((t) => t.id)).toEqual([other, second]);
+    // The same words in another tone are another toast.
+    toast.success('Could not run the check.');
+    expect(toast.items).toHaveLength(3);
+  });
+
+  it('drops the replaced toast clock, so it never closes the new one', () => {
+    toast.success('Saved', 1000);
+    vi.advanceTimersByTime(900);
+    toast.success('Saved', 1000);
+    vi.advanceTimersByTime(999);
+    expect(toast.items).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(toast.items).toHaveLength(0);
+  });
+
   describe('tone helpers', () => {
     it('info() pushes the canonical brand tone', () => {
       toast.info('x');

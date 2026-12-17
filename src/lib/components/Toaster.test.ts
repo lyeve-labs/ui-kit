@@ -137,6 +137,17 @@ describe('Toaster', () => {
     ]);
   });
 
+  it('keeps the stack inside the window and scrolls it there', () => {
+    // Failures stay until dismissed, so a run of them grew past the top of the
+    // window with their Close buttons out of reach.
+    const { container } = render(Toaster);
+    const stack = container.querySelector('[aria-live]')!.parentElement as HTMLElement;
+    expect(stack.classList).toContain('max-h-[calc(100dvh-2rem)]');
+    expect(stack.classList).toContain('overflow-y-auto');
+    // Reversed, a scrolled stack starts at its end, so the newest stays in sight.
+    expect(stack.classList).toContain('flex-col-reverse');
+  });
+
   it('applies the danger tone styles', () => {
     toast.push('danger', 'Error occurred', 0);
     const { container } = render(Toaster);

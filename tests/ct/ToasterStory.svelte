@@ -5,9 +5,16 @@
   import Toaster from '../../src/lib/components/Toaster.svelte';
   import { toast } from '../../src/lib/stores/toast.svelte.js';
 
-  let { message, timeout = 0 }: { message: string; timeout?: number } = $props();
+  let {
+    message,
+    timeout = 0,
+    tone = 'info',
+    count = 1,
+  }: { message: string; timeout?: number; tone?: 'info' | 'danger'; count?: number } = $props();
 
-  toast.push('info', message, timeout);
+  // Each copy carries its number, since the same words replace each other.
+  for (let i = 1; i <= count; i++)
+    toast.push(tone, count > 1 ? `${message} ${i}` : message, timeout);
 </script>
 
 <Toaster />
