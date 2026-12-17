@@ -137,6 +137,21 @@ describe('toast store', () => {
     expect(toast.items).toHaveLength(3);
   });
 
+  it('never replaces a toast that carries an action', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const a = toast.success('Entry deleted.', { action: { label: 'Undo', run: first } });
+    const b = toast.success('Entry deleted.', { action: { label: 'Undo', run: second } });
+    toast.act(a);
+    toast.act(b);
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
+    // Nor does a plain toast replace one that carries an action.
+    const c = toast.success('Entry restored.', { action: { label: 'Undo', run: () => {} } });
+    toast.success('Entry restored.');
+    expect(toast.items.map((t) => t.id)).toContain(c);
+  });
+
   it('drops the replaced toast clock, so it never closes the new one', () => {
     toast.success('Saved', 1000);
     vi.advanceTimersByTime(900);

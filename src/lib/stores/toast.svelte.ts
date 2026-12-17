@@ -69,13 +69,17 @@ class ToastStore {
    *
    * A visible toast with the same tone and message gives way to the new one.
    * A failure stays until it is dismissed, so a button pressed again after
-   * each failure would otherwise stack the same sentence up the window.
+   * each failure would otherwise stack the same sentence up the window. A
+   * toast with an action is never replaced and never replaces one, because
+   * each Undo belongs to its own change.
    */
   push(tone: ToastTone, message: string, options: number | ToastOptions = {}): number {
     const opts = typeof options === 'number' ? { timeout: options } : options;
-    const same = this.items.find(
-      (t) => t.message === message && statusTone(t.tone) === statusTone(tone),
-    );
+    const same = opts.action
+      ? undefined
+      : this.items.find(
+          (t) => !t.action && t.message === message && statusTone(t.tone) === statusTone(tone),
+        );
     if (same) this.dismiss(same.id);
     const id = ++seq;
     const timeout = timeoutFor(tone, opts);
