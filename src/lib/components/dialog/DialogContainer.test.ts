@@ -63,6 +63,7 @@ describe('two mounted DialogContainers', () => {
     const second = render(DialogContainer);
     openDialog({ id: 'handed', title: 'Handed' }).catch(() => {});
     flushSync();
+    expect(second.container.querySelector('[role="dialog"]')).toBeNull();
     first.unmount();
     flushSync();
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
