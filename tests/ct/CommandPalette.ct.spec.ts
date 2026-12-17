@@ -90,14 +90,28 @@ test.describe('CommandPalette', () => {
     ]);
   });
 
-  test('follows a link row on Enter, closes, and returns focus to the opener', async ({ page }) => {
+  test('follows a link row on Enter and closes', async ({ page }) => {
     const opener = page.getByRole('button', { name: 'Open palette' });
     await opener.click();
     await search(page).fill('webh');
     await page.keyboard.press('Enter');
     await expect(palette(page)).toHaveCount(0);
     expect(await page.evaluate(() => location.hash)).toBe('#webhooks');
-    await expect(opener).toBeFocused();
+  });
+
+  test('leaves focus where the new page put it after a link row navigates', async ({ page }) => {
+    // Motion stays on, so the exit plays after the route has focused its field.
+    expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(
+      false,
+    );
+    await page.getByRole('button', { name: 'Open palette' }).click();
+    await search(page).fill('next');
+    await page.keyboard.press('Enter');
+    const field = page.getByRole('textbox', { name: 'Next page field' });
+    await expect(field).toBeFocused();
+    await page.waitForTimeout(300);
+    await expect(palette(page)).toHaveCount(0);
+    await expect(field).toBeFocused();
   });
 
   test('runs an action after the palette closes', async ({ page }) => {

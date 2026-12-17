@@ -106,6 +106,14 @@
   /** The command chosen by a row that runs one, held until the palette is gone. */
   let pending: (() => void) | undefined;
 
+  /**
+   * The address the reader left from by a link row, or undefined. A router
+   * that finishes the navigation before the exit ends has already put focus
+   * on the new page, and the overlay must not hand it back to the opener.
+   */
+  let leftFrom: string | undefined;
+  const returnFocus = (): boolean => leftFrom === undefined || location.href === leftFrom;
+
   function close(): void {
     open = false;
   }
@@ -115,7 +123,16 @@
    * browser or by whatever router listens for clicks on links.
    */
   function activate(index: number): void {
-    document.getElementById(`${uid}-option-${index}`)?.click();
+    const id = box.optionAttrs(index).id;
+    if (typeof id === 'string') document.getElementById(id)?.click();
+  }
+
+  /** A plain activation of a link row navigates this tab. A modified one opens another. */
+  function follow(event: MouseEvent, command: PaletteCommand): void {
+    const modified =
+      event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+    if (!modified) leftFrom = location.href;
+    choose(command);
   }
 
   function choose(command: PaletteCommand): void {
@@ -207,6 +224,7 @@
   $effect(() => {
     if (!open) return;
     untrack(() => {
+      leftFrom = undefined;
       query = '';
       spoken = { n: 0, text: '' };
       box.setActive(-1);
@@ -243,7 +261,7 @@
       tabindex="-1"
       aria-selected={active ? 'true' : 'false'}
       {...box.optionAttrs(index)}
-      onclick={() => choose(command)}
+      onclick={(event) => follow(event, command)}
       onmouseenter={() => box.setActive(index)}
       class={panelOption({ active, selected: false, disabled: false })}
     >
@@ -278,7 +296,7 @@
     ></button>
 
     <div
-      use:overlay
+      use:overlay={{ returnFocus }}
       use:anchor
       {@attach runAfterClose}
       transition:motion.dialog|global
