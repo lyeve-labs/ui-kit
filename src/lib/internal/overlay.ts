@@ -109,6 +109,9 @@ export function guardClose(dirty: () => boolean, close: () => void): () => void 
   };
 }
 
+/** The panel of every open overlay, the newest last. */
+const panels: HTMLElement[] = [];
+
 function focusable(node: HTMLElement): HTMLElement[] {
   return [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el === document.activeElement,
@@ -127,6 +130,7 @@ export function overlay(node: HTMLElement): { destroy(): void } {
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   lockBodyScroll();
+  panels.push(node);
 
   // A panel may name where focus lands with data-initial-focus: a confirm
   // dialog puts it on Cancel, so that Enter on a dialog a person has not read
@@ -169,9 +173,20 @@ export function overlay(node: HTMLElement): { destroy(): void } {
     destroy() {
       node.removeEventListener('keydown', onkeydown);
       unlockBodyScroll();
-      // The opener can be gone by now, for instance a row action whose row the
-      // dialog just deleted, so this is deliberately best effort.
+      panels.splice(panels.lastIndexOf(node), 1);
       previous?.focus?.();
+      // The opener can be gone by now, for instance a row action whose row the
+      // dialog just deleted. Focus left inside the closing panel, or on the
+      // body, is lost to a keyboard and a screen reader, so it goes to the
+      // overlay still open under this one, or else to the main region, which
+      // AppShell makes focusable.
+      const at = document.activeElement;
+      if (at !== null && at !== document.body && !node.contains(at)) return;
+      const under = panels.at(-1);
+      const target = under
+        ? (focusable(under)[0] ?? under)
+        : document.querySelector<HTMLElement>('main');
+      target?.focus();
     },
   };
 }

@@ -810,6 +810,14 @@ asks. The question opens in the dialog stack, so the page mounts a
 </Drawer>
 ```
 
+### Where focus goes when an overlay closes
+
+A `Modal`, `Drawer` or dialog hands focus back to the control that opened it.
+When that control is gone, such as a row deleted from its own dialog, focus
+moves into the overlay still open under it, or else to the page's `<main>`.
+`AppShell` gives its main region `tabindex="-1"`, and a page that draws its
+own `<main>` does the same so the region can take focus.
+
 ## Local development
 
 The kit is developed on Node 26 and installs with pnpm only. Applications that
