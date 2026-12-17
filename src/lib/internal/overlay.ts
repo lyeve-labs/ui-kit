@@ -11,6 +11,12 @@
  * Not exported from the package entry point: this is an implementation detail.
  */
 
+import {
+  confirm,
+  dismissDialog,
+  getDialogStack,
+  hasContainer,
+} from '../components/dialog/dialog-manager.svelte.js';
 import { countFields } from './field.js';
 
 /**
@@ -20,6 +26,12 @@ import { countFields } from './field.js';
  */
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * True in a development build. Vite and SvelteKit replace `import.meta.env`,
+ * and anywhere else it is undefined, which reads as production.
+ */
+const DEV = (import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV === true;
 
 /**
  * Counted rather than boolean: a dialog opened from inside a drawer must not
@@ -74,6 +86,70 @@ export function closeOnEscape(close: () => void): () => void {
   };
 }
 
+/**
+ * Wraps an overlay's close so it asks before it drops unsaved edits.
+ *
+ * Escape, the scrim and the close cross all unmount the body, and a form in
+ * it goes with them. While `dirty` reads true, each of them asks in the kit's
+ * confirm, in the words a page guard asks with when a person leaves a page.
+ * Cancel keeps the panel open and puts focus back where it was. A caller that
+ * closes the panel itself, as a submit does once it saved, sets `open` and
+ * never comes through here, so it never asks.
+ *
+ * `cancel` takes a pending question away. The panel calls it when it closes
+ * or unmounts by any other way, so the question never outlives its panel and
+ * a late Discard never closes a panel that is already gone.
+ *
+ * The question opens in the dialog stack, so the page mounts a
+ * DialogContainer, as it does for every confirm. With none mounted nobody
+ * could answer it, so the panel closes as a clean one does, with a warning
+ * in development.
+ */
+export function guardClose(
+  dirty: () => boolean,
+  close: () => void,
+): { close(): void; cancel(): void } {
+  // The stack id of the question waiting for its answer.
+  let pending: string | null = null;
+  return {
+    close() {
+      if (!dirty()) return close();
+      if (!hasContainer()) {
+        if (DEV) {
+          console.warn(
+            'A dirty Modal or Drawer closed without asking, because no DialogContainer is mounted to ask in.',
+          );
+        }
+        return close();
+      }
+      if (pending !== null) return;
+      const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const answer = confirm(
+        'Discard your unsaved changes?',
+        'They have not been saved. Save first to keep them.',
+        { confirmLabel: 'Discard' },
+      );
+      const asked = getDialogStack().at(-1)?.id ?? null;
+      pending = asked;
+      void answer.then((discard) => {
+        if (pending !== asked) return;
+        pending = null;
+        if (discard) close();
+        else if (back?.isConnected) back.focus();
+      });
+    },
+    cancel() {
+      if (pending === null) return;
+      const asked = pending;
+      pending = null;
+      dismissDialog(asked);
+    },
+  };
+}
+
+/** The panel of every open overlay, the newest last. */
+const panels: HTMLElement[] = [];
+
 function focusable(node: HTMLElement): HTMLElement[] {
   return [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el === document.activeElement,
@@ -92,6 +168,7 @@ export function overlay(node: HTMLElement): { destroy(): void } {
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   lockBodyScroll();
+  panels.push(node);
 
   // A panel may name where focus lands with data-initial-focus: a confirm
   // dialog puts it on Cancel, so that Enter on a dialog a person has not read
@@ -134,9 +211,20 @@ export function overlay(node: HTMLElement): { destroy(): void } {
     destroy() {
       node.removeEventListener('keydown', onkeydown);
       unlockBodyScroll();
-      // The opener can be gone by now, for instance a row action whose row the
-      // dialog just deleted, so this is deliberately best effort.
+      panels.splice(panels.lastIndexOf(node), 1);
       previous?.focus?.();
+      // The opener can be gone by now, for instance a row action whose row the
+      // dialog just deleted. Focus left inside the closing panel, or on the
+      // body, is lost to a keyboard and a screen reader, so it goes to the
+      // overlay still open under this one, or else to the main region, which
+      // AppShell makes focusable.
+      const at = document.activeElement;
+      if (at !== null && at !== document.body && !node.contains(at)) return;
+      const under = panels.at(-1);
+      const target = under
+        ? (focusable(under)[0] ?? under)
+        : document.querySelector<HTMLElement>('main');
+      target?.focus();
     },
   };
 }

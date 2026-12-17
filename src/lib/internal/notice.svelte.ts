@@ -89,10 +89,10 @@ export interface Notice {
 /**
  * The behavior of a message that may report an outcome.
  *
- * A failure and a warning interrupt, because the reader has to act. Anything
- * else waits for a pause. A message that also clears itself is never
- * assertive: it would interrupt to say something and then take it away. The
- * polite branch takes no role: browsers expose role="status" as a status bar,
+ * A failure and a warning interrupt, because the reader has to act, and
+ * never clear themselves. Anything else waits for a pause. A message that
+ * clears itself is never assertive: it would interrupt to say something and
+ * then take it away. The polite branch takes no role: browsers expose role="status" as a status bar,
  * and Orca speaks nothing inserted into one.
  *
  * An outcome message arrives inside `{#if form}` already holding its text, so
@@ -110,13 +110,18 @@ export interface Notice {
  * so text is never pulled away from somebody reading it.
  */
 export function createNotice(options: NoticeOptions): Notice {
-  const delay = $derived.by(() => {
+  const asked = $derived.by(() => {
     const value = options.autoDismiss();
     return value === true ? DISMISS_AFTER : Number(value) || 0;
   });
-  const live = $derived((options.tone() === 'danger' || options.tone() === 'warn') && delay <= 0);
+  // A failure or a warning stays until it is dismissed, whatever the caller
+  // passed, because the reader has to act on it. It keeps the close the timer
+  // would have drawn.
+  const urgent = $derived(options.tone() === 'danger' || options.tone() === 'warn');
+  const delay = $derived(urgent ? 0 : asked);
+  const live = $derived(urgent);
   const outcome = $derived(!live && (delay > 0 || options.announce()));
-  const closable = $derived(options.dismissible() || delay > 0);
+  const closable = $derived(options.dismissible() || asked > 0);
   const fill = deferFill(() => outcome, options.region);
 
   let closed = $state(false);

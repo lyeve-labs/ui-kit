@@ -41,8 +41,9 @@ function kitCompiler() {
  *
  * A class the markup gains only after a change, such as the variant that hides
  * a folded pane's body, is not on the page yet, so it would get no rule. Each
- * file in `sources` adds every word it holds as a candidate, the way Tailwind
- * scans a consumer's files, and a word that is no class builds nothing. Words
+ * file in `sources` adds every word and every theme variable it names as a
+ * candidate, the way Tailwind scans a consumer's files, and a word that is no
+ * class builds nothing. Words
  * split at white space, quotes and braces, never at angle brackets, which a
  * class such as `[&>svg]:size-4` holds.
  */
@@ -55,7 +56,12 @@ export async function styleWithKit(
     ...new Set([...document.querySelectorAll('*')].flatMap((el) => [...el.classList])),
   ]);
   for (const source of sources) {
-    classes.push(...(await readFile(source, 'utf8')).split(/[\s"'`{}]+/));
+    const text = await readFile(source, 'utf8');
+    classes.push(...text.split(/[\s"'`{}]+/));
+    // A theme variable named inside a value, such as the dialog stack's
+    // layer in var(--z-index-modal), is a candidate too, as an app's own
+    // scan of the kit finds it, so its token is emitted.
+    classes.push(...(text.match(/--[\w-]+/g) ?? []));
   }
   const css = (await kitCompiler()).build(classes);
   await page.addStyleTag({ content: css });

@@ -138,6 +138,7 @@ const FUNCTIONS = [
   'assistField',
   'activeAssistForm',
   'placePanel',
+  'focusRefusal',
 ] as const;
 
 /**

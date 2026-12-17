@@ -18,10 +18,11 @@
      * Milliseconds before the alert closes itself, or `true` for the default.
      *
      * A confirmation clears itself. A warning and a failure stay until
-     * dismissed, so this is off by default and a danger alert never takes it.
-     * Pass it wherever the alert reports the outcome of a submit. Leave it off
-     * where a success tone states a standing condition, which does not stop
-     * being true after five seconds.
+     * dismissed, so this is off by default, and a `danger` or `warn` alert
+     * ignores it and only draws the close button. Pass it wherever the alert
+     * reports the outcome of a submit. Leave it off where a success tone
+     * states a standing condition, which does not stop being true after five
+     * seconds.
      */
     autoDismiss?: number | boolean;
     /**

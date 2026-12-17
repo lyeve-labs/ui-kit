@@ -22,6 +22,26 @@ let idCounter = 0;
 /** Reactive stack: topmost dialog = last element */
 let stack = $state<DialogEntry<any>[]>([]);
 
+/**
+ * How many DialogContainers are mounted. A dialog pushed with none mounted is
+ * never drawn, so nobody can answer it, and a caller that waits on the answer
+ * waits for good.
+ */
+let containers = 0;
+
+/** Counts a mounted DialogContainer. Call from its effect and return what it returns. */
+export function countContainer(): () => void {
+  containers++;
+  return () => {
+    containers--;
+  };
+}
+
+/** True while a DialogContainer is mounted to draw what the stack holds. */
+export function hasContainer(): boolean {
+  return containers > 0;
+}
+
 /** Readonly snapshot for components */
 export function getDialogStack(): readonly DialogEntry<any>[] {
   return stack;
