@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `MultiSelect` takes `labelledby`, the id of a label drawn outside the field. Its trigger takes its name from that label and its search box reads "Search" followed by it, so a form that draws its own labels no longer leaves the field unnamed. The field then draws no `label` of its own, so the label on screen is the name a screen reader reads.
 - A toast can carry one action, such as Undo: pass `{ action: { label, run } }` as the options of `toast.success`, `toast.info`, `toast.warn`, `toast.error` or `toast.push`. The `Toaster` draws it as a button. Pressing it calls `run` and closes the toast. A toast with an action stays at least 10 seconds. A number in that place is still the timeout, so every existing call keeps working.
 
+### Changed
+
+- The scrim behind a `Drawer`, a `Modal`, a dialog and the `AppShell` navigation drawer and side panel now dims the page and no longer blurs it. A browser without GPU compositing, such as one in a remote desktop session or a virtual machine, drew the blur again on every change above it, so each key typed into an open drawer took several frames to paint. The dim alone keeps the overlay apart from the page in both themes.
+
 ### Fixed
 
 - `CopyButton`'s live region no longer carries `role="generic"`, which axe reported as an invalid role on every page with a copy button. Laid out by the button's own wrapper, the region stays a section in Chrome and Firefox, so Orca still reads "Copied" once per copy, and a copy button inside a paragraph still leaves the paragraph whole.
