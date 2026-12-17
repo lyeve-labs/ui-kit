@@ -95,18 +95,46 @@ describe('Toaster', () => {
 
   it('renders one entry per active toast', () => {
     toast.push('info', 'First', 0);
-    toast.push('warn', 'Second', 0);
-    // One live region for the app, not one per toast. A region that arrives
-    // already holding its text is not a change, so assistive technology never
-    // announced it. The container is mounted up front and the toasts land in it.
+    toast.push('success', 'Second', 0);
+    // One live region for each politeness, not one per toast. A region that
+    // arrives already holding its text is not a change, so assistive
+    // technology never announced it. The regions are mounted up front and the
+    // toasts land in them.
     const { container } = render(Toaster);
-    const live = container.querySelector('[aria-live]') as HTMLElement;
-    expect(live.getAttribute('aria-live')).toBe('polite');
+    const live = container.querySelector('[aria-live="polite"]') as HTMLElement;
     // Browsers expose role="status" as a status bar, and Orca speaks nothing
     // inserted into one. A div is a section, which Orca reads in both browsers.
     expect(live.hasAttribute('role')).toBe(false);
     expect(live.tagName).toBe('DIV');
     expect(live.querySelectorAll('p')).toHaveLength(2);
+  });
+
+  it('announces a failure or a warning assertively and the rest politely', () => {
+    // Both regions are there before any toast, with the politeness they keep.
+    // A reader takes a region's politeness from when it first saw it, so one
+    // region switched between the two is announced unreliably.
+    const { container } = render(Toaster);
+    const assertive = container.querySelector('[aria-live="assertive"]') as HTMLElement;
+    const polite = container.querySelector('[aria-live="polite"]') as HTMLElement;
+    expect(assertive).not.toBeNull();
+    expect(polite).not.toBeNull();
+    expect(assertive.hasAttribute('role')).toBe(false);
+
+    toast.error('Could not save the entry.');
+    toast.warn('The import skipped two rows.');
+    toast.success('Entry saved.');
+    toast.info('A new version is available.');
+    flushSync();
+    expect(container.querySelector('[aria-live="assertive"]')).toBe(assertive);
+    expect(container.querySelector('[aria-live="polite"]')).toBe(polite);
+    expect([...assertive.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
+      'Could not save the entry.',
+      'The import skipped two rows.',
+    ]);
+    expect([...polite.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
+      'Entry saved.',
+      'A new version is available.',
+    ]);
   });
 
   it('applies the danger tone styles', () => {

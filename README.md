@@ -147,7 +147,8 @@ toast until it is dismissed. A warning or a failure always stays until it is
 dismissed, whatever the timeout.
 
 A timed toast stops counting while the pointer rests on it or focus is inside
-it, and counts on once both have left.
+it, and counts on once both have left. A screen reader announces a warning or a failure at once,
+and every other toast when it pauses.
 
 `action` is `{ label, run }`, one button on the toast, such as Undo. Pressing
 it calls `run` and closes the toast. A toast with an action stays at least 10
