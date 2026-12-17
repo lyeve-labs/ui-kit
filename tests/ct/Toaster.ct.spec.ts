@@ -42,10 +42,11 @@ test.describe('Toaster', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 400 });
+    // The stylesheet is in place before the mount, as a server-rendered page has it.
+    await styleWithKit(page, 'dark', [SOURCE]);
     await mount(ToasterStory, {
       props: { message: 'Could not run the check', tone: 'danger', count: 12 },
     });
-    await styleWithKit(page, 'dark', [SOURCE]);
     const stack = page.locator('[aria-live="assertive"]').locator('..');
     const box = (await stack.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);
@@ -58,5 +59,38 @@ test.describe('Toaster', () => {
     await newest.hover();
     await page.mouse.wheel(0, -2000);
     await expect(page.getByText('Could not run the check 1', { exact: true })).toBeInViewport();
+  });
+
+  test('takes the pointer only while the stack scrolls', async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1280, height: 400 });
+    // The stylesheet is in place before the mount, as a server-rendered page has it.
+    await styleWithKit(page, 'dark', [SOURCE]);
+    await mount(ToasterStory, {
+      props: { message: 'Could not run the check', tone: 'danger', count: 12 },
+    });
+    const stack = page.locator('[aria-live="assertive"]').locator('..');
+    await expect
+      .poll(() => stack.evaluate((el) => getComputedStyle(el).pointerEvents))
+      .toBe('auto');
+    // A point on the scrollbar, at the box's end edge, lands on the box itself.
+    const hit = await stack.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const at = document.elementFromPoint(box.right - 4, box.top + box.height / 2);
+      return at === el ? 'stack' : (at?.outerHTML.slice(0, 80) ?? 'nothing');
+    });
+    expect(hit).toBe('stack');
+  });
+
+  test('passes clicks through the space around a short stack', async ({ mount, page }) => {
+    await mount(ToasterStory, { props: { message: 'Saved' } });
+    await styleWithKit(page, 'dark', [SOURCE]);
+    const stack = page.locator('[aria-live="assertive"]').locator('..');
+    expect(await stack.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+    // The padding above the toast, inside the stack's box, belongs to the page.
+    const inside = await stack.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 4));
+    });
+    expect(inside).toBe(false);
   });
 });

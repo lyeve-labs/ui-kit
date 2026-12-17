@@ -56,7 +56,38 @@
     hold(id, 'focus', true);
   }
 
-  let stack: HTMLElement | undefined;
+  let stack: HTMLElement | undefined = $state();
+
+  /**
+   * Whether the stack is taller than the window and scrolls. Only then does
+   * it take the pointer, so its scrollbar can be dragged. At any other time
+   * the space around and between the toasts passes clicks to the page.
+   */
+  let overflowing = $state(false);
+  function measure() {
+    if (stack) overflowing = stack.scrollHeight > stack.clientHeight;
+  }
+
+  // The newest toast is scrolled into sight as it arrives.
+  $effect(() => {
+    const newest = Math.max(0, ...toast.items.map((t) => t.id));
+    untrack(() => {
+      measure();
+      stack?.querySelector<HTMLElement>(`[data-toast="${newest}"]`)?.scrollIntoView?.({
+        block: 'nearest',
+      });
+    });
+  });
+
+  // A toast that finishes leaving, or a window that changes height, changes
+  // whether the stack scrolls without a change to the items.
+  $effect(() => {
+    if (!stack || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(stack);
+    for (const region of stack.children) observer.observe(region);
+    return () => observer.disconnect();
+  });
 
   /**
    * A toast leaves by its own buttons, by a repeat that replaces it, or from
@@ -136,23 +167,24 @@
      a region that arrives already holding its text is not a change. Neither
      region has a role: browsers expose a status role as a status bar, and
      Orca speaks nothing inserted into one. -->
-<!-- The stack never leaves the window. Past its height it scrolls inside
-     itself, and it runs in reverse, so a scrolled stack starts at its end and
-     the newest toast stays nearest the corner. The padding gives the toasts'
-     shadows room inside the box that clips them. Failures and warnings sit
-     above the rest. -->
+<!-- The stack never leaves the window: past its height it scrolls inside
+     itself, and the newest toast is scrolled into sight. The padding gives the
+     toasts' shadows room inside the box that clips them. Failures and
+     warnings sit above the rest, in the order Tab takes. -->
 <div
   bind:this={stack}
   data-print="hide"
-  class="pointer-events-none fixed bottom-0 end-0 z-toast box-content flex max-h-[calc(100dvh-2rem)] w-80 max-w-[calc(100vw-2rem)] flex-col-reverse overflow-y-auto p-4"
+  class="{overflowing
+    ? 'pointer-events-auto'
+    : 'pointer-events-none'} fixed bottom-0 end-0 z-toast box-content flex max-h-[calc(100dvh-2rem)] w-80 max-w-[calc(100vw-2rem)] flex-col overflow-y-auto p-4"
 >
-  <div class="flex flex-col gap-2 has-[>*]:mt-2" aria-live="polite" aria-atomic="false">
-    {#each toast.items.filter((t) => !urgent(t)) as t (t.id)}
+  <div class="flex flex-col gap-2" aria-live="assertive" aria-atomic="false">
+    {#each toast.items.filter(urgent) as t (t.id)}
       <div transition:motion.toast|global animate:motion.reorder>{@render entry(t)}</div>
     {/each}
   </div>
-  <div class="flex flex-col gap-2" aria-live="assertive" aria-atomic="false">
-    {#each toast.items.filter(urgent) as t (t.id)}
+  <div class="flex flex-col gap-2 has-[>*]:mt-2" aria-live="polite" aria-atomic="false">
+    {#each toast.items.filter((t) => !urgent(t)) as t (t.id)}
       <div transition:motion.toast|global animate:motion.reorder>{@render entry(t)}</div>
     {/each}
   </div>

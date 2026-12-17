@@ -144,8 +144,42 @@ describe('Toaster', () => {
     const stack = container.querySelector('[aria-live]')!.parentElement as HTMLElement;
     expect(stack.classList).toContain('max-h-[calc(100dvh-2rem)]');
     expect(stack.classList).toContain('overflow-y-auto');
-    // Reversed, a scrolled stack starts at its end, so the newest stays in sight.
-    expect(stack.classList).toContain('flex-col-reverse');
+  });
+
+  it('keeps the order a reader sees as the order Tab takes', () => {
+    // Failures and warnings sit above the rest, so their region comes first.
+    const { container } = render(Toaster);
+    const assertive = container.querySelector('[aria-live="assertive"]')!;
+    const polite = container.querySelector('[aria-live="polite"]')!;
+    expect(assertive.compareDocumentPosition(polite) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(assertive.parentElement!.className).not.toContain('reverse');
+  });
+
+  it('takes the pointer only while it scrolls, so the space around it passes clicks', () => {
+    // A box that ignores the pointer has a scrollbar nobody can drag.
+    const tall = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.querySelectorAll('[data-toast]').length > 2 ? 900 : 100;
+      });
+    const room = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+    try {
+      toast.error('One');
+      const { container } = render(Toaster);
+      const stack = container.querySelector('[aria-live]')!.parentElement as HTMLElement;
+      flushSync();
+      expect(stack.classList).toContain('pointer-events-none');
+      toast.error('Two');
+      toast.error('Three');
+      flushSync();
+      expect(stack.classList).toContain('pointer-events-auto');
+      expect(stack.classList).not.toContain('pointer-events-none');
+    } finally {
+      tall.mockRestore();
+      room.mockRestore();
+    }
   });
 
   it.each([
