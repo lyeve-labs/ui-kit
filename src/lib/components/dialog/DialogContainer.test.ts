@@ -1,4 +1,5 @@
 import { render } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import DialogContainer from './DialogContainer.svelte';
 import {
@@ -37,5 +38,34 @@ describe('DialogContainer', () => {
     // Both should be present. The topmost renders last
     expect(dialogs.length).toBe(2);
     dismissAllDialogs();
+  });
+});
+
+describe('two mounted DialogContainers', () => {
+  afterEach(() => {
+    dismissAllDialogs();
+  });
+
+  // A layout and a nested layout can each mount one. Both drew the whole
+  // stack, so every confirm showed twice, with two focus traps.
+  it('draw each dialog once, from the first one mounted', () => {
+    const first = render(DialogContainer);
+    const second = render(DialogContainer);
+    openDialog({ id: 'once', title: 'Once' }).catch(() => {});
+    flushSync();
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    expect(first.container.querySelector('[role="dialog"]')).toBeTruthy();
+    expect(second.container.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('hand the stack to the next one when the first unmounts', () => {
+    const first = render(DialogContainer);
+    const second = render(DialogContainer);
+    openDialog({ id: 'handed', title: 'Handed' }).catch(() => {});
+    flushSync();
+    first.unmount();
+    flushSync();
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    expect(second.container.querySelector('[role="dialog"]')).toBeTruthy();
   });
 });

@@ -15,6 +15,7 @@
  *   if (ok) { /* ... *\/ }
  */
 
+import { untrack } from 'svelte';
 import type { DialogOptions, DialogEntry } from './types.js';
 
 let idCounter = 0;
@@ -23,23 +24,35 @@ let idCounter = 0;
 let stack = $state<DialogEntry<any>[]>([]);
 
 /**
- * How many DialogContainers are mounted. A dialog pushed with none mounted is
- * never drawn, so nobody can answer it, and a caller that waits on the answer
- * waits for good.
+ * The mounted DialogContainers, the first mounted first. A dialog pushed with
+ * none mounted is never drawn, so nobody can answer it, and a caller that
+ * waits on the answer waits for good. With two mounted, as a layout and a
+ * nested layout can each hold one, both drew the whole stack, so every
+ * dialog showed twice. Only the first draws now, and the next takes over
+ * when it unmounts.
  */
-let containers = 0;
+let containers = $state<symbol[]>([]);
 
-/** Counts a mounted DialogContainer. Call from its effect and return what it returns. */
-export function countContainer(): () => void {
-  containers++;
+/**
+ * Registers a mounted DialogContainer. Call from its effect and return what
+ * it returns. The list is read untracked, so the effect that registers does
+ * not depend on the list it writes.
+ */
+export function claimContainer(container: symbol): () => void {
+  untrack(() => (containers = [...containers, container]));
   return () => {
-    containers--;
+    untrack(() => (containers = containers.filter((c) => c !== container)));
   };
+}
+
+/** True for the one mounted DialogContainer that draws the stack. */
+export function drawsStack(container: symbol): boolean {
+  return containers[0] === container;
 }
 
 /** True while a DialogContainer is mounted to draw what the stack holds. */
 export function hasContainer(): boolean {
-  return containers > 0;
+  return containers.length > 0;
 }
 
 /** Readonly snapshot for components */
