@@ -5,12 +5,21 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.69.0] - 2026-12-17
+## [Unreleased]
 
 ### Added
 
 - `CommandPalette`, a modal search over an app's pages and actions, named Search. Pass `commands`, each with an `id`, a `label` and either an `href` or a `run`, and optionally a `group`, `keywords`, an `icon` and a `hint`. Typing narrows the list without regard to case or accents. Within each group a label that starts with the query comes first, then a label with a word that starts with it, then any other label that holds it, then a keyword match. Each group shows once under its heading, and the groups follow their best match, with ungrouped commands first. With nothing typed the groups keep the order given. The arrow keys, Home, End, Page Up and Page Down move through the rows, Enter goes to the row's link or runs its action, and Escape closes the palette and returns focus to what opened it. A row with an `href` is a real link, so a router that handles link clicks takes the navigation, and once the address has changed focus stays where the new page put it. A `run` is called after the palette has closed, so an action that opens a dialog keeps focus in it. The number of matches is announced once typing pauses.
 - `AppShell` takes `commands`. When given, the header shows a Search button that opens a `CommandPalette` over them, and Ctrl+K, or Cmd+K on an Apple platform, opens it from anywhere on the page, on any keyboard layout. The shortcut gives way to an editable region such as a rich text editor, to an element that lists Ctrl+K or Cmd+K in `aria-keyshortcuts`, and to a handler that already prevented the key's default. Without `commands` the shell is unchanged.
+
+### Fixed
+
+- Escape with the `AppShell` navigation drawer or its side panel drawer open now closes only the newest overlay. Before, a dialog opened over either drawer closed together with it on one press.
+
+## [0.69.0] - 2026-12-17
+
+### Added
+
 - `motion.reveal`, a Svelte action that plays what a rail, a docked panel or a strip beside the page holds into place on transform and opacity, on the base rung and the enter curve. Pass `{ level, from }`: the content slides a few pixels in from `start`, `end` or `top` when `level` rises, and draws at once when it falls. Nothing plays until two frames after mount, so a state read back after hydration is drawn as the first paint.
 - `Drawer` and `Modal` take `dirty`. While it is set, Escape, the scrim and the close cross ask "Discard your unsaved changes?" before they close the panel, in the kit's confirm. Cancel keeps the panel open with focus where it was. A submit that closes the panel by setting `open` never asks. The question opens in the dialog stack, so the page mounts a `DialogContainer`. Without one the panel closes without asking, and a development build warns in the console. A question still open when the panel closes from code or unmounts goes with it. Browser Back and a route change stay with the app's own navigation guard.
 - `Indicator` takes `label`, the status the dot stands for in words, which a screen reader reads, and `showLabel`, which shows it as text beside the dot. Without a label the dot stays hidden from assistive technology, so the text beside it has to say the status.
