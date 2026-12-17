@@ -859,6 +859,18 @@ moves nothing.
 </form>
 ```
 
+### A field named by a label outside it
+
+A form that draws its field labels itself passes the label's id to
+`MultiSelect` as `labelledby`. The trigger takes its name from that label and
+the search box reads "Search" followed by it. Without a name the trigger is a
+combobox a screen reader announces with no name.
+
+```svelte
+<span id="tags-label">Tags</span>
+<MultiSelect labelledby="tags-label" {options} bind:value={tags} />
+```
+
 ## Local development
 
 The kit is developed on Node 26 and installs with pnpm only. Applications that
