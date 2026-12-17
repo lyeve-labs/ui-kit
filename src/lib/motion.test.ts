@@ -59,7 +59,10 @@ describe('the fallbacks are the tokens', () => {
     expect(easing('enter')(0.25)).toBeGreaterThan(0.5);
   });
 
-  it('reads the document over the fallback when it declares a token', () => {
+  it('reads the document over the fallback when it declares a token', async () => {
+    // The tokens are read once the page is idle, never as a preset starts, so
+    // a fresh copy of the module reads them on its first idle turn.
+    vi.useFakeTimers();
     vi.spyOn(window, 'getComputedStyle').mockReturnValue({
       getPropertyValue: (name: string) =>
         name === '--duration-slow'
@@ -68,8 +71,40 @@ describe('the fallbacks are the tokens', () => {
             ? 'cubic-bezier(0, 0, 1, 1)'
             : '',
     } as CSSStyleDeclaration);
-    expect(duration('slow')).toBe(500);
-    expect(easing('enter')(0.25)).toBeCloseTo(0.25, 5);
+    vi.resetModules();
+    const fresh = await import('./motion.js');
+    vi.runAllTimers();
+    vi.useRealTimers();
+    expect(fresh.duration('slow')).toBe(500);
+    expect(fresh.easing('enter')(0.25)).toBeCloseTo(0.25, 5);
+  });
+
+  it('reads the tokens again once the root element changes, such as for a theme', async () => {
+    vi.useFakeTimers();
+    let slow = '0.5s';
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      () =>
+        ({
+          getPropertyValue: (name: string) => (name === '--duration-slow' ? slow : ''),
+        }) as CSSStyleDeclaration,
+    );
+    vi.resetModules();
+    const fresh = await import('./motion.js');
+    vi.runAllTimers();
+    expect(fresh.duration('slow')).toBe(500);
+    slow = '400ms';
+    document.documentElement.dataset.theme = 'light';
+    // A MutationObserver reports in a microtask, and the read waits for idle.
+    await Promise.resolve();
+    vi.runAllTimers();
+    expect(fresh.duration('slow')).toBe(400);
+    // Every copy of the module read the stand-in, so each reads the real
+    // document again before the next case.
+    vi.restoreAllMocks();
+    delete document.documentElement.dataset.theme;
+    await Promise.resolve();
+    vi.runAllTimers();
+    vi.useRealTimers();
   });
 });
 
@@ -174,6 +209,18 @@ describe('the presets', () => {
     vi.unstubAllGlobals();
     return { enter: resolve(motion, 'in'), exit: resolve(motion, 'out') };
   };
+
+  it('read no computed style as they start', () => {
+    // A transition starts in the click that mounts its element. A style read
+    // there makes the browser restyle and lay out the whole page before the
+    // mount is done, and again when the frame is drawn.
+    const read = vi.spyOn(window, 'getComputedStyle');
+    for (const preset of [dialog, scrim, popover, toast, fade]) run(preset);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    resolve(drawer(animatable(), { side: 'left' }), 'in');
+    vi.unstubAllGlobals();
+    expect(read).not.toHaveBeenCalled();
+  });
 
   it('play nothing where nothing can animate', () => {
     // The zero duration is what keeps every existing test green: Svelte skips
