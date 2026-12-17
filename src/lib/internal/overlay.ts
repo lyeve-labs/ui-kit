@@ -11,6 +11,7 @@
  * Not exported from the package entry point: this is an implementation detail.
  */
 
+import { confirm } from '../components/dialog/dialog-manager.svelte.js';
 import { countFields } from './field.js';
 
 /**
@@ -71,6 +72,40 @@ export function closeOnEscape(close: () => void): () => void {
     const at = escapes.lastIndexOf(close);
     if (at !== -1) escapes.splice(at, 1);
     if (escapes.length === 0) window.removeEventListener('keydown', onEscape);
+  };
+}
+
+/**
+ * Wraps an overlay's close so it asks before it drops unsaved edits.
+ *
+ * Escape, the scrim and the close cross all unmount the body, and a form in
+ * it goes with them. While `dirty` reads true, each of them asks in the kit's
+ * confirm, in the words a page guard asks with when a person leaves a page.
+ * Cancel keeps the panel open and puts focus back where it was. A caller that
+ * closes the panel itself, as a submit does once it saved, sets `open` and
+ * never comes through here, so it never asks.
+ *
+ * The question opens in the dialog stack, so the page mounts a
+ * DialogContainer, as it does for every confirm.
+ */
+export function guardClose(dirty: () => boolean, close: () => void): () => void {
+  let asking = false;
+  return () => {
+    if (!dirty()) return close();
+    if (asking) return;
+    asking = true;
+    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    void confirm(
+      'Discard your unsaved changes?',
+      'They have not been saved. Save first to keep them.',
+      {
+        confirmLabel: 'Discard',
+      },
+    ).then((discard) => {
+      asking = false;
+      if (discard) close();
+      else if (back?.isConnected) back.focus();
+    });
   };
 }
 

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `motion.reveal`, a Svelte action that plays what a rail, a docked panel or a strip beside the page holds into place on transform and opacity, on the base rung and the enter curve. Pass `{ level, from }`: the content slides a few pixels in from `start`, `end` or `top` when `level` rises, and draws at once when it falls. Nothing plays until two frames after mount, so a state read back after hydration is drawn as the first paint.
+- `Drawer` and `Modal` take `dirty`. While it is set, Escape, the scrim and the close cross ask "Discard your unsaved changes?" before they close the panel, in the kit's confirm. Cancel keeps the panel open with focus where it was. A submit that closes the panel by setting `open` never asks. The question opens in the dialog stack, so the page mounts a `DialogContainer`.
 - A toast can carry one action, such as Undo: pass `{ action: { label, run } }` as the options of `toast.success`, `toast.info`, `toast.warn`, `toast.error` or `toast.push`. The `Toaster` draws it as a button. Pressing it calls `run` and closes the toast. A toast with an action stays at least 10 seconds. A number in that place is still the timeout, so every existing call keeps working.
 
 ### Fixed

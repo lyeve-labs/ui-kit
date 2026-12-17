@@ -794,6 +794,22 @@ const JOB_TONE: Record<JobState, StatusTone> = {
 };
 ```
 
+### A form in a drawer or a modal
+
+`Drawer` and `Modal` take `dirty` for a body that holds edits nobody saved.
+While it is set, Escape, the scrim and the close cross ask "Discard your
+unsaved changes?" before the panel closes, so a press that missed a button
+never drops the form. Cancel keeps the panel open with focus where it was.
+Closing the panel by setting `open`, as a submit does once it saved, never
+asks. The question opens in the dialog stack, so the page mounts a
+`DialogContainer`.
+
+```svelte
+<Drawer bind:open title="Edit key" dirty={name !== saved.name}>
+  <Input label="Name" bind:value={name} />
+</Drawer>
+```
+
 ## Local development
 
 The kit is developed on Node 26 and installs with pnpm only. Applications that

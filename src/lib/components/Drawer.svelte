@@ -1,7 +1,13 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { fitOverlay, OVERLAY_WIDTH, type OverlaySize } from '../internal/layout.js';
-  import { closeOnEscape, measureFields, overlay, OVERLAY_FOOTER } from '../internal/overlay.js';
+  import {
+    closeOnEscape,
+    guardClose,
+    measureFields,
+    overlay,
+    OVERLAY_FOOTER,
+  } from '../internal/overlay.js';
   import OverlayHeader from '../internal/OverlayHeader.svelte';
   import * as motion from '../motion.js';
 
@@ -19,6 +25,13 @@
      * needs: `md` up to four fields, `lg` past four, `xl` past eight.
      */
     size?: Size | 'auto';
+    /**
+     * The body holds edits nobody saved. Escape, the scrim and the close
+     * cross then ask before they close the panel, and Cancel keeps it open.
+     * Closing it by setting `open`, as a submit does once it saved, never
+     * asks.
+     */
+    dirty?: boolean;
     onclose?: () => void;
     children: Snippet;
     footer?: Snippet;
@@ -30,6 +43,7 @@
     description = undefined,
     side = 'right',
     size = 'auto',
+    dirty = false,
     onclose = undefined,
     children,
     footer,
@@ -55,10 +69,13 @@
   const headingId = $props.id();
   const descriptionId = `${headingId}-description`;
 
-  function close() {
-    open = false;
-    onclose?.();
-  }
+  const close = guardClose(
+    () => dirty,
+    () => {
+      open = false;
+      onclose?.();
+    },
+  );
 
   $effect(() => {
     if (!open) return;
@@ -77,6 +94,7 @@
       tabindex="-1"
       aria-hidden="true"
       class="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-default"
+      onmousedown={(e) => e.preventDefault()}
       onclick={close}
       transition:motion.scrim|global
     ></button>
