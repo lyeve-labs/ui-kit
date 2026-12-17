@@ -43,7 +43,7 @@
    * focus trap and the focus return from internal/overlay, and the row
    * classes from internal/panel.
    */
-  import { untrack } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
   import SearchIcon from '@lucide/svelte/icons/search';
   import { commandKey, matchCommands } from '../internal/command-match.js';
   import { createListbox, type ListboxItem } from '../internal/listbox.svelte.js';
@@ -60,9 +60,20 @@
     label?: string;
     /** A format example at most. The field is already named by `label`. */
     placeholder?: string;
+    /**
+     * What one row is, in the singular and the plural, for the empty state
+     * and the count: "No pages match.", "1 page", "12 pages".
+     */
+    noun?: { one: string; other: string };
   }
 
-  let { open = $bindable(false), commands, label = 'Search', placeholder }: Props = $props();
+  let {
+    open = $bindable(false),
+    commands,
+    label = 'Search',
+    placeholder,
+    noun = { one: 'command', other: 'commands' },
+  }: Props = $props();
 
   interface Row extends ListboxItem {
     command: PaletteCommand;
@@ -81,16 +92,31 @@
   );
 
   /**
-   * One block per group. matchCommands already keeps each group's rows
-   * together, so a run of rows is a whole group and its heading shows once.
+   * The rows drawn with the dialog. A row is 36px and the list is at most
+   * 76dvh tall, so 24 rows fill it in a window up to about 1300px high. In a
+   * taller window the list grows downward at the next frame and nothing on
+   * screen moves. The rest are drawn in the frame after the first paint:
+   * mounting every row in the opening click held its paint for the whole
+   * list. Everything else reads the whole list, so the
+   * count, the keyboard and the empty state never see the difference.
+   */
+  const FIRST_SCREEN = 24;
+  let drawAll = $state(false);
+  const drawn = $derived(drawAll ? rows.length : Math.min(rows.length, FIRST_SCREEN));
+
+  /**
+   * One block per group, over the rows drawn. matchCommands already keeps
+   * each group's rows together, so a run of rows is a whole group and its
+   * heading shows once.
    */
   const blocks = $derived.by(() => {
     const out: { group: string | undefined; rows: { row: Row; index: number }[] }[] = [];
-    rows.forEach((row, index) => {
+    for (let index = 0; index < drawn; index++) {
+      const row = rows[index]!;
       const last = out[out.length - 1];
       if (last !== undefined && last.group === row.command.group) last.rows.push({ row, index });
       else out.push({ group: row.command.group, rows: [{ row, index }] });
-    });
+    }
     return out;
   });
 
@@ -139,8 +165,20 @@
    * browser or by whatever router listens for clicks on links.
    */
   function activate(index: number): void {
-    const id = box.optionAttrs(index).id;
-    if (typeof id === 'string') document.getElementById(id)?.click();
+    document.getElementById(box.optionId(index))?.click();
+  }
+
+  /**
+   * Draws the rest of the list at once when a key moved the active row past
+   * the rows drawn so far, as End or Page Down can before the frame that
+   * draws them. The row aria-activedescendant names then exists, and it
+   * scrolls into view as any other active row does.
+   */
+  function reveal(): void {
+    if (drawAll || box.activeIndex < drawn) return;
+    drawAll = true;
+    flushSync();
+    box.setActive(box.activeIndex);
   }
 
   /** A plain activation of a link row navigates this tab. A modified one opens another. */
@@ -186,6 +224,7 @@
         const step = event.key === 'PageDown' ? pageSize() : -pageSize();
         const from = Math.max(box.activeIndex, 0);
         box.setActive(Math.min(rows.length - 1, Math.max(0, from + step)));
+        reveal();
         return;
       }
       case 'Tab':
@@ -199,6 +238,7 @@
         return;
     }
     box.onkeydown(event);
+    reveal();
   }
 
   /**
@@ -225,9 +265,11 @@
   let spoken = $state({ n: 0, text: '' });
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
+  const emptyText = $derived(`No ${noun.other} match.`);
+
   function countText(count: number): string {
-    if (count === 0) return 'No commands match.';
-    return count === 1 ? '1 command' : `${count} commands`;
+    if (count === 0) return emptyText;
+    return count === 1 ? `1 ${noun.one}` : `${count} ${noun.other}`;
   }
 
   function settle(): void {
@@ -236,6 +278,12 @@
       spoken = { n: spoken.n + 1, text: countText(rows.length) };
     }, ANNOUNCE_SETTLE_MS);
   }
+
+  // Before the dialog mounts, so each opening draws the first screen only.
+  // Resetting on close instead would shrink the list under its exit.
+  $effect.pre(() => {
+    if (open) untrack(() => (drawAll = false));
+  });
 
   $effect(() => {
     if (!open) return;
@@ -248,7 +296,13 @@
       box.openList();
     });
     const stop = closeOnEscape(close);
+    // Two frames: a callback asked for during the click runs before that
+    // click's own paint, so one frame alone would draw every row in it.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => (drawAll = true));
+    });
     return () => {
+      cancelAnimationFrame(frame);
       stop();
       clearTimeout(settleTimer);
       box.close('escape');
@@ -269,15 +323,16 @@
       <span class="ms-auto shrink-0 text-xs text-muted">{command.hint}</span>
     {/if}
   {/snippet}
-  <!-- role and aria-selected are stated as well as spread, because the
-       compiler checks them against the role it can read in the source. -->
+  <!-- Every attribute is written out rather than spread from the listbox.
+       The rows are never disabled, so the id is all a spread would add, and
+       a spread costs each row an object and a diff of every attribute. -->
   {#if command.href !== undefined}
     <a
       href={command.href}
+      id={box.optionId(index)}
       role="option"
       tabindex="-1"
       aria-selected={active ? 'true' : 'false'}
-      {...box.optionAttrs(index)}
       onclick={(event) => follow(event, command)}
       onmouseenter={() => box.setActive(index)}
       class={panelOption({ active, selected: false, disabled: false })}
@@ -287,10 +342,10 @@
   {:else}
     <button
       type="button"
+      id={box.optionId(index)}
       role="option"
       tabindex="-1"
       aria-selected={active ? 'true' : 'false'}
-      {...box.optionAttrs(index)}
       onclick={() => choose(command)}
       onmouseenter={() => box.setActive(index)}
       class={panelOption({ active, selected: false, disabled: false })}
@@ -380,7 +435,7 @@
       </div>
 
       {#if rows.length === 0}
-        <div class="px-1 py-1"><p class={PANEL_EMPTY}>No commands match.</p></div>
+        <div class="px-1 py-1"><p class={PANEL_EMPTY}>{emptyText}</p></div>
       {/if}
 
       <!-- A div with no role, because Orca speaks nothing inserted into a

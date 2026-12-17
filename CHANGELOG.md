@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `AppShell` takes `paletteLabel`, the word its header button shows and the name its command palette carries, so an app with a Search page of its own can call the palette something else. It defaults to Search, and the button's accessible name stays the word on screen.
+- `CommandPalette` takes `noun`, what one row is in the singular and the plural, and `AppShell` passes it on as `paletteNoun`. The empty state reads "No pages match." and the count "1 page" or "12 pages" for a palette of pages. It defaults to command and commands.
+
+### Changed
+
+- `CommandPalette` draws the first screen of rows as it opens and the rest in the frame after the first paint. The count, the empty state, the active row and the keyboard read the whole list from the start, so End or Page Down pressed at once reaches a row not yet drawn, and typing at once searches every command. Opening a palette of 95 commands under a 4x CPU slowdown took about 85 ms from the click to the next paint, down from about 150 ms. Each row also writes its attributes directly rather than through a spread.
+
 ### Fixed
 
 - `focusRefusal` leaves focus where it is when it rests in a field outside the form, such as a text input, a select or a combobox. Before, a refusal that arrived late pulled focus out of the field the reader had moved on to. Focus on the page, on a button such as a dialog's opener, or inside the form still moves to the refusal.

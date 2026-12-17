@@ -148,13 +148,24 @@
     panelStorageKey?: string;
     /**
      * Every page and action the reader can reach. When given, the header
-     * shows a Search button that opens a command palette over them, and
-     * Ctrl+K, or Cmd+K on an Apple platform, opens it from anywhere. The
-     * shortcut gives way to an editable region, to an element that declares
-     * it in `aria-keyshortcuts`, and to a handler that already prevented
-     * the key's default. Without it the header is unchanged.
+     * shows a button named by `paletteLabel` that opens a command palette
+     * over them, and Ctrl+K, or Cmd+K on an Apple platform, opens it from
+     * anywhere. The shortcut gives way to an editable region, to an element
+     * that declares it in `aria-keyshortcuts`, and to a handler that already
+     * prevented the key's default. Without it the header is unchanged.
      */
     commands?: PaletteCommand[];
+    /**
+     * The name the header button shows and the palette dialog carries.
+     * An app with a Search page of its own names its palette something else,
+     * so one word does not name two places.
+     */
+    paletteLabel?: string;
+    /**
+     * What the palette's rows are, in the singular and the plural, for its
+     * empty state and its count. Commands unless the app says otherwise.
+     */
+    paletteNoun?: { one: string; other: string };
     class?: string;
     children: Snippet;
   }
@@ -177,6 +188,8 @@
     panelLabel = 'Panel',
     panelStorageKey = undefined,
     commands = undefined,
+    paletteLabel = 'Search',
+    paletteNoun = undefined,
     class: klass = '',
     children,
   }: Props = $props();
@@ -595,7 +608,7 @@
                   onclick={() => (paletteOpen = true)}
                 >
                   <SearchIcon size={14} aria-hidden="true" />
-                  <span class="sr-only sm:not-sr-only">Search</span>
+                  <span class="sr-only sm:not-sr-only">{paletteLabel}</span>
                   <span class="hidden items-center gap-0.5 md:inline-flex" aria-hidden="true">
                     <!-- Wider than Ctrl whichever word it holds, so the
                          button keeps its width when a Mac swaps in Cmd after
@@ -638,7 +651,7 @@
   </div>
 
   {#if commands}
-    <CommandPalette bind:open={paletteOpen} {commands} />
+    <CommandPalette bind:open={paletteOpen} {commands} label={paletteLabel} noun={paletteNoun} />
   {/if}
 </div>
 

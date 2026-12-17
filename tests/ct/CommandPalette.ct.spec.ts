@@ -220,3 +220,82 @@ test.describe('CommandPalette', () => {
     await expect(region).toHaveText('11 commands');
   });
 });
+
+test.describe('CommandPalette with a noun of its own', () => {
+  test('says the noun in the empty state and the count', async ({ mount, page }) => {
+    await mount(CommandPaletteStory, { props: { noun: { one: 'page', other: 'pages' } } });
+    await page.getByRole('button', { name: 'Open palette' }).click();
+    const region = palette(page).locator('[aria-live="polite"]');
+    await search(page).fill('zzz');
+    await expect(palette(page).getByText('No pages match.', { exact: true }).first()).toBeVisible();
+    await expect(region).toHaveText('No pages match.');
+    await search(page).fill('webhooks');
+    await expect(region).toHaveText('1 page');
+    await search(page).fill('report 1');
+    await expect(region).toHaveText('11 pages');
+  });
+});
+
+/**
+ * Opens the palette and acts before its first paint, ahead of the frame that
+ * draws the rest of the rows. Frame callbacks run in the order they were
+ * asked for, and this one is asked for before the click. Returns how many
+ * rows were drawn when it acted.
+ */
+function actInFirstFrame(page: Page, act: { keys?: string[]; type?: string }) {
+  return page.evaluate(
+    (act) =>
+      new Promise<number>((resolve) => {
+        requestAnimationFrame(() => {
+          const field = document.querySelector<HTMLInputElement>('[role="combobox"]')!;
+          const drawn = document.querySelectorAll('[role="option"]').length;
+          for (const key of act.keys ?? []) {
+            field.dispatchEvent(
+              new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+            );
+          }
+          if (act.type !== undefined) {
+            field.value = act.type;
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          resolve(drawn);
+        });
+        [...document.querySelectorAll('button')]
+          .find((b) => b.textContent === 'Open palette')!
+          .click();
+      }),
+    act,
+  );
+}
+
+test.describe('CommandPalette before its rows are all drawn', () => {
+  test.beforeEach(async ({ mount, page }) => {
+    await mount(CommandPaletteStory);
+    await styleWithKit(page, 'dark', SOURCES);
+  });
+
+  test('lands End on the last command and shows it', async ({ page }) => {
+    const drawn = await actInFirstFrame(page, { keys: ['End'] });
+    expect(drawn).toBeLessThan(38);
+    expect(await active(page)).toBe('Switch theme');
+    await expect(palette(page).getByRole('option', { name: 'Switch theme' })).toBeInViewport();
+    await expect(palette(page).getByRole('option')).toHaveCount(38);
+  });
+
+  test('carries Page Down past the rows drawn and shows the row it reached', async ({ page }) => {
+    const drawn = await actInFirstFrame(page, { keys: ['PageDown', 'PageDown', 'PageDown'] });
+    const reached = await active(page);
+    const labels = await palette(page).getByRole('option').allInnerTexts();
+    expect(labels.findIndex((label) => label === reached)).toBeGreaterThanOrEqual(drawn);
+    await expect(
+      palette(page).getByRole('option', { name: reached!, exact: true }),
+    ).toBeInViewport();
+  });
+
+  test('narrows the whole list to what is typed', async ({ page }) => {
+    await actInFirstFrame(page, { type: 'switch' });
+    await expect(palette(page).getByRole('option')).toHaveText(['Switch theme']);
+    expect(await active(page)).toBe('Switch theme');
+    await expect(palette(page).locator('[aria-live="polite"]')).toHaveText('1 command');
+  });
+});
