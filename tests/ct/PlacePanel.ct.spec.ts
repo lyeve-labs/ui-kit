@@ -95,4 +95,36 @@ test.describe('placePanel from the package entry point', () => {
     expect(at.panelBottom).toBeLessThanOrEqual(at.window);
     expect(at.listScrolls).toBe(true);
   });
+
+  test('caps a list of tall rows under a heading when three of them fit below', async ({
+    mount,
+    page,
+  }) => {
+    // Rows of 54px under a 32px heading, about 234px below the trigger: four
+    // rows do not fit there and three do, so the list scrolls in that room
+    // and the trigger takes no margin that would push the page down.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await mount(PlacePanelButtonsStory, { props: { top: 126, heading: true, row: 54 } });
+    const anchorBottom = await page
+      .locator('#anchor')
+      .evaluate((anchor) => anchor.getBoundingClientRect().bottom);
+    expect(anchorBottom).toBeGreaterThan(140);
+    expect(anchorBottom).toBeLessThan(160);
+    await open(page);
+    const at = await page.evaluate(() => {
+      const list = document.getElementById('list')!;
+      const anchor = document.getElementById('anchor')!;
+      return {
+        window: window.innerHeight,
+        scrolled: window.scrollY,
+        panelBottom: document.getElementById('panel')!.getBoundingClientRect().bottom,
+        anchorMargin: getComputedStyle(anchor).marginBottom,
+        listScrolls: list.scrollHeight > list.clientHeight,
+      };
+    });
+    expect(at.anchorMargin).toBe('0px');
+    expect(at.scrolled).toBe(0);
+    expect(at.panelBottom).toBeLessThanOrEqual(at.window);
+    expect(at.listScrolls).toBe(true);
+  });
 });
