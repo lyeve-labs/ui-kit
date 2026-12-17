@@ -881,6 +881,13 @@ reader reads.
 <MultiSelect labelledby="tags-label" {options} bind:value={tags} />
 ```
 
+### The dialog stack
+
+`openDialog` and `confirm` push onto one stack, and a `DialogContainer` draws
+it. Mount one near the app root. A second one, such as one in a nested
+layout, draws nothing while the first is mounted and takes over when it
+unmounts, so no dialog shows twice.
+
 ## Local development
 
 The kit is developed on Node 26 and installs with pnpm only. Applications that
