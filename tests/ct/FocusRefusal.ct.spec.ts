@@ -52,3 +52,26 @@ test('leaves focus alone after a save, beside a standing warning', async ({ moun
   await save.click();
   await expect(save).toBeFocused();
 });
+
+test('opens a closed details to reach the invalid field', async ({ mount, page }) => {
+  await mount(FocusRefusalStory, {
+    props: { answers: [{ emailError: 'Enter an email address.', at: 1 }], tuck: 'details' },
+  });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('details')).toHaveAttribute('open', '');
+  await expect(page.getByRole('textbox', { name: 'Email' })).toBeFocused();
+});
+
+test('falls back to the refusal when the invalid field cannot take focus', async ({
+  mount,
+  page,
+}) => {
+  await mount(FocusRefusalStory, {
+    props: {
+      answers: [{ error: 'Check the fields.', emailError: 'Enter an email address.', at: 1 }],
+      tuck: 'hidden',
+    },
+  });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('alert')).toBeFocused();
+});

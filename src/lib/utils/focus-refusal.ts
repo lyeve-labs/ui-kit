@@ -21,11 +21,13 @@ const CONTROL =
  * first field marked `aria-invalid="true"`, in page order, because fixing it
  * is the next step and the kit's fields read their error as the field's
  * description. A field that marks its wrapper rather than its control gives
- * focus to the first control inside it. With no invalid field, focus goes to
- * the refusal itself: the first element marked `data-refusal`, or else the
- * first `role="alert"`, such as a danger `Alert` or `FormMessage`. A message
- * that takes no focus of its own gets `tabindex="-1"`, so a screen reader
- * reads it out from where focus lands.
+ * focus to the first control inside it. A closed details around the field
+ * opens first. With no invalid field, or one that still cannot take focus,
+ * such as a field in a hidden tab panel, focus goes to the refusal itself:
+ * the first element marked `data-refusal`, or else the first `role="alert"`,
+ * such as a danger `Alert` or `FormMessage`. A message that takes no focus of
+ * its own gets `tabindex="-1"`, so a screen reader reads it out from where
+ * focus lands.
  *
  * It waits a tick, so a refusal drawn in the same update as the new value is
  * in the page by the time it looks.
@@ -46,7 +48,21 @@ export function focusRefusal(refused: unknown): Attachment<HTMLElement> {
 function focusFirstRefusal(node: HTMLElement): void {
   const invalid = node.querySelector<HTMLElement>('[aria-invalid="true"]');
   const field = invalid?.matches(CONTROL) ? invalid : invalid?.querySelector<HTMLElement>(CONTROL);
-  if (field) return field.focus();
+  if (field) {
+    // A field folded inside a closed details, such as an AccordionItem, takes
+    // no focus until its details opens.
+    for (
+      let fold = field.closest('details');
+      fold;
+      fold = fold.parentElement?.closest('details') ?? null
+    ) {
+      fold.open = true;
+    }
+    field.focus();
+    // A field still out of reach, such as one in a hidden tab panel, leaves
+    // the refusal to say what went wrong.
+    if (document.activeElement === field) return;
+  }
 
   const message =
     node.querySelector<HTMLElement>('[data-refusal]') ??

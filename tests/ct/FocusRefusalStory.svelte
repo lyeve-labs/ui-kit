@@ -8,7 +8,11 @@
 
   type Answer = { error?: string; emailError?: string; at: number } | null;
 
-  let { answers, standing = false }: { answers: Answer[]; standing?: boolean } = $props();
+  let {
+    answers,
+    standing = false,
+    tuck = 'none',
+  }: { answers: Answer[]; standing?: boolean; tuck?: 'none' | 'details' | 'hidden' } = $props();
 
   let form = $state<Answer>(null);
   let submits = $state(0);
@@ -28,6 +32,17 @@
     <Alert tone="danger">{form.error}</Alert>
   {/if}
   <Input label="Name" name="name" />
-  <Input label="Email" name="email" error={form?.emailError} />
+  {#if tuck === 'details'}
+    <details>
+      <summary>Contact</summary>
+      <Input label="Email" name="email" error={form?.emailError} />
+    </details>
+  {:else if tuck === 'hidden'}
+    <div hidden>
+      <Input label="Email" name="email" error={form?.emailError} />
+    </div>
+  {:else}
+    <Input label="Email" name="email" error={form?.emailError} />
+  {/if}
   <Button type="submit">Save</Button>
 </form>

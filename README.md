@@ -850,11 +850,12 @@ refusal as its argument, such as `form?.error`. Never pass SvelteKit's whole
 `form`, which holds a success's data too, so a save would move focus. Written
 inline, the argument reads `form`, so each new result moves focus again even
 when the words repeat. Focus moves to the first field marked invalid, whose
-error a screen reader reads as the field's description, or else to the
-message: the first element marked `data-refusal`, or the first `role="alert"`,
-such as a danger `Alert` or `FormMessage`. A message that takes no focus
-gets `tabindex="-1"`. Each new refusal moves focus again, and an empty one
-moves nothing.
+error a screen reader reads as the field's description, opening a closed
+`details` around it first. With no such field, or one that still cannot take
+focus, such as a field in a hidden tab panel, focus goes to the message: the
+first element marked `data-refusal`, or the first `role="alert"`, such as a
+danger `Alert` or `FormMessage`. A message that takes no focus gets
+`tabindex="-1"`. An empty refusal moves nothing.
 
 ```svelte
 <form method="POST" use:enhance {@attach focusRefusal(form?.error)}>
