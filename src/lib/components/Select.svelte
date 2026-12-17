@@ -30,7 +30,6 @@
   import FieldLabel from '../internal/FieldLabel.svelte';
   import AssistRow from '../internal/AssistRow.svelte';
   import { assistField } from '../internal/assist.svelte.js';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   /**
    * A select: a listbox the kit draws, never the browser's own.
    *
@@ -322,13 +321,27 @@
     class="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 text-faint"
     aria-hidden="true"
   >
-    <ChevronDown
-      size={12}
-      absoluteStrokeWidth
-      strokeWidth={1.5}
-      class="transition-transform duration-base {open ? 'rotate-180' : ''}"
+    <!-- Lucide's chevron-down at 12px with a 1.5px stroke, its markup and
+         classes as the icon component drew them, written here rather than
+         mounted: a form of two dozen selects paid about half a millisecond
+         for each one. -->
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      class="lucide lucide-chevron-down lucide-icon transition-transform duration-base {open
+        ? 'rotate-180'
+        : ''}"
       aria-hidden="true"
-    />
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
   </span>
 {/snippet}
 

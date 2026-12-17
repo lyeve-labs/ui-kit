@@ -17,10 +17,14 @@
  * the same function serves both directions, so an entrance and its exit are
  * written once and cannot drift apart.
  *
- * Every preset takes its duration and curve from `theme.css` at the moment it
- * runs, so a consumer that retunes a token retunes these too. The numbers
- * below are the fallback for a document that has not loaded the stylesheet,
- * and a test holds them equal to the tokens.
+ * Every preset takes its duration and curve from `theme.css`, so a consumer
+ * that retunes a token retunes these too. The tokens are read once the page
+ * is idle, and again after each change to the root element's attributes, such
+ * as a theme switch. A preset never reads them as it starts: it starts in the
+ * click that mounts its element, and a style read there makes the browser
+ * restyle and lay out the whole page before the mount is done. The numbers
+ * below serve until the first read and for a document that has not loaded the
+ * stylesheet, and a test holds them equal to the tokens.
  *
  * Three cases return no duration at all. A reader who asked for reduced motion
  * gets the state change and none of the travel. The reduced-motion block in
@@ -67,9 +71,32 @@ const EXIT_RUNG: Record<Rung, Rung> = {
  */
 export type Motion = TransitionConfig | ((opts?: { direction: 'in' | 'out' }) => TransitionConfig);
 
+const TOKENS = [
+  ...Object.keys(FALLBACK.duration).map((rung) => `--duration-${rung}`),
+  ...Object.keys(FALLBACK.ease).map((curve) => `--ease-${curve}`),
+];
+
+/** The tokens as the document declared them at the last idle read. */
+let declared = new Map<string, string>();
+
+function readTokens(): void {
+  const style = getComputedStyle(document.documentElement);
+  declared = new Map(TOKENS.map((name) => [name, style.getPropertyValue(name).trim()]));
+}
+
+function readWhenIdle(): void {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(readTokens);
+  else setTimeout(readTokens);
+}
+
+if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+  if (document.readyState === 'complete') readWhenIdle();
+  else window.addEventListener('load', readWhenIdle, { once: true });
+  new MutationObserver(readWhenIdle).observe(document.documentElement, { attributes: true });
+}
+
 function token(name: string): string {
-  if (typeof document === 'undefined') return '';
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return declared.get(name) ?? '';
 }
 
 /** A `--duration-*` token in milliseconds, or its fallback. */

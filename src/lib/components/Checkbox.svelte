@@ -2,7 +2,7 @@
   import FieldMessage from '../internal/FieldMessage.svelte';
   import FieldLabel from '../internal/FieldLabel.svelte';
   import AssistActions from '../internal/AssistActions.svelte';
-  import { assistField } from '../internal/assist.svelte.js';
+  import { assistField, suggestible } from '../internal/assist.svelte.js';
   import type { Component } from 'svelte';
   import { ASSIST_WRAP, FIELD_WRAP } from '../internal/field.js';
   import {
@@ -96,6 +96,10 @@
       checked = v as boolean;
     },
   });
+  // Most boxes sit in no FormAssist. Their label is the plain span the shared
+  // label draws there, without the component and the suggestion parts it
+  // would watch, which a form of fifty boxes paid for on every box.
+  const plainLabel = !suggestible(assist);
 
   // $props.id() and not a random string: a random id differs between the server
   // render and hydration, so every aria-describedby built from it points at an
@@ -128,10 +132,8 @@
    * scales from its view box's corner unless its origin is the center.
    */
   const MARK = 'origin-center transition-[opacity,transform]';
-  const marks = $derived([
-    { d: CHOICE_MARK.check, shown: on && !indeterminate },
-    { d: CHOICE_MARK.mixed, shown: indeterminate },
-  ]);
+  const markClass = (shown: boolean) =>
+    `${MARK} ${shown ? 'opacity-100 transform-none' : 'opacity-0 transform-[scale(0.5)]'}`;
 
   // A card fills its column. An inline option must not: stretched to the full
   // width of the field wrapper, the label swallows the empty space beside it
@@ -191,18 +193,22 @@
          that turns from mixed to checked crosses one mark over to the other
          in place. -->
     <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
-      {#each marks as mark (mark.d)}
-        <path
-          d={mark.d}
-          class="{MARK} {mark.shown
-            ? 'opacity-100 transform-none'
-            : 'opacity-0 transform-[scale(0.5)]'}"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-      {/each}
+      <path
+        d={CHOICE_MARK.check}
+        class={markClass(on && !indeterminate)}
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        d={CHOICE_MARK.mixed}
+        class={markClass(indeterminate)}
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
     </svg>
   </span>
 {/snippet}
@@ -215,11 +221,20 @@
           {#if Icon}
             <span class={choiceIcon(size)}><Icon size={CHOICE_ICON_PX[size]} /></span>
           {/if}
-          {#if label}
-            <!-- Named by aria-labelledby rather than by the wrapping label, so
-                 the description below stays a description. Read as the label's
-                 own text it became part of the name, and the reader heard the
-                 whole paragraph before it reached the checked state. -->
+          <!-- Named by aria-labelledby rather than by the wrapping label, so
+               the description below stays a description. Read as the label's
+               own text it became part of the name, and the reader heard the
+               whole paragraph before it reached the checked state. -->
+          {#if label && plainLabel}
+            <span
+              id="{fieldId}-label"
+              class={labelHidden ? `${choiceLabel(size)} sr-only` : choiceLabel(size)}
+            >
+              {label}{#if required}<span class="ms-0.5 text-danger" aria-hidden="true">
+                  *
+                </span>{/if}
+            </span>
+          {:else if label}
             <FieldLabel
               id="{fieldId}-label"
               text={label}
@@ -265,5 +280,5 @@
     </label>
   {/if}{#if assist.pending}<AssistActions field={assist} focus={() => inputEl} />{/if}
 
-  <FieldMessage base={fieldId} {error} {hint} />
+  {#if error || hint}<FieldMessage base={fieldId} {error} {hint} />{/if}
 </div>

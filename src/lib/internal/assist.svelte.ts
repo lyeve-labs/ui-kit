@@ -594,6 +594,16 @@ export function assistField(spec: AssistFieldSpec): AssistField {
 }
 
 /**
+ * Whether a suggestion can ever reach the field. False outside a FormAssist,
+ * and for an option inside an assisted group, which the group speaks for. It
+ * holds for the field's life, so a control that reads false draws its label
+ * without the parts a suggestion adds.
+ */
+export function suggestible(field: AssistField): boolean {
+  return field instanceof FieldEntry;
+}
+
+/**
  * Names the controls inside a Field that carry no label of their own, so their
  * accept and reject buttons say which field they decide. Field calls it.
  */
