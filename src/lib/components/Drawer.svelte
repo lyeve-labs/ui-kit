@@ -69,7 +69,7 @@
   const headingId = $props.id();
   const descriptionId = `${headingId}-description`;
 
-  const close = guardClose(
+  const { close, cancel } = guardClose(
     () => dirty,
     () => {
       open = false;
@@ -77,9 +77,14 @@
     },
   );
 
+  // Closing or unmounting by any path takes a pending discard question with it.
   $effect(() => {
     if (!open) return;
-    return closeOnEscape(close);
+    const stop = closeOnEscape(close);
+    return () => {
+      stop();
+      cancel();
+    };
   });
 </script>
 

@@ -76,6 +76,27 @@ for (const kind of ['drawer', 'modal'] as const) {
       await expect(page.getByRole('dialog', { name: QUESTION })).toHaveCount(0);
     });
 
+    for (const [how, event] of [
+      ['closes', 'story-close'],
+      ['unmounts', 'story-unmount'],
+    ] as const) {
+      test(`takes the question away when the panel ${how} under it`, async ({ mount, page }) => {
+        await mount(DirtyOverlayStory, { props: { kind } });
+        await styleWithKit(page, 'light', ASK);
+        const panel = page.getByRole('dialog', { name: 'Edit key' });
+        await panel.getByRole('textbox', { name: 'Name' }).fill('draft');
+        await page.keyboard.press('Escape');
+        const ask = page.getByRole('dialog', { name: QUESTION });
+        await expect(ask).toBeVisible();
+
+        await page.evaluate((name) => window.dispatchEvent(new Event(name)), event);
+        await expect(panel).toHaveCount(0);
+        await expect(ask).toHaveCount(0);
+        // The panel closed from code, so its onclose never runs for it.
+        await expect(page.getByTestId('closes')).toHaveText('0');
+      });
+    }
+
     test('closes a clean panel without asking', async ({ mount, page }) => {
       await mount(DirtyOverlayStory, { props: { kind } });
       const panel = page.getByRole('dialog', { name: 'Edit key' });

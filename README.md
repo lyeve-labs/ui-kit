@@ -803,7 +803,10 @@ never drops the form. Cancel keeps the panel open with focus where it was.
 Closing the panel by setting `open`, as a submit does once it saved, never
 asks. The question opens in the dialog stack, so the page mounts a
 `DialogContainer`. Without one nobody could answer it, so the panel closes
-without asking, and a development build warns in the console.
+without asking, and a development build warns in the console. A question
+still open when the panel closes from code or unmounts goes with it. The guard
+covers the panel's own close paths only: browser Back and a route change
+belong to the app's own `beforeNavigate` guard.
 
 ```svelte
 <Drawer bind:open title="Edit key" dirty={name !== saved.name}>

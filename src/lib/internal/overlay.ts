@@ -11,7 +11,12 @@
  * Not exported from the package entry point: this is an implementation detail.
  */
 
-import { confirm, hasContainer } from '../components/dialog/dialog-manager.svelte.js';
+import {
+  confirm,
+  dismissDialog,
+  getDialogStack,
+  hasContainer,
+} from '../components/dialog/dialog-manager.svelte.js';
 import { countFields } from './field.js';
 
 /**
@@ -91,37 +96,54 @@ export function closeOnEscape(close: () => void): () => void {
  * closes the panel itself, as a submit does once it saved, sets `open` and
  * never comes through here, so it never asks.
  *
+ * `cancel` takes a pending question away. The panel calls it when it closes
+ * or unmounts by any other way, so the question never outlives its panel and
+ * a late Discard never closes a panel that is already gone.
+ *
  * The question opens in the dialog stack, so the page mounts a
  * DialogContainer, as it does for every confirm. With none mounted nobody
  * could answer it, so the panel closes as a clean one does, with a warning
  * in development.
  */
-export function guardClose(dirty: () => boolean, close: () => void): () => void {
-  let asking = false;
-  return () => {
-    if (!dirty()) return close();
-    if (!hasContainer()) {
-      if (DEV) {
-        console.warn(
-          'A dirty Modal or Drawer closed without asking, because no DialogContainer is mounted to ask in.',
-        );
+export function guardClose(
+  dirty: () => boolean,
+  close: () => void,
+): { close(): void; cancel(): void } {
+  // The stack id of the question waiting for its answer.
+  let pending: string | null = null;
+  return {
+    close() {
+      if (!dirty()) return close();
+      if (!hasContainer()) {
+        if (DEV) {
+          console.warn(
+            'A dirty Modal or Drawer closed without asking, because no DialogContainer is mounted to ask in.',
+          );
+        }
+        return close();
       }
-      return close();
-    }
-    if (asking) return;
-    asking = true;
-    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    void confirm(
-      'Discard your unsaved changes?',
-      'They have not been saved. Save first to keep them.',
-      {
-        confirmLabel: 'Discard',
-      },
-    ).then((discard) => {
-      asking = false;
-      if (discard) close();
-      else if (back?.isConnected) back.focus();
-    });
+      if (pending !== null) return;
+      const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const answer = confirm(
+        'Discard your unsaved changes?',
+        'They have not been saved. Save first to keep them.',
+        { confirmLabel: 'Discard' },
+      );
+      const asked = getDialogStack().at(-1)?.id ?? null;
+      pending = asked;
+      void answer.then((discard) => {
+        if (pending !== asked) return;
+        pending = null;
+        if (discard) close();
+        else if (back?.isConnected) back.focus();
+      });
+    },
+    cancel() {
+      if (pending === null) return;
+      const asked = pending;
+      pending = null;
+      dismissDialog(asked);
+    },
   };
 }
 
