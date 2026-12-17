@@ -41,6 +41,32 @@ describe('opensPalette', () => {
     expect(press(button, { key: 'k' })).toBe(false);
   });
 
+  it('ignores a keydown that carries no key, as autofill sends', () => {
+    const body = mount('<input id="field" />');
+    const field = body.querySelector('#field')!;
+    let decided: boolean | undefined;
+    const listen = (event: Event) => (decided = opensPalette(event as KeyboardEvent, false));
+    window.addEventListener('keydown', listen);
+    // A plain Event has no key property at all, as Chrome's autofill event.
+    const event = new Event('keydown', { bubbles: true });
+    Object.defineProperty(event, 'ctrlKey', { value: true });
+    field.dispatchEvent(event);
+    window.removeEventListener('keydown', listen);
+    expect(decided).toBe(false);
+  });
+
+  it('takes the physical K key on a layout without Latin letters', () => {
+    const body = mount('<input id="field" />');
+    const field = body.querySelector('#field')!;
+    // Cyrillic el, Greek kappa and Hebrew lamed sit on the K key.
+    for (const key of ['\u043b', '\u03ba', '\u05dc']) {
+      expect(press(field, { key, code: 'KeyK', ctrlKey: true }), key).toBe(true);
+    }
+    // A Latin layout that puts another letter on that key keeps its letter.
+    expect(press(field, { key: 't', code: 'KeyK', ctrlKey: true })).toBe(false);
+    expect(press(field, { key: 'k', code: 'KeyV', ctrlKey: true })).toBe(true);
+  });
+
   it('gives way to a handler that already took the keys', () => {
     const body = mount('<div id="widget"><button id="b">b</button></div>');
     body.querySelector('#widget')!.addEventListener('keydown', (e) => e.preventDefault());

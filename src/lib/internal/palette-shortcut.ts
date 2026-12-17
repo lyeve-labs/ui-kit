@@ -39,10 +39,22 @@ function declaresShortcut(value: string | null): boolean {
     .some((keys) => keys === 'control+k' || keys === 'meta+k');
 }
 
+/**
+ * Whether the key is K. Chrome's autofill sends a keydown with no key at all.
+ * A Cyrillic, Greek or Hebrew layout reports its own letter for the K key,
+ * so the physical key counts when the reported one is not a Latin letter.
+ */
+function pressesK(event: KeyboardEvent): boolean {
+  const key: unknown = event.key;
+  if (typeof key !== 'string') return false;
+  if (/^[a-z]$/i.test(key)) return key.toLowerCase() === 'k';
+  return event.code === 'KeyK';
+}
+
 /** Whether this keydown should open the palette. */
 export function opensPalette(event: KeyboardEvent, apple: boolean): boolean {
   if (event.defaultPrevented || event.isComposing) return false;
-  if (event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey) return false;
+  if (!pressesK(event) || event.altKey || event.shiftKey) return false;
   const modifier = apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
   if (!modifier) return false;
 
