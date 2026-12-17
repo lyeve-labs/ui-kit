@@ -83,6 +83,15 @@ describe('focusRefusal', () => {
     expect(document.activeElement?.id).toBe('name');
   });
 
+  it('moves focus from an image submit outside the form, which is pressed, not typed into', async () => {
+    const other = form('<input type="image" id="go" alt="Send" />');
+    const node = form('<input id="name" aria-invalid="true" />');
+    other.querySelector<HTMLElement>('#go')?.focus();
+    focusRefusal('refused')(node);
+    await tick();
+    expect(document.activeElement?.id).toBe('name');
+  });
+
   it('moves focus from the body', async () => {
     const node = form('<input id="name" aria-invalid="true" />');
     expect(document.activeElement).toBe(document.body);

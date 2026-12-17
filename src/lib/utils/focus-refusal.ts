@@ -15,6 +15,8 @@ const UNTYPED = new Set([
   'file',
   'hidden',
   'range',
+  'image',
+  'color',
 ]);
 
 /** A field a person types or picks a value in, such as the kit's Select and Autocomplete triggers. */
