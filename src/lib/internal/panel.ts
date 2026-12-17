@@ -193,14 +193,16 @@ const PANEL_EDGE_GAP = 8;
 const PANEL_OFFSET = 4;
 
 /**
- * The fewest rows a list keeps in view, or all of them when it has fewer.
- * Below that a list is a slot that scrolls one row at a time.
+ * The fewest rows a list keeps in view, three, or all of them when it has
+ * fewer. Below that a list is a slot that scrolls one row at a time. A fourth
+ * row asked too much of a short window: a menu of two-line rows under a
+ * heading grew the page around its trigger when three of its rows fit.
  */
-const PANEL_MIN_ROWS = 4;
+const PANEL_MIN_ROWS = 3;
 
 /**
  * The least height a region is usable at: an uncapped region's whole height,
- * a list's first few rows and its padding, or a short list whole.
+ * a list's first three rows and its padding, or a short list whole.
  *
  * A row is an option or a menu item. A list with neither, such as a list of
  * plain buttons, counts its children as its rows.
@@ -296,7 +298,8 @@ function swap(node: HTMLElement, remove: string, add: string): void {
  *
  * Neither side may hold even that: a one-field modal body is about 100px
  * tall, and capped to it a calendar showed its month row and a list no whole
- * row. When neither side has room for the region's least height, the panel
+ * row. When neither side has room for the region's least height, its whole
+ * height for an uncapped region and three rows for a list, the panel
  * opens below at its own height and the anchor takes a bottom margin of that
  * height, so the container grows to hold it or scrolls to it, and the panel
  * is brought into view. The room is kept until the panel closes, because the

@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- A menu or picker list placed by `placePanel` now caps to the room and scrolls when three of its rows fit there. Before, it needed room for four, and in a short window the panel opened at its full height and grew the container around its trigger instead.
+
 ## [0.68.1] - 2026-12-16
 
 ### Fixed
