@@ -148,6 +148,41 @@ describe('Toaster', () => {
     expect(stack.classList).toContain('flex-col-reverse');
   });
 
+  it.each([
+    ['Undo', 'runs its action'],
+    ['Close', 'is closed'],
+  ])('hands focus back to where it came from when %s %s', async (name) => {
+    const origin = document.createElement('button');
+    document.body.append(origin);
+    try {
+      toast.success('Entry deleted.', { action: { label: 'Undo', run: () => {} } });
+      const { getByRole } = render(Toaster);
+      origin.focus();
+      const button = getByRole('button', { name });
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      await fireEvent.click(button);
+      expect(document.activeElement).toBe(origin);
+    } finally {
+      origin.remove();
+    }
+  });
+
+  it('leaves focus alone when a toast closes with focus outside it', async () => {
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    try {
+      const id = toast.success('Saved', 0);
+      render(Toaster);
+      elsewhere.focus();
+      toast.dismiss(id);
+      flushSync();
+      expect(document.activeElement).toBe(elsewhere);
+    } finally {
+      elsewhere.remove();
+    }
+  });
+
   it('applies the danger tone styles', () => {
     toast.push('danger', 'Error occurred', 0);
     const { container } = render(Toaster);

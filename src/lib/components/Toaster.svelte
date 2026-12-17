@@ -35,6 +35,27 @@
       toast.resume(id);
     }
   }
+
+  /**
+   * Where focus was before it first entered each toast. Undo and Close remove
+   * the button that has focus, and focus would fall to the page's start, so
+   * it goes back to where the reader was.
+   */
+  const origins = new Map<number, HTMLElement | null>();
+  function focusIn(id: number, event: FocusEvent) {
+    if (!origins.has(id))
+      origins.set(id, event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null);
+    hold(id, 'focus', true);
+  }
+
+  /** Closes a toast from one of its buttons, with focus handed back when it was inside. */
+  function close(id: number, event: MouseEvent, finish: () => void) {
+    const box = (event.currentTarget as HTMLElement).closest('[data-toast]');
+    const back = box?.contains(document.activeElement) ? origins.get(id) : null;
+    origins.delete(id);
+    finish();
+    if (back?.isConnected) back.focus();
+  }
 </script>
 
 {#snippet entry(t: Toast)}
@@ -42,9 +63,10 @@
     class="pointer-events-auto flex items-start gap-3 overflow-hidden rounded-lg border border-line
            bg-surface ps-0 pe-3 py-3 shadow-popover inset-shadow-highlight"
     role="presentation"
+    data-toast
     onpointerenter={() => hold(t.id, 'pointer', true)}
     onpointerleave={() => hold(t.id, 'pointer', false)}
-    onfocusin={() => hold(t.id, 'focus', true)}
+    onfocusin={(event) => focusIn(t.id, event)}
     onfocusout={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null))
         hold(t.id, 'focus', false);
@@ -54,7 +76,12 @@
     <ToneGlyph tone={statusTone(t.tone)} class={styles[statusTone(t.tone)].icon} />
     <p class="flex-1 text-sm text-fg leading-snug">{t.message}</p>
     {#if t.action}
-      <Button variant="ghost" size="sm" class="-my-1 shrink-0" onclick={() => toast.act(t.id)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        class="-my-1 shrink-0"
+        onclick={(event) => close(t.id, event, () => toast.act(t.id))}
+      >
         {t.action.label}
       </Button>
     {/if}
@@ -62,7 +89,7 @@
       type="button"
       class="{HIT_AREA} shrink-0 rounded text-faint transition-colors hover:text-fg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
       aria-label="Close"
-      onclick={() => toast.dismiss(t.id)}
+      onclick={(event) => close(t.id, event, () => toast.dismiss(t.id))}
     >
       <X size={16} aria-hidden="true" />
     </button>
