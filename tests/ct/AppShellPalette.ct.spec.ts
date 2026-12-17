@@ -67,3 +67,41 @@ test.describe('AppShell with commands', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
+
+test.describe('AppShell with commands, Escape over a drawer', () => {
+  test('closes only the palette when it opened over the navigation drawer', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 720 });
+    await mount(AppShellPaletteStory);
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Navigation' });
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await expect(search(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(palette(page)).toHaveCount(0);
+    await expect(drawer).toBeVisible();
+    // The next Escape is the drawer's.
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+  });
+
+  test('closes only the palette when it opened over the side panel drawer', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 720 });
+    await mount(AppShellPaletteStory, { props: { panelOpen: true } });
+    const panel = page.getByRole('dialog', { name: 'Assistant' });
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await expect(search(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(palette(page)).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+  });
+});

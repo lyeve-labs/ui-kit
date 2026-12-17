@@ -60,7 +60,7 @@
     viewerStorage,
     writeAside,
   } from '../internal/aside.js';
-  import { overlay } from '../internal/overlay.js';
+  import { closeOnEscape, overlay } from '../internal/overlay.js';
   import {
     PALETTE_TRIGGER_ATTR,
     isApplePlatform,
@@ -413,10 +413,20 @@
     apple = isApplePlatform(navigator);
   });
 
-  /** The backdrop is the pointer's way out of the drawer. A keyboard has none. */
+  /*
+   * The backdrop is the pointer's way out of the drawer and the modal panel,
+   * and Escape is the keyboard's. Both join the overlays' one Escape stack,
+   * so one press closes only the newest overlay: a palette opened over the
+   * drawer closes alone.
+   */
+  $effect(() => {
+    if (drawerOpen) return closeOnEscape(() => (navOpen = false));
+  });
+  $effect(() => {
+    if (panelModal) return closeOnEscape(() => (panelOpen = false));
+  });
+
   function onWindowKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape' && navOpen) navOpen = false;
-    if (event.key === 'Escape' && panelModal) panelOpen = false;
     if (commands !== undefined && opensPalette(event, apple)) {
       // Taken even while the palette is open, so the browser's own Ctrl+K
       // never moves focus to its address bar from inside the search box.
