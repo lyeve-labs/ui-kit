@@ -15,7 +15,7 @@ pnpm test
 
 You need:
 
-- **Node 26.12.1**, the version `mise.toml` and CI pin
+- **Node 26.15.1**, the version `mise.toml` and CI pin
 - **pnpm 11.25.0**, pinned by the `packageManager` field. The repository
   installs with pnpm only, and its lockfile is the only one it keeps.
 
