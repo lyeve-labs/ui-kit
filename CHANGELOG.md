@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `focusRefusal` leaves focus where it is when it rests in a field outside the form, such as a text input, a select or a combobox. Before, a refusal that arrived late pulled focus out of the field the reader had moved on to. Focus on the page, on a button such as a dialog's opener, or inside the form still moves to the refusal.
+- `Table` keeps its last body row square when a `tfoot` follows it. Before, hovering that row drew a fill with round bottom corners in the middle of the table, just above the footer.
 
 ## [0.70.0] - 2026-12-17
 
