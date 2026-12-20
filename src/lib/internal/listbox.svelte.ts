@@ -73,6 +73,8 @@ export interface Listbox {
   readonly listAttrs: Record<string, string | undefined>;
   /** Attributes for one row. tabindex is -1: focus stays on the trigger and position travels by aria-activedescendant. */
   optionAttrs(index: number): Record<string, string | number | undefined>;
+  /** The id optionAttrs gives a row, for a row that states its other attributes itself. */
+  optionId(index: number): string;
   openList(active?: number): void;
   close(reason: ListboxCloseReason): void;
   toggle(): void;
@@ -486,6 +488,7 @@ export function createListbox<T extends ListboxItem>(config: ListboxConfig<T>): 
         'aria-disabled': item?.disabled === true ? 'true' : undefined,
       };
     },
+    optionId,
     openList,
     close: closeList,
     toggle: toggleList,

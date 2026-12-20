@@ -5,6 +5,24 @@ import type { Attachment } from 'svelte/attachments';
 const CONTROL =
   'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
 
+/** Input types a person presses or picks a file with rather than types into. */
+const UNTYPED = new Set([
+  'button',
+  'checkbox',
+  'radio',
+  'submit',
+  'reset',
+  'file',
+  'hidden',
+  'range',
+  'image',
+  'color',
+]);
+
+/** A field a person types or picks a value in, such as the kit's Select and Autocomplete triggers. */
+const ENTRY =
+  'textarea, select, [role="combobox"], [aria-haspopup="listbox"], [contenteditable]:not([contenteditable="false"])';
+
 /**
  * Moves focus to what refused a submit, so a keyboard or screen reader user
  * hears the answer instead of staying on the button below it.
@@ -31,18 +49,29 @@ const CONTROL =
  *
  * It waits a tick, so a refusal drawn in the same update as the new value is
  * in the page by the time it looks.
+ *
+ * Focus stays where it is when it rests in a field outside the node, such as
+ * a text input, a select or a combobox, because a refusal that arrives late
+ * must not pull focus out of a field the reader moved on to. Focus on the
+ * body, on a button, on a dialog's opener or anywhere inside the node moves.
  */
 export function focusRefusal(refused: unknown): Attachment<HTMLElement> {
   return (node) => {
     if (!refused) return;
     let attached = true;
     void tick().then(() => {
-      if (attached) focusFirstRefusal(node);
+      if (attached && !inUseElsewhere(document.activeElement, node)) focusFirstRefusal(node);
     });
     return () => {
       attached = false;
     };
   };
+}
+
+function inUseElsewhere(focused: Element | null, node: HTMLElement): boolean {
+  if (!focused || node.contains(focused)) return false;
+  if (focused instanceof HTMLInputElement) return !UNTYPED.has(focused.type);
+  return focused.matches(ENTRY);
 }
 
 function focusFirstRefusal(node: HTMLElement): void {
