@@ -127,10 +127,10 @@ describe('Table', () => {
     const { container } = render(Table, { props: { children: body } });
     const cls = container.querySelector('table')?.className ?? '';
     expect(cls).toContain(
-      '[&_tbody_tr:last-child>td:first-child]:rounded-es-[calc(var(--radius-card)-1px)]',
+      '[&:not(:has(>tfoot))_tbody_tr:last-child>td:first-child]:rounded-es-[calc(var(--radius-card)-1px)]',
     );
     expect(cls).toContain(
-      '[&_tbody_tr:last-child>td:last-child]:rounded-ee-[calc(var(--radius-card)-1px)]',
+      '[&:not(:has(>tfoot))_tbody_tr:last-child>td:last-child]:rounded-ee-[calc(var(--radius-card)-1px)]',
     );
   });
 

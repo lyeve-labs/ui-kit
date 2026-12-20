@@ -221,6 +221,8 @@
       The last row's outer cells are rounded to the frame's inner radius,
       which a cell takes only in the separate model. A row takes no radius,
       so a hovered last row painted a square corner over the frame's arc.
+      A body row above a tfoot is not the table's last, so it stays square:
+      rounded, its hovered fill drew round corners in the middle of the table.
 
       Borders on a row are ignored in that model, which is why the lines sit
       on the cells they are drawn between. With border-spacing at zero the
@@ -243,8 +245,8 @@
       [&_tbody_td]:px-4 [&_tbody_td]:py-3 [&_tbody_td]:text-fg [&_tbody_td]:align-middle
       [&_tbody_td]:border-b [&_tbody_td]:border-line [&_tbody_tr:last-child_td]:border-0
       {striped ? '[&_tbody_tr:nth-child(even)]:bg-surface-2/40' : ''}
-      [&_tbody_tr:last-child>td:first-child]:rounded-es-[calc(var(--radius-card)-1px)]
-      [&_tbody_tr:last-child>td:last-child]:rounded-ee-[calc(var(--radius-card)-1px)]
+      [&:not(:has(>tfoot))_tbody_tr:last-child>td:first-child]:rounded-es-[calc(var(--radius-card)-1px)]
+      [&:not(:has(>tfoot))_tbody_tr:last-child>td:last-child]:rounded-ee-[calc(var(--radius-card)-1px)]
       {hoverable ? HOVER_FILL : ''}"
     >
       {@render children()}
