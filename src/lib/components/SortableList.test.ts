@@ -38,6 +38,7 @@ function setup(
   props: Partial<{
     row: typeof plain;
     canMove: (item: Row, from: number, to: number) => MoveCheck;
+    align: 'center' | 'start';
   }> = {},
 ) {
   const onmove = vi.fn();
@@ -110,6 +111,21 @@ describe('SortableList', () => {
     const { getByRole, handle } = setup();
     expect(getByRole('list', { name: 'Sections' })).toBeTruthy();
     for (const row of ROWS) expect(handle(row.label)).toBeTruthy();
+  });
+
+  it('centers each handle on its row, or sets it beside the first line with align start', () => {
+    const rows = (c: HTMLElement) => [...c.querySelectorAll('li')];
+    const centered = setup();
+    for (const li of rows(centered.container)) {
+      expect(li.classList.contains('items-center')).toBe(true);
+      expect(li.classList.contains('items-start')).toBe(false);
+    }
+    cleanup();
+    const started = setup({ align: 'start' });
+    for (const li of rows(started.container)) {
+      expect(li.classList.contains('items-start')).toBe(true);
+      expect(li.classList.contains('items-center')).toBe(false);
+    }
   });
 
   it('tells a screen reader the keys that move a row', () => {

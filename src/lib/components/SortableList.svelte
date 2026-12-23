@@ -72,10 +72,16 @@
     onmove?: (move: SortableMove<T>) => void;
     /** Draws a row's content beside its handle. */
     row: Snippet<[T, number]>;
+    /**
+     * Where the handle sits beside its row. A row that holds a form or several
+     * lines takes `start`, so the handle stays beside its first line rather
+     * than half way down it.
+     */
+    align?: 'center' | 'start';
     class?: string;
   }
 
-  let { items = $bindable(), label, canMove, onmove, row, class: klass = '' }: Props = $props();
+  let { items = $bindable(), label, canMove, onmove, row, align = 'center', class: klass = '' }: Props = $props();
 
   const uid = $props.id();
 
@@ -452,7 +458,8 @@
   function rowClass(index: number, id: string): string {
     const mark = line?.index === index ? LINE[line.edge as 'before' | 'after'] : null;
     return cn(
-      'relative flex items-center gap-1 rounded-lg',
+      'relative flex gap-1 rounded-lg',
+      align === 'start' ? 'items-start' : 'items-center',
       drag?.id === id && 'z-dropdown bg-surface shadow-popover',
       settling === id && 'transition-[translate] duration-base ease-move',
       mark && `${mark.shape} ${line?.refused ? mark.refused : mark.ok}`,

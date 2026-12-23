@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.72.0] - 2026-12-23
+
+### Added
+
+- `SortableList` takes `align`, where the handle sits beside its row. `start` sets it beside the row's first line, for a row that holds a form or several lines, where the default `center` left it half way down the row.
+
 ## [0.71.0] - 2026-12-20
 
 ### Added
