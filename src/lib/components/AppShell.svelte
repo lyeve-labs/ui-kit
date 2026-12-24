@@ -655,7 +655,10 @@
          contains. An absolute descendant with no positioned ancestor (every
          sr-only label) otherwise took the viewport as its containing block, and
          one low on a long page stretched the document past the h-screen shell,
-         so the window scrolled the whole frame up and off. -->
+         so the window scrolled the whole frame up and off.
+         The gutter is stable, so the bar's width is kept whether the page
+         scrolls or not. A page that fit the window was a bar wider than one
+         that did not, and the content jumped between the two. -->
     {#if panel}
       <div bind:this={panelRow} data-testid="app-panel-row" class="flex min-h-0 flex-1">
         {@render content()}
@@ -678,7 +681,7 @@
     id="content"
     tabindex="-1"
     data-print="unclip"
-    class="relative min-w-0 flex-1 overflow-auto outline-none"
+    class="relative min-w-0 flex-1 overflow-auto outline-none [scrollbar-gutter:stable]"
   >
     {@render children()}
   </main>
