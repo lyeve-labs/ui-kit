@@ -47,6 +47,7 @@ const WILDCARDS: Record<string, string> = {
 
 /** Fixed to en-US for the reason `number.ts` gives: server and browser must agree. */
 const OR_LIST = new Intl.ListFormat('en-US', { type: 'disjunction' });
+const AND_LIST = new Intl.ListFormat('en-US', { type: 'conjunction' });
 
 function alias(format: string): string {
   return (ALIASES[format] ?? format).toUpperCase();
@@ -95,4 +96,18 @@ export function acceptsFile(accept: string, file: File): boolean {
     if (entry.endsWith('/*')) return type.startsWith(entry.slice(0, -1));
     return type === entry;
   });
+}
+
+/**
+ * The sentence a field shows for the files a drop left out, or an empty
+ * string when it left none out. Up to three files are named, and more are
+ * counted.
+ */
+export function describeRefusal(names: string[], accept: string): string {
+  if (names.length === 0) return '';
+  const subject =
+    names.length > 3
+      ? `${names.length} files were`
+      : `${AND_LIST.format(names)} ${names.length === 1 ? 'was' : 'were'}`;
+  return `${subject} not added. This field accepts ${describeAccept(accept)}.`;
 }

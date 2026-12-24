@@ -6,7 +6,7 @@
   import { assistField } from '../internal/assist.svelte.js';
   import FieldMessage from '../internal/FieldMessage.svelte';
   import { FIELD_WRAP, describedBy } from '../internal/field.js';
-  import { acceptsFile, describeAccept } from '../internal/accept.js';
+  import { acceptsFile, describeAccept, describeRefusal } from '../internal/accept.js';
   interface Props {
     id?: string;
     name?: string;
@@ -73,29 +73,40 @@
   // not reactive and a caller may pass no onchange to draw it.
   let chosen = $state<File[]>([]);
   const names = $derived(chosen.map((file) => file.name).join(', '));
+  // Why the last drop left files out. The caller's own error wins over it.
+  let refused = $state('');
+  const shownError = $derived(error || refused || undefined);
 
   // A form reset empties the input and fires no change event.
   $effect(() => {
     const form = inputEl?.form;
     if (!form) return;
-    return on(form, 'reset', () => (chosen = []));
+    return on(form, 'reset', () => {
+      chosen = [];
+      refused = '';
+    });
   });
 
   function handleChange(e: Event & { currentTarget: HTMLInputElement }) {
     chosen = [...(e.currentTarget.files ?? [])];
+    refused = '';
     onchange?.(e.currentTarget.files);
   }
 
   // A drop has no picker to filter it, so the field keeps what the picker
   // would have offered: the accepted types, and one file unless it takes
   // several. The kept files go on the input, so a form that posts natively
-  // sends them. A drop that keeps nothing leaves the earlier choice alone.
+  // sends them. A drop that keeps nothing leaves the earlier choice alone,
+  // and the field says which files it left out.
   function handleDrop(e: DragEvent) {
     e.preventDefault();
     dragOver = false;
     if (disabled || !inputEl) return;
-    const kept = [...(e.dataTransfer?.files ?? [])].filter((file) =>
-      acceptsFile(accept ?? '', file),
+    const dropped = [...(e.dataTransfer?.files ?? [])];
+    const kept = dropped.filter((file) => acceptsFile(accept ?? '', file));
+    refused = describeRefusal(
+      dropped.filter((file) => !kept.includes(file)).map((file) => file.name),
+      accept ?? '',
     );
     if (kept.length === 0) return;
     const transfer = new DataTransfer();
@@ -111,6 +122,7 @@
     if (!inputEl) return;
     inputEl.value = '';
     chosen = [];
+    refused = '';
     onchange?.(inputEl.files);
     inputEl.focus();
   }
@@ -134,7 +146,7 @@
     class="flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl
       border-2 border-dashed px-4 py-8 text-center transition-colors
       has-[input:focus-visible]:border-solid
-      {error
+      {shownError
       ? 'border-danger bg-danger/5 not-has-disabled:hover:bg-danger/8'
       : dragOver
         ? 'border-brand bg-brand/8'
@@ -156,7 +168,7 @@
       stroke-width="1.5"
       stroke-linecap="round"
       stroke-linejoin="round"
-      class={error ? 'text-danger' : 'text-faint'}
+      class={shownError ? 'text-danger' : 'text-faint'}
       aria-hidden="true"
     >
       <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
@@ -164,7 +176,7 @@
       <line x1="12" y1="3" x2="12" y2="15" />
     </svg>
     <div class="text-sm">
-      <span class="{error ? 'text-danger' : 'text-brand'} font-medium">
+      <span class="{shownError ? 'text-danger' : 'text-brand'} font-medium">
         {multiple ? 'Choose files' : 'Choose a file'}
       </span>
       <span class="text-muted">{multiple ? ' or drop them here' : ' or drop it here'}</span>
@@ -179,8 +191,8 @@
       {disabled}
       bind:this={inputEl}
       onchange={handleChange}
-      aria-invalid={error ? 'true' : undefined}
-      aria-describedby={describedBy(fieldId, error, hint)}
+      aria-invalid={shownError ? 'true' : undefined}
+      aria-describedby={describedBy(fieldId, shownError, hint)}
       class="sr-only"
     />
   </label>
@@ -213,5 +225,5 @@
     </div>
   {/if}
 
-  <FieldMessage base={fieldId} {error} {hint} />
+  <FieldMessage base={fieldId} error={shownError} {hint} />
 </div>

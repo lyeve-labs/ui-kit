@@ -76,6 +76,29 @@ test.describe('FileInput drop', () => {
     expect(await posted(page)).toEqual(['flow.json']);
   });
 
+  test('says which dropped files it left out, and keeps the earlier choice', async ({
+    mount,
+    page,
+  }) => {
+    const c = await mount(FileInputFormStory, { props: { accept: '.json' } });
+    const target = c.locator('label').last();
+    await drop(page, target, [JSON_FILE]);
+    await drop(page, target, [PNG_FILE]);
+    await expect(c.getByText('logo.png was not added. This field accepts JSON.')).toBeVisible();
+    await expect(c.locator('input[type="file"]')).toHaveAttribute('aria-invalid', 'true');
+    await expect(c.getByText('flow.json')).toBeVisible();
+    await drop(page, target, [{ ...JSON_FILE, name: 'other.json' }]);
+    await expect(c.getByText('logo.png was not added. This field accepts JSON.')).toHaveCount(0);
+    expect(await posted(page)).toEqual(['other.json']);
+  });
+
+  test('names what it left out of a drop that kept some files', async ({ mount, page }) => {
+    const c = await mount(FileInputFormStory, { props: { accept: '.json', multiple: true } });
+    await drop(page, c.locator('label').last(), [JSON_FILE, PNG_FILE]);
+    await expect(c.getByText('logo.png was not added. This field accepts JSON.')).toBeVisible();
+    expect(await posted(page)).toEqual(['flow.json']);
+  });
+
   test('clears the choice from the keyboard', async ({ mount, page }) => {
     const c = await mount(FileInputFormStory, { props: {} });
     await drop(page, c.locator('label').last(), [JSON_FILE]);
