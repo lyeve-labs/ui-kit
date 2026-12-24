@@ -37,6 +37,13 @@ export { default as ListToolbar } from './components/ListToolbar.svelte';
 export { default as TreeView } from './components/TreeView.svelte';
 export { default as SortableList } from './components/SortableList.svelte';
 export type { SortableItem, SortableMove } from './components/SortableList.svelte';
+export { default as Board } from './components/Board.svelte';
+export type { BoardMove } from './components/Board.svelte';
+export type { BoardCard, BoardColumn } from './internal/board.js';
+export { default as Calendar } from './components/Calendar.svelte';
+export type { CalendarItem } from './components/Calendar.svelte';
+// A page that loads a month on the server needs the days its grid will draw.
+export { calendarRange, type CalendarRange } from './internal/calendar-locale.js';
 export { default as SplitPane } from './components/SplitPane.svelte';
 export type { CellFit } from './components/Table.svelte';
 export type { ImageRatio } from './components/Image.svelte';
@@ -248,4 +255,4 @@ export type { Rung as MotionRung, Curve as MotionCurve } from './motion.js';
 // Version
 // Generated from package.json by `pnpm version:sync`. Bump package.json, never
 // this line. The build and the test suite fail when the two disagree.
-export const VERSION = '0.72.1';
+export const VERSION = '0.73.0';

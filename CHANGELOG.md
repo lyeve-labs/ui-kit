@@ -5,6 +5,18 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.73.0] - 2026-12-24
+
+### Added
+
+- `Board`, columns of cards a person moves between and within them, by dragging a card's handle, from the handle's menu, or by pressing Alt with an arrow key. Pass `columns`, each with an `id`, a `label`, the `count` it holds in all and the `cards` loaded so far, a `card` snippet that draws a card, and `onmove`. A move is a request: the card goes to its new place and shows that it is waiting, and it is announced once `onmove` resolves. When `onmove` rejects, the card goes back where it was and an alert shows the sentence it rejected with. When the connection drops instead, the alert asks the reader to check whether the change was saved. The focus stays on the card. `onloadmore` adds a Load more button to each column whose `count` is more than the cards it holds. The columns scroll sideways inside the board, and each scrolls its own cards once the board has a height. `level` sets the heading level of the columns' names, 2 by default.
+- `Calendar`, a month of days with items on them. Pass `items`, each with an `id`, a `label`, a `date` as `YYYY-MM-DD` and optionally an `href`. A day shows its first three items and a button that lists all of them, and where the calendar is too narrow for a label, a day shows its count. `locale` names the days and months and sets the day a week starts on. The grid is one stop in the tab order: the arrow keys, Home, End, Page Up and Page Down move between days, and Enter lists a day. `month` is bindable, and `onrangechange` is called with the first and last day drawn when the reader changes the month. `level` sets the heading level of the month's name, 2 by default.
+- `calendarRange`, the first and last day a `Calendar` draws for a month, for a page that loads its items before the calendar is on screen.
+
+### Fixed
+
+- A `FileInput` shows what was chosen. Under the drop target it names the file, or counts the files and lists their names when it takes several, beside a Remove button that empties the field, calls `onchange` with the emptied list and returns focus to the field. A form reset clears it. A dropped file now goes on the input, so a form that posts natively sends it, and a drop keeps only what the picker would offer: the types `accept` names, and one file unless the field takes `multiple`. A drop that keeps nothing leaves the earlier choice in place and no longer calls `onchange`. Before, the field drew only its prompt, so a form that passed no `onchange` showed no sign of a choice, and a dropped file reached `onchange` but never the form.
+
 ## [0.72.1] - 2026-12-24
 
 ### Fixed

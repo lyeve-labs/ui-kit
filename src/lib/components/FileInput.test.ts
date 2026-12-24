@@ -14,6 +14,11 @@ function input(container: HTMLElement): HTMLInputElement {
   return container.querySelector('input[type="file"]') as HTMLInputElement;
 }
 
+/** Sets what the picker returned, which jsdom has no dialog to fill. */
+function choose(el: HTMLInputElement, files: File[]): void {
+  Object.defineProperty(el, 'files', { configurable: true, value: files });
+}
+
 describe('FileInput', () => {
   it('shows focus on the drop target as one solid edge, since the input itself is sr-only', () => {
     // A ring beside the dashed border read as a second outline.
@@ -66,6 +71,40 @@ describe('FileInput', () => {
     const { container } = render(FileInput, { props: { onchange } });
     await fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement);
     expect(onchange).toHaveBeenCalledOnce();
+  });
+
+  it('shows the name of the file chosen in the picker', async () => {
+    const { container, getByText } = render(FileInput, { props: { label: 'Definition' } });
+    choose(input(container), [new File(['{}'], 'orders-with-customer.json')]);
+    await fireEvent.change(input(container));
+    expect(getByText('orders-with-customer.json')).toBeTruthy();
+  });
+
+  it('counts the files when the field takes several', async () => {
+    const { container, getByText } = render(FileInput, { props: { multiple: true } });
+    choose(input(container), [new File(['a'], 'a.csv'), new File(['b'], 'b.csv')]);
+    await fireEvent.change(input(container));
+    expect(getByText('2 files')).toBeTruthy();
+    expect(getByText('a.csv, b.csv')).toBeTruthy();
+  });
+
+  it('clears the choice from a button and hands the caller the empty input', async () => {
+    const onchange = vi.fn();
+    const { container, getByRole, queryByText } = render(FileInput, { props: { onchange } });
+    choose(input(container), [new File(['{}'], 'flow.json')]);
+    await fireEvent.change(input(container));
+    const remove = getByRole('button', { name: 'Remove flow.json' });
+    expect(remove.tagName).toBe('BUTTON');
+    expect(remove.getAttribute('type')).toBe('button');
+    await fireEvent.click(remove);
+    expect(queryByText('flow.json')).toBeNull();
+    expect(onchange).toHaveBeenLastCalledWith(input(container).files);
+    expect(document.activeElement).toBe(input(container));
+  });
+
+  it('shows nothing chosen before a choice', () => {
+    const { queryByRole } = render(FileInput, { props: {} });
+    expect(queryByRole('button')).toBeNull();
   });
 
   it('shows an error message with danger styling', () => {
@@ -152,20 +191,18 @@ describe('FileInput', () => {
     expect(dropzone(container).className).toMatch(/transition-colors(?!\s+duration-)/);
   });
 
-  it('calls onchange with dropped files on drop', async () => {
+  it('changes nothing on a drop that carries no file', async () => {
+    // A drag of text or a link carries no file. The picker never reports an
+    // empty choice, so neither does a drop.
     const onchange = vi.fn();
-    const { container } = render(FileInput, { props: { onchange } });
+    const { container, queryByRole } = render(FileInput, { props: { onchange } });
     const label = dropzone(container);
 
     await fireEvent.dragOver(label);
     expect(label.className).toContain('bg-brand/8');
-
-    // Drop event doesn't carry FileList in jsdom, so onchange
-    // will receive null from e.dataTransfer?.files
     await fireEvent.drop(label);
-    expect(onchange).toHaveBeenCalled();
-
-    // After drop, dragOver should reset
+    expect(onchange).not.toHaveBeenCalled();
+    expect(queryByRole('button')).toBeNull();
     expect(label.className).not.toContain('bg-brand/8');
   });
 

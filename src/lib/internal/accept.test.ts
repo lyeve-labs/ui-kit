@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeAccept } from './accept.js';
+import { acceptsFile, describeAccept } from './accept.js';
 
 describe('describeAccept', () => {
   it.each([
@@ -37,5 +37,24 @@ describe('describeAccept', () => {
     [' , ', ''],
   ])('describes %j as %j', (accept, expected) => {
     expect(describeAccept(accept)).toBe(expected);
+  });
+});
+
+describe('acceptsFile', () => {
+  const file = (name: string, type = '') => new File([''], name, { type });
+
+  it.each([
+    ['', file('anything.bin'), true],
+    ['.json', file('flow.json'), true],
+    ['.json', file('FLOW.JSON'), true],
+    ['.json', file('flow.json.png', 'image/png'), false],
+    ['.csv, .json', file('rows.csv'), true],
+    ['image/*', file('logo.png', 'image/png'), true],
+    ['image/*', file('clip.mp4', 'video/mp4'), false],
+    ['application/json', file('flow', 'application/json'), true],
+    ['application/json', file('flow.json'), false],
+    ['.yaml,application/json', file('flow.json', 'application/json'), true],
+  ])('reads %j against %o as %s', (accept, f, expected) => {
+    expect(acceptsFile(accept, f)).toBe(expected);
   });
 });

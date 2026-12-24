@@ -32,6 +32,9 @@ export interface CalendarDate {
   d: number;
 }
 
+/** The weekday a week starts on, counted from 0 for Sunday. */
+export type WeekStart = 0 | 1 | 5 | 6;
+
 /** Month lengths in a common year. February is corrected for leap years in daysInMonth. */
 const MONTH_LENGTHS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
@@ -228,12 +231,13 @@ export function withinRange(
  * month, so the popover resized as the reader paged through the year and the
  * day under the pointer moved out from under it.
  *
- * `weekStartsOn` is 0 for Sunday and 1 for Monday.
+ * `weekStartsOn` is 0 for Sunday, 1 for Monday, 5 for Friday and 6 for
+ * Saturday, the four days a week starts on anywhere.
  */
 export function monthGrid(
   y: number,
   m: number,
-  weekStartsOn: 0 | 1 = 0,
+  weekStartsOn: WeekStart = 0,
 ): { date: CalendarDate; outside: boolean }[] {
   const lead = mod7(firstWeekday(y, m) - weekStartsOn);
   const start = toDayNumber({ y, m, d: 1 }) - lead;

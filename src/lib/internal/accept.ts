@@ -75,3 +75,24 @@ export function describeAccept(accept: string): string {
     .map(name);
   return OR_LIST.format([...new Set(names)]);
 }
+
+/**
+ * Whether the `accept` list takes a file, read the way a browser's picker
+ * reads it: an extension against the name, `type/*` against the kind, and a
+ * full type against the file's own. A drop has no picker to filter it, so
+ * the field asks this of every dropped file. An empty list takes anything.
+ */
+export function acceptsFile(accept: string, file: File): boolean {
+  const entries = accept
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  if (entries.length === 0) return true;
+  const fileName = file.name.toLowerCase();
+  const type = file.type.toLowerCase();
+  return entries.some((entry) => {
+    if (entry.startsWith('.')) return fileName.endsWith(entry);
+    if (entry.endsWith('/*')) return type.startsWith(entry.slice(0, -1));
+    return type === entry;
+  });
+}

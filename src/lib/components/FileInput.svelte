@@ -1,9 +1,12 @@
 <script lang="ts">
+  import FileIcon from '@lucide/svelte/icons/file';
+  import { on } from 'svelte/events';
+  import Button from './Button.svelte';
   import FieldLabel from '../internal/FieldLabel.svelte';
   import { assistField } from '../internal/assist.svelte.js';
   import FieldMessage from '../internal/FieldMessage.svelte';
   import { FIELD_WRAP, describedBy } from '../internal/field.js';
-  import { describeAccept } from '../internal/accept.js';
+  import { acceptsFile, describeAccept } from '../internal/accept.js';
   interface Props {
     id?: string;
     name?: string;
@@ -16,7 +19,7 @@
     hint?: string;
     label?: string;
     class?: string;
-    /** Runs with the chosen or dropped files. */
+    /** Runs with the chosen or dropped files, and with the emptied list once they are removed. */
     onchange?: (files: FileList | null) => void;
     /**
      * Keeps the value from an assistant: a FormAssist never reports it and
@@ -65,15 +68,51 @@
   let dragOver = $state(false);
   const types = $derived(describeAccept(accept ?? ''));
 
+  let inputEl = $state<HTMLInputElement>();
+  // The files on the input, kept here because a file input's selection is
+  // not reactive and a caller may pass no onchange to draw it.
+  let chosen = $state<File[]>([]);
+  const names = $derived(chosen.map((file) => file.name).join(', '));
+
+  // A form reset empties the input and fires no change event.
+  $effect(() => {
+    const form = inputEl?.form;
+    if (!form) return;
+    return on(form, 'reset', () => (chosen = []));
+  });
+
   function handleChange(e: Event & { currentTarget: HTMLInputElement }) {
+    chosen = [...(e.currentTarget.files ?? [])];
     onchange?.(e.currentTarget.files);
   }
 
+  // A drop has no picker to filter it, so the field keeps what the picker
+  // would have offered: the accepted types, and one file unless it takes
+  // several. The kept files go on the input, so a form that posts natively
+  // sends them. A drop that keeps nothing leaves the earlier choice alone.
   function handleDrop(e: DragEvent) {
     e.preventDefault();
     dragOver = false;
-    if (disabled) return;
-    onchange?.(e.dataTransfer?.files ?? null);
+    if (disabled || !inputEl) return;
+    const kept = [...(e.dataTransfer?.files ?? [])].filter((file) =>
+      acceptsFile(accept ?? '', file),
+    );
+    if (kept.length === 0) return;
+    const transfer = new DataTransfer();
+    for (const file of multiple ? kept : kept.slice(0, 1)) transfer.items.add(file);
+    inputEl.files = transfer.files;
+    chosen = [...transfer.files];
+    onchange?.(inputEl.files);
+  }
+
+  // The button leaves with the choice, so focus returns to the input rather
+  // than falling to the page.
+  function clear() {
+    if (!inputEl) return;
+    inputEl.value = '';
+    chosen = [];
+    onchange?.(inputEl.files);
+    inputEl.focus();
   }
 </script>
 
@@ -138,12 +177,41 @@
       {accept}
       {multiple}
       {disabled}
+      bind:this={inputEl}
       onchange={handleChange}
       aria-invalid={error ? 'true' : undefined}
       aria-describedby={describedBy(fieldId, error, hint)}
       class="sr-only"
     />
   </label>
+
+  {#if chosen.length > 0}
+    <div
+      class="flex items-center gap-2 rounded-lg border border-line bg-surface-2/40 py-1 ps-3 pe-1 text-sm"
+    >
+      <FileIcon size={16} class="shrink-0 text-faint" aria-hidden="true" />
+      <p class="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        {#if chosen.length === 1}
+          <span class="font-medium text-fg">{chosen[0].name}</span>
+        {:else}
+          <span class="font-medium text-fg">{chosen.length} files</span>
+          <span class="text-muted">{names}</span>
+        {/if}
+      </p>
+      <Button
+        variant="ghost"
+        size="sm"
+        hint={false}
+        aria-label={chosen.length === 1
+          ? `Remove ${chosen[0].name}`
+          : `Remove ${chosen.length} files`}
+        {disabled}
+        onclick={clear}
+      >
+        Remove
+      </Button>
+    </div>
+  {/if}
 
   <FieldMessage base={fieldId} {error} {hint} />
 </div>

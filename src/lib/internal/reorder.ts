@@ -4,7 +4,8 @@
  * SortableList moves a row by pointer and by key, and both paths land here,
  * so a drop and an Alt+Arrow press agree on where a row ends up and on what
  * the live region says about it. Each sentence is the one a screen reader
- * hears, so a table-driven test pins the words.
+ * hears, so a table-driven test pins the words. Board reads the same gesture
+ * distances and the same edge scroll.
  *
  * Not exported from the package entry point: this is an implementation detail.
  */
@@ -26,6 +27,21 @@ export const HOLD_SLOP_PX = 10;
  * the list before that box scrolls toward it.
  */
 export const EDGE_SCROLL_PX = 40;
+
+/**
+ * How far a box scrolls in one frame while the pointer is at `at`, between the
+ * box's two edges on that axis. Zero away from both, and faster the nearer
+ * the pointer is to one, or past it.
+ */
+export function edgePull(at: number, start: number, end: number): number {
+  const past =
+    at < start + EDGE_SCROLL_PX
+      ? at - start - EDGE_SCROLL_PX
+      : at > end - EDGE_SCROLL_PX
+        ? at - end + EDGE_SCROLL_PX
+        : 0;
+  return Math.round(Math.max(-EDGE_SCROLL_PX, Math.min(EDGE_SCROLL_PX, past)) / 3);
+}
 
 /** A consumer's answer to a move: true allows it, and a sentence refuses it and says why. */
 export type MoveCheck = true | string;
