@@ -45,7 +45,9 @@ const token = (page: Page, name: string) =>
 /** Where the header's parts sit, so a failure says which one moved. */
 const header = (page: Page) =>
   page.getByRole('banner').evaluate((bar) => {
-    const actions = bar.lastElementChild as HTMLElement;
+    // The row holds the section and the actions. The box after it is the
+    // scroll bar's gutter.
+    const actions = bar.firstElementChild!.lastElementChild as HTMLElement;
     const section = bar.querySelector<HTMLElement>('span.truncate')!;
     const centers = [...actions.children]
       .map((el) => el.getBoundingClientRect())

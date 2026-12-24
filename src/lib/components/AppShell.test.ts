@@ -146,8 +146,8 @@ describe('AppShell', () => {
 
   it('omits the header actions row and the sidebar bands when nothing fills them', () => {
     const { container } = render(AppShell, { props: { children: text('Body') } });
-    const header = container.querySelector('header')!;
-    expect(header.children).toHaveLength(1);
+    const row = container.querySelector('header')!.firstElementChild!;
+    expect(row.children).toHaveLength(1);
     expect(container.querySelectorAll('aside > div')).toHaveLength(0);
   });
 
