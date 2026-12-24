@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Table` takes `actions`, for a list whose last column holds each row's actions. The column stays pinned to the end edge while the other columns scroll under it, as narrow as its controls, in its row's color at rest, striped and under the pointer, with its heading and cells aligned to the end. A divider marks its start edge while columns sit under it, in place of the fade at that edge. A cell that spans the row stays unpinned, and right-to-left pins the column on the left.
 - `PageShell` and `PageHeader` take a `badge` snippet, drawn right after the title on its line, for a Beta badge or one like it. It sits outside the heading, so the heading's name stays the title alone, and it stays beside the title's first line when a long title wraps.
 
 ### Changed

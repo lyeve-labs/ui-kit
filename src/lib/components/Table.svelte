@@ -44,6 +44,12 @@
      * table by setting `--cell-truncate` in its own style attribute.
      */
     truncateAt?: string;
+    /**
+     * The last column holds each row's actions. It stays pinned to the end
+     * edge while the other columns scroll under it, as narrow as its
+     * controls, with its heading and cells aligned to the end.
+     */
+    actions?: boolean;
     class?: string;
     children: Snippet;
   }
@@ -67,6 +73,7 @@
     label = undefined,
     cell = 'wrap',
     truncateAt = '20rem',
+    actions = false,
     class: cls = '',
     children,
   }: Props = $props();
@@ -151,6 +158,46 @@
    */
   const HEAD_CONTROLS = '[&_thead_th_button]:relative [&_thead_th_button]:hit-area';
 
+  /*
+   * The pinned actions column: the last cell of every row, other than one
+   * that spans columns, such as an empty state's single cell.
+   *
+   * Sticky to the end edge, so right-to-left pins it on the left. It is the
+   * last positioned box in its row, so it paints over the cells that scroll
+   * under it with no layer of its own, and it carries the
+   * row's own color: the surface, the band in the head, the stripe and the
+   * hover fill. The stripe is mixed into the surface rather than laid over
+   * it, because a translucent fill on a cell would show the text beneath.
+   * The divider is drawn only while content sits under the column, from
+   * `data-under`, and drawn as a box rather than a border, so it moves
+   * nothing when it comes and goes.
+   */
+  const PINNED = '[&_tr>:last-child:not([colspan])]';
+  const ACTIONS_COLUMN = [
+    `${PINNED}:sticky ${PINNED}:end-0 ${PINNED}:text-end ${PINNED}:whitespace-nowrap`,
+    `${PINNED}:bg-surface [&_thead_tr>:last-child:not([colspan])]:bg-band`,
+    `[&[data-under]_tr>:last-child:not([colspan])]:before:absolute`,
+    `[&[data-under]_tr>:last-child:not([colspan])]:before:inset-y-0`,
+    `[&[data-under]_tr>:last-child:not([colspan])]:before:start-0`,
+    `[&[data-under]_tr>:last-child:not([colspan])]:before:w-px`,
+    `[&[data-under]_tr>:last-child:not([colspan])]:before:bg-line`,
+  ].join(' ');
+
+  /** The hovered row's fill on its pinned cell, at the row's own pace. */
+  const ACTIONS_HOVER =
+    '[&_tbody_tr:has(>td):hover>td:last-child:not([colspan])]:bg-surface-2 ' +
+    '[&_tbody_tr>td:last-child:not([colspan])]:transition-colors';
+
+  /** The stripe over the surface, opaque, for a pinned cell in an even row. */
+  const ACTIONS_STRIPE =
+    '[&_tbody_tr:nth-child(even)>td:last-child:not([colspan])]:bg-[color-mix(in_oklab,var(--color-surface-2)_40%,var(--color-surface))]';
+
+  /**
+   * As narrow as its controls. A fixed layout takes its widths from the head,
+   * so there the caller sizes the column.
+   */
+  const ACTIONS_FIT = `${PINNED}:w-px`;
+
   /** Marks a title this component put there, so it can take it back again. */
   const OWNED = 'data-cell-title';
 
@@ -234,6 +281,7 @@
       row, which is surface-2.
     -->
     <table
+      data-under={actions && fades.after ? '' : undefined}
       style="--cell-truncate: {truncateAt}"
       class="w-full border-separate border-spacing-0 text-sm text-start
       {fixed ? 'table-fixed' : ''}
@@ -247,11 +295,16 @@
       {striped ? '[&_tbody_tr:nth-child(even)]:bg-surface-2/40' : ''}
       [&:not(:has(>tfoot))_tbody_tr:last-child>td:first-child]:rounded-es-[calc(var(--radius-card)-1px)]
       [&:not(:has(>tfoot))_tbody_tr:last-child>td:last-child]:rounded-ee-[calc(var(--radius-card)-1px)]
-      {hoverable ? HOVER_FILL : ''}"
+      {hoverable ? HOVER_FILL : ''}
+      {actions ? ACTIONS_COLUMN : ''} {actions && striped ? ACTIONS_STRIPE : ''}
+      {actions && hoverable ? ACTIONS_HOVER : ''}
+      {actions && !fixed ? ACTIONS_FIT : ''}"
     >
       {@render children()}
     </table>
   </div>
 
-  <ScrollFades before={fades.before} after={fades.after} testId="table" rounded />
+  <!-- The end fade would wash over a pinned actions column, so there the
+       divider says that more sits under it. -->
+  <ScrollFades before={fades.before} after={fades.after && !actions} testId="table" rounded />
 </div>
