@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- A `Button` keeps the width of its icon and label when its row is squeezed. A row of buttons in a table cell or a flex box narrower than the row now overflows its box, as a row of plain buttons does, where each button shrank to its padding and drew its icon as an empty box. A `full` button still fills its box and truncates a long label wrapped in a `truncate` span. A button that is not `full` no longer shrinks its label below the label's width, so a caller that caps a button's width sets `full` on it inside a capped box.
+
 ## [0.73.1] - 2026-12-24
 
 ### Fixed
