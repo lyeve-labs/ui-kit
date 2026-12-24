@@ -171,11 +171,15 @@
    * The divider is drawn only while content sits under the column, from
    * `data-under`, and drawn as a box rather than a border, so it moves
    * nothing when it comes and goes.
+   *
+   * Each class is written whole. An app's Tailwind reads this file as text,
+   * and a class joined from a shared prefix builds nothing there.
    */
-  const PINNED = '[&_tr>:last-child:not([colspan])]';
   const ACTIONS_COLUMN = [
-    `${PINNED}:sticky ${PINNED}:end-0 ${PINNED}:text-end ${PINNED}:whitespace-nowrap`,
-    `${PINNED}:bg-surface [&_thead_tr>:last-child:not([colspan])]:bg-band`,
+    '[&_tr>:last-child:not([colspan])]:sticky [&_tr>:last-child:not([colspan])]:end-0',
+    '[&_tr>:last-child:not([colspan])]:text-end',
+    '[&_tr>:last-child:not([colspan])]:whitespace-nowrap',
+    '[&_tr>:last-child:not([colspan])]:bg-surface [&_thead_tr>:last-child:not([colspan])]:bg-band',
     `[&[data-under]_tr>:last-child:not([colspan])]:before:absolute`,
     `[&[data-under]_tr>:last-child:not([colspan])]:before:inset-y-0`,
     `[&[data-under]_tr>:last-child:not([colspan])]:before:start-0`,
@@ -196,7 +200,7 @@
    * As narrow as its controls. A fixed layout takes its widths from the head,
    * so there the caller sizes the column.
    */
-  const ACTIONS_FIT = `${PINNED}:w-px`;
+  const ACTIONS_FIT = '[&_tr>:last-child:not([colspan])]:w-px';
 
   /** Marks a title this component put there, so it can take it back again. */
   const OWNED = 'data-cell-title';
