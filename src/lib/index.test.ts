@@ -36,6 +36,7 @@ const COMPONENTS = [
   'TreeView',
   'SortableList',
   'Board',
+  'Calendar',
   'SplitPane',
   // Forms & inputs
   'Button',
@@ -133,6 +134,7 @@ const FUNCTIONS = [
   'getDialogStack',
   'billedCount',
   'formatCents',
+  'calendarRange',
   'ladderRows',
   'ladderState',
   'copyToClipboard',

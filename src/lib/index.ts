@@ -40,6 +40,10 @@ export type { SortableItem, SortableMove } from './components/SortableList.svelt
 export { default as Board } from './components/Board.svelte';
 export type { BoardMove } from './components/Board.svelte';
 export type { BoardCard, BoardColumn } from './internal/board.js';
+export { default as Calendar } from './components/Calendar.svelte';
+export type { CalendarItem } from './components/Calendar.svelte';
+// A page that loads a month on the server needs the days its grid will draw.
+export { calendarRange, type CalendarRange } from './internal/calendar-locale.js';
 export { default as SplitPane } from './components/SplitPane.svelte';
 export type { CellFit } from './components/Table.svelte';
 export type { ImageRatio } from './components/Image.svelte';

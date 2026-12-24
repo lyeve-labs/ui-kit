@@ -20,8 +20,8 @@ and what fails is the run. The SplitPane focus cases add the styles the same
 way, and pass the component's source as well, so a class the markup gains
 only after a fold already has its rule.
 
-Axe runs in two places. `axe.ct.spec.ts` covers seven components in both
-themes: SplitPane, RefusalNotice, GateNotice, SortableList, Board,
+Axe runs in two places. `axe.ct.spec.ts` covers eight components in both
+themes: SplitPane, RefusalNotice, GateNotice, SortableList, Board, Calendar,
 ColorField and DiffView. The first three started that file, and each of the others
 brought its own case when it was added to the kit. The "clears AA" cases in
 `site-page.ct.spec.ts` run axe over the server render of the site components,

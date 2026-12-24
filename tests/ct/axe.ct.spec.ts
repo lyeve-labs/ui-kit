@@ -8,6 +8,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/experimental-ct-svelte';
 import ColorField from '../../src/lib/components/ColorField.svelte';
 import BoardStory from './BoardStory.svelte';
+import CalendarStory from './CalendarStory.svelte';
 import AppShellPaletteStory from './AppShellPaletteStory.svelte';
 import CommandPaletteStory from './CommandPaletteStory.svelte';
 import DiffView from '../../src/lib/components/DiffView.svelte';
@@ -133,6 +134,19 @@ for (const theme of ['dark', 'light'] as const) {
       await atRest(page);
       expect(await blocking(page)).toEqual([]);
     });
+
+    for (const width of [1280, 390]) {
+      test(`Calendar, a day listed, at ${width}px`, async ({ mount, page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        const story = await mount(CalendarStory, { props: {} });
+        await story.locator('[data-day="2026-07-15"]').focus();
+        await page.keyboard.press('Enter');
+        await expect(story.getByRole('dialog')).toBeVisible();
+        await styled(page);
+        await atRest(page);
+        expect(await blocking(page)).toEqual([]);
+      });
+    }
 
     test('ColorField, typed, with a refusal', async ({ mount, page }) => {
       await mount(ColorField, {
