@@ -7,6 +7,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/experimental-ct-svelte';
 import ColorField from '../../src/lib/components/ColorField.svelte';
+import BoardStory from './BoardStory.svelte';
+import CalendarStory from './CalendarStory.svelte';
 import AppShellPaletteStory from './AppShellPaletteStory.svelte';
 import CommandPaletteStory from './CommandPaletteStory.svelte';
 import DiffView from '../../src/lib/components/DiffView.svelte';
@@ -34,6 +36,9 @@ const CHANGES = [
   { kind: 'moved', label: 'Pricing', value: 'From position 2 to 4' },
   { kind: 'added', label: 'Body', value: 'Long enough to fold. '.repeat(30) },
 ];
+
+/** Waits out the color transitions the stylesheet starts as it lands, which axe would read midway. */
+const atRest = (page: Page) => page.waitForFunction(() => document.getAnimations().length === 0);
 
 async function blocking(page: Page) {
   const { violations } = await new AxeBuilder({ page }).include('#root').analyze();
@@ -117,6 +122,31 @@ for (const theme of ['dark', 'light'] as const) {
       await styled(page);
       expect(await blocking(page)).toEqual([]);
     });
+
+    test('Board, with a refused move and more to load', async ({ mount, page }) => {
+      const story = await mount(BoardStory, {
+        props: { total: 40, refuse: 'Only an editor can start a review.' },
+      });
+      await story.getByRole('button', { name: 'Move Trail shoes' }).focus();
+      await page.keyboard.press('Alt+ArrowRight');
+      await expect(story.getByRole('alert')).toBeVisible();
+      await styled(page);
+      await atRest(page);
+      expect(await blocking(page)).toEqual([]);
+    });
+
+    for (const width of [1280, 390]) {
+      test(`Calendar, a day listed, at ${width}px`, async ({ mount, page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        const story = await mount(CalendarStory, { props: {} });
+        await story.locator('[data-day="2026-07-15"]').focus();
+        await page.keyboard.press('Enter');
+        await expect(story.getByRole('dialog')).toBeVisible();
+        await styled(page);
+        await atRest(page);
+        expect(await blocking(page)).toEqual([]);
+      });
+    }
 
     test('ColorField, typed, with a refusal', async ({ mount, page }) => {
       await mount(ColorField, {

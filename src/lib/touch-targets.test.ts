@@ -40,6 +40,7 @@ import SegmentedControl from './components/SegmentedControl.svelte';
 import Select from './components/Select.svelte';
 import SidebarNav from './components/SidebarNav.svelte';
 import SortableList from './components/SortableList.svelte';
+import Board from './components/Board.svelte';
 import Tabs from './components/Tabs.svelte';
 import Tag from './components/Tag.svelte';
 import ThemeToggle from './components/ThemeToggle.svelte';
@@ -695,6 +696,20 @@ describe('the controls that may grow take the control height', () => {
       props: { items: [{ id: 'hero', label: 'Hero' }], label: 'Sections', row: text('Hero') },
     });
     expectGrows(getByRole('button', { name: 'Move Hero' }));
+  });
+
+  it('Board handles, and the button that loads the rest of a column', () => {
+    const { getByRole } = render(Board, {
+      props: {
+        columns: [{ id: 'draft', label: 'Draft', count: 9, cards: [{ id: 'a', label: 'Hero' }] }],
+        label: 'Pages',
+        card: text('Hero'),
+        onmove: () => {},
+        onloadmore: () => {},
+      },
+    });
+    expectGrows(getByRole('button', { name: 'Move Hero' }));
+    expectGrows(getByRole('button', { name: 'Load more in Draft' }));
   });
 
   it('ColorField swatches, which were 28px', () => {
