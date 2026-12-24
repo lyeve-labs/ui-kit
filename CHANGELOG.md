@@ -5,6 +5,28 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.74.0] - 2026-12-24
+
+### Added
+
+- `Table` takes `actions`, for a list whose last column holds each row's actions. The column stays pinned to the end edge while the other columns scroll under it, as narrow as its controls, in its row's color at rest, striped and under the pointer, with its heading and cells aligned to the end. A divider marks its start edge while columns sit under it, in place of the fade at that edge. A cell that spans the row stays unpinned, and right-to-left pins the column on the left.
+- `PageShell` and `PageHeader` take a `badge` snippet, drawn right after the title on its line, for a Beta badge or one like it. It sits outside the heading, so the heading's name stays the title alone, and it stays beside the title's first line when a long title wraps.
+
+### Changed
+
+- The `AppShell` header's way into the command palette is drawn as a quiet search field from the lg breakpoint: the field's border and radius at 32px, the word in the placeholder's color, and one key chip reading Ctrl K, or Cmd K on a Mac, at its end. Under the pointer the border and the word go one step stronger. Below lg it stays a ghost button with its word and the chip from md, and below sm the icon alone. The chip no longer draws two `Kbd` boxes, and the button keeps its width when a Mac swaps Cmd in after the first paint.
+- Below sm a page's actions take a row of their own under the title and start at the start edge, as the title does, and a line they wrap onto starts there too. They used to wrap into ragged rows that each ended at the end edge.
+- `AppShell` takes `section` as a list as well as a string: the trail down to the current page. From sm it reads as the trail joined by slashes, and below sm as the current page alone, where a joined trail was cut before the page's own name.
+- `AppShell` keeps the scroll bar's gutter on the page's scroll box whether the page scrolls or not, so the page column has one width on every page. A page that fit the window was a bar wider than one that scrolled, and its content moved sideways between the two.
+- The `AppShell` header's row is held to the widest page cap and centered as the page is, so from 2xl the section name starts above the page's start edge and the header actions end above its end edge, while the bar's surface still spans the window. At every width the actions now end where the page does, short of the page's scroll bar gutter.
+- In the light theme a field, a checkbox, a radio and a switch rest on a 3:1 edge, 3.33:1 on a card and 3.11:1 on the page, where a field's edge was 1.41:1 and 1.32:1 and a box's was 2.38:1 and 2.22:1, and a field firms to the muted gray under the pointer. The dark theme draws the same pixels as before. Three tokens carry the edges, `line-field`, `line-field-hover` and `line-choice`.
+- A `Stat` no longer draws the band along its top edge, which its rounded corners cut into a slanted end. Its value is in the text color unless `tone` colors it. `accent` is still accepted and no longer drawn, so a value takes a color only from what it reports.
+- Every scroll box draws the thin scroll bar in the palette's colors, where it drew the browser's full width bar. A box that hides its bar still hides it, and the overlay bars of macOS and phones stay overlay.
+
+### Fixed
+
+- A `Button` keeps the width of its icon and label when its row is squeezed. A row of buttons in a table cell or a flex box narrower than the row now overflows its box, as a row of plain buttons does, where each button shrank to its padding and drew its icon as an empty box. A `full` button still fills its box and truncates a long label wrapped in a `truncate` span. A button that is not `full` no longer shrinks its label below the label's width, so a caller that caps a button's width sets `full` on it inside a capped box.
+
 ## [0.73.1] - 2026-12-24
 
 ### Fixed

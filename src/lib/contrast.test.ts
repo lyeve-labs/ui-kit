@@ -49,7 +49,11 @@ function palette(scope: 'dark' | 'light'): Record<string, string> {
   const region =
     scope === 'dark' ? css.slice(0, marker) : css.slice(marker, css.indexOf('}', marker));
   const out: Record<string, string> = {};
-  for (const [, name, value] of region.matchAll(/--color-([a-z0-9-]+):\s*(#[0-9a-f]{6})\s*;/gi)) {
+  // An eighth and ninth digit are an alpha, which only an edge drawn over a
+  // fill of its own carries.
+  for (const [, name, value] of region.matchAll(
+    /--color-([a-z0-9-]+):\s*(#[0-9a-f]{6}(?:[0-9a-f]{2})?)\s*;/gi,
+  )) {
     out[name] = value.toLowerCase();
   }
   return out;
@@ -142,6 +146,27 @@ describe.each([
         ratio(tokens['line-strong'], tokens[ground]),
         `line-strong on ${ground}`,
       ).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('rests a field and a choice on 3:1 in light, and on the dark edges unchanged', () => {
+    // SC 1.4.11. In light a field's fill is 1.14:1 on the page, so the edge is
+    // what draws it, and line was 1.41:1 on a card and 1.32:1 on the page.
+    // Dark keeps the soft edge, which a label, a fill and a value carry.
+    if (scope === 'light') {
+      for (const name of ['line-field', 'line-choice'] as const) {
+        for (const ground of ['surface', 'ink'] as const) {
+          expect(
+            ratio(tokens[name], tokens[ground]),
+            `${name} on ${ground}`,
+          ).toBeGreaterThanOrEqual(3);
+        }
+      }
+      expect(tokens['line-field-hover']).toBe(tokens.muted);
+    } else {
+      expect(tokens['line-field']).toBe(tokens.line);
+      expect(tokens['line-field-hover']).toBe(tokens['line-strong']);
+      expect(tokens['line-choice']).toBe(`${tokens['line-strong']}99`);
     }
   });
 

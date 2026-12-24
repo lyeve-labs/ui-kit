@@ -126,7 +126,7 @@ export function choiceBox(
 
 /** The edge of an empty box or ring, which firms under the pointer unless the input is disabled. */
 export const CHOICE_EDGE =
-  'border-line-strong/60 bg-surface-2 peer-enabled:peer-hover:border-line-strong';
+  'border-line-choice bg-surface-2 peer-enabled:peer-hover:border-line-strong';
 
 /**
  * The focus ring, stated ONCE and outside every checked branch.

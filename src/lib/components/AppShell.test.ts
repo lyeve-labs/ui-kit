@@ -146,8 +146,8 @@ describe('AppShell', () => {
 
   it('omits the header actions row and the sidebar bands when nothing fills them', () => {
     const { container } = render(AppShell, { props: { children: text('Body') } });
-    const header = container.querySelector('header')!;
-    expect(header.children).toHaveLength(1);
+    const row = container.querySelector('header')!.firstElementChild!;
+    expect(row.children).toHaveLength(1);
     expect(container.querySelectorAll('aside > div')).toHaveLength(0);
   });
 
@@ -241,6 +241,31 @@ describe('AppShell', () => {
     });
     expect(getByLabelText('Close navigation')).toBeTruthy();
     expect(queryByRole('button', { name: RAIL_TOGGLE })).toBeNull();
+  });
+});
+
+describe('AppShell header crumb', () => {
+  const crumbOf = (container: HTMLElement) =>
+    container.querySelector('[data-testid="app-crumb"]') as HTMLElement;
+
+  it('joins a trail with slashes and hides all but the current page below sm', () => {
+    // The joined trail was cut on a phone ("Access / API...") and the page's
+    // own name was the part lost.
+    const { container } = render(AppShell, {
+      props: { ...base, section: ['Access', 'API access'] },
+    });
+    const crumb = crumbOf(container);
+    expect(crumb.textContent).toBe('Access / API access');
+    const hidden = crumb.querySelector('.max-sm\\:hidden') as HTMLElement;
+    expect(hidden.textContent).toBe('Access / ');
+    expect(crumb.lastChild?.textContent).toBe('API access');
+  });
+
+  it('shows a plain section name whole at every width', () => {
+    const { container } = render(AppShell, { props: { ...base, section: 'Dashboard' } });
+    const crumb = crumbOf(container);
+    expect(crumb.textContent).toBe('Dashboard');
+    expect(crumb.querySelector('.max-sm\\:hidden')?.textContent ?? '').toBe('');
   });
 });
 

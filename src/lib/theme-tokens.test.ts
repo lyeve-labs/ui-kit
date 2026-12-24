@@ -694,7 +694,7 @@ describe('depth', () => {
       .filter((f) => /\bbg-accent(?:-y)?\b/.test(f.src))
       .map((f) => f.name)
       .sort();
-    expect(users).toEqual(['Progress.svelte', 'SidebarNav.svelte', 'Stat.svelte', 'Tabs.svelte']);
+    expect(users).toEqual(['Progress.svelte', 'SidebarNav.svelte', 'Tabs.svelte']);
     for (const name of users) {
       const src = readFileSync(join(__dirname, 'components', name), 'utf8');
       for (const [cls] of src.matchAll(/\S*bg-accent(?:-y)?\b/g)) {

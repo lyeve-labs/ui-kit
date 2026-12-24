@@ -313,6 +313,32 @@ describe('PageShell', () => {
     expect(getByText('Invite')).toBeTruthy();
   });
 
+  it('draws a badge right after the title, on its row and outside the heading', () => {
+    // A Beta badge had no place by the title, so pages put it in the actions
+    // slot, up to 689px away from the words it qualifies.
+    const { getByTestId, getByText } = render(PageShell, {
+      props: {
+        title: 'Flows',
+        badge: text('Beta'),
+        actions: text('New flow'),
+        children: text('Body'),
+      },
+    });
+    const title = getByTestId('page-title');
+    const badge = getByTestId('page-badge');
+    expect(title.nextElementSibling).toBe(badge);
+    expect(badge.contains(getByText('Beta'))).toBe(true);
+    expect(title.textContent?.trim()).toBe('Flows');
+    expect(getByTestId('page-actions').contains(badge)).toBe(false);
+  });
+
+  it('renders no badge box when no badge is given', () => {
+    const { queryByTestId } = render(PageShell, {
+      props: { title: 'Flows', children: text('Body') },
+    });
+    expect(queryByTestId('page-badge')).toBeNull();
+  });
+
   it('accepts a consumer class on the frame', () => {
     const { container } = render(PageShell, {
       props: { title: 'Team', class: 'pb-0', children: text('Body') },

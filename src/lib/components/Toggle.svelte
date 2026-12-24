@@ -75,7 +75,7 @@
   const trackPaint = {
     on: 'border-brand bg-brand',
     suggested: 'border-violet bg-violet',
-    off: 'border-line-strong/60 bg-surface-2 enabled:hover:border-line-strong',
+    off: 'border-line-choice bg-surface-2 enabled:hover:border-line-strong',
   };
 
   const assist = assistField({

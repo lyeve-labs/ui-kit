@@ -93,10 +93,13 @@ export const CONTROL_MULTILINE =
 /**
  * The border a control carries at rest, under the pointer and on focus.
  *
- * It rests on line, the soft edge a card and a button draw, and firms to
- * line-strong under the pointer. The field's label, its fill and its
- * placeholder or value mark it, and line-strong drew a gray frame round every
- * field on the navy grounds. Focus moves the border to the focus color, at
+ * It rests on line-field and firms to line-field-hover under the pointer.
+ * In dark those are line, the soft edge a card and a button draw, and
+ * line-strong: the field's label, its fill and its placeholder or value mark
+ * it, and line-strong at rest drew a gray frame round every field on the navy
+ * grounds. In light the field rests on a 3:1 edge and firms to the muted
+ * gray, because its fill alone is 1.14:1 on the page and the edge is what
+ * draws the field. Focus moves the border to the focus color, at
  * full strength, because a focus border at reduced alpha reads as a weaker
  * focus for no reason a user could infer. A field in error stays red and one
  * holding a suggestion stays violet, so those two branches add
@@ -115,7 +118,7 @@ export function controlBorder(error: boolean, suggested = false): string {
 
 /** The resting, hovered and focused border of a field that takes focus itself. */
 const CONTROL_EDGE =
-  'border-line not-disabled:not-aria-disabled:not-focus:hover:border-line-strong focus:border-focus';
+  'border-line-field not-disabled:not-aria-disabled:not-focus:hover:border-line-field-hover focus:border-focus';
 
 /**
  * The hover border of a frame that holds the focusable part, such as a
@@ -126,7 +129,7 @@ const CONTROL_EDGE =
  * the pointer.
  */
 export const FRAME_HOVER =
-  'not-has-disabled:not-has-aria-disabled:hover:not-focus-within:border-line-strong';
+  'not-has-disabled:not-has-aria-disabled:hover:not-focus-within:border-line-field-hover';
 
 /**
  * A control holding a value the assistant suggested. Violet replaces both the
@@ -188,7 +191,7 @@ export function segmentedBorder(error: boolean, suggested = false): string {
   if (error) return 'border-danger focus-within:border-danger';
   return suggested
     ? 'border-violet focus-within:border-violet'
-    : `border-line ${FRAME_HOVER} focus-within:border-focus`;
+    : `border-line-field ${FRAME_HOVER} focus-within:border-focus`;
 }
 
 /**

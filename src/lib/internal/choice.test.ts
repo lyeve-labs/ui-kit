@@ -66,12 +66,13 @@ describe('choiceBox', () => {
   );
 
   it.each(KINDS.flatMap((kind) => SIZES.map((size) => ({ kind, size }))))(
-    'rests a $size $kind on line-strong at 60% and firms it under the pointer',
+    'rests a $size $kind on the choice edge and firms it under the pointer',
     ({ kind, size }) => {
-      // Full line-strong drew a gray frame round every box, and line at 1.15:1
-      // on the box's fill hid an empty box until it was used.
+      // Full line-strong drew a gray frame round every box in dark, and line
+      // at 1.15:1 on the box's fill hid an empty box until it was used. The
+      // choice edge is line-strong at 60% in dark and a 3:1 edge in light.
       const box = classes(choiceBox(kind, size, false, false));
-      expect(box).toContain('border-line-strong/60');
+      expect(box).toContain('border-line-choice');
       expect(box).toContain('peer-enabled:peer-hover:border-line-strong');
       expect(box).not.toContain('border-line');
       expect(box).not.toContain('border-line-strong');
