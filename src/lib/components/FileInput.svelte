@@ -150,7 +150,7 @@
       ? 'border-danger bg-danger/5 not-has-disabled:hover:bg-danger/8'
       : dragOver
         ? 'border-brand bg-brand/8'
-        : 'border-line bg-surface-2/40 not-has-disabled:not-has-focus-visible:hover:border-brand not-has-disabled:hover:bg-brand/5 has-[input:focus-visible]:border-focus'}
+        : 'border-line-field bg-surface-2/40 not-has-disabled:not-has-focus-visible:hover:border-brand not-has-disabled:hover:bg-brand/5 has-[input:focus-visible]:border-focus'}
       {disabled ? 'cursor-not-allowed opacity-50' : ''}"
     ondragover={(e) => {
       e.preventDefault();

@@ -89,14 +89,14 @@ describe('CheckboxGroup', () => {
     }
   });
 
-  it('rests an unticked box on line-strong at 60% and never on line', () => {
+  it('rests an unticked box on the choice edge and never on line', () => {
     // line reads 1.15:1 on the box's fill. It is the divider color, and an
     // empty box has nothing but its border showing it is there.
     const { container } = render(CheckboxGroup, {
       props: { label: 'Permissions', options, value: [] },
     });
     for (const input of inputs(container)) {
-      expect(classes(box(input))).toContain('border-line-strong/60');
+      expect(classes(box(input))).toContain('border-line-choice');
       expect(classes(box(input))).not.toContain('border-line');
     }
   });

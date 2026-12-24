@@ -102,7 +102,7 @@ describe('RadioGroup', () => {
     }
   });
 
-  it('rests an unselected ring on line-strong at 60% and never on line', () => {
+  it('rests an unselected ring on the choice edge and never on line', () => {
     // The group drew its circle with border-line, at 1.15:1 on the ring's
     // fill, where Radio and Checkbox had already moved off it. The border is
     // the only thing marking an empty option as a control.
@@ -110,7 +110,7 @@ describe('RadioGroup', () => {
       props: { label: 'Plan', options, value: 'free' },
     });
     for (const input of inputs(container).filter((i) => !i.checked)) {
-      expect(classes(box(input))).toContain('border-line-strong/60');
+      expect(classes(box(input))).toContain('border-line-choice');
       expect(classes(box(input))).not.toContain('border-line');
     }
   });

@@ -113,16 +113,17 @@ describe('countFields', () => {
 describe('field borders', () => {
   const tokens = (classes: string) => classes.split(/\s+/);
 
-  it('rests every field on the soft line and firms it under the pointer', () => {
-    // line-strong drew a gray frame round every field on the navy grounds.
-    // The label, the fill and the placeholder or value mark the field.
+  it('rests every field on the field edge and firms it under the pointer', () => {
+    // The tokens say how strong the edge is in each theme: line in dark, where
+    // line-strong drew a gray frame round every field on the navy grounds, and
+    // a 3:1 edge in light, where the fill alone is 1.14:1 on the page.
     expect(tokens(controlBorder(false))).toEqual([
-      'border-line',
-      'not-disabled:not-aria-disabled:not-focus:hover:border-line-strong',
+      'border-line-field',
+      'not-disabled:not-aria-disabled:not-focus:hover:border-line-field-hover',
       'focus:border-focus',
     ]);
     expect(tokens(segmentedBorder(false))).toEqual([
-      'border-line',
+      'border-line-field',
       FRAME_HOVER,
       'focus-within:border-focus',
     ]);
@@ -132,7 +133,7 @@ describe('field borders', () => {
     // focus-within and has- are emitted before hover, so an unconditional
     // hover would repaint a focused frame gray.
     expect(FRAME_HOVER).toBe(
-      'not-has-disabled:not-has-aria-disabled:hover:not-focus-within:border-line-strong',
+      'not-has-disabled:not-has-aria-disabled:hover:not-focus-within:border-line-field-hover',
     );
   });
 
