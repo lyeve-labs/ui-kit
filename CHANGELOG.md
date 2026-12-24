@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Every scroll box draws the thin scroll bar in the palette's colors, where it drew the browser's full width bar. A box that hides its bar still hides it, and the overlay bars of macOS and phones stay overlay.
+
 ### Fixed
 
 - A `Button` keeps the width of its icon and label when its row is squeezed. A row of buttons in a table cell or a flex box narrower than the row now overflows its box, as a row of plain buttons does, where each button shrank to its padding and drew its icon as an empty box. A `full` button still fills its box and truncates a long label wrapped in a `truncate` span. A button that is not `full` no longer shrinks its label below the label's width, so a caller that caps a button's width sets `full` on it inside a capped box.
