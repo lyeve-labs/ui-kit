@@ -79,6 +79,8 @@
      * gives the range of the month the page opens on.
      */
     onrangechange?: (range: CalendarRange) => void;
+    /** The heading level of the month's name. 2 by default, for a calendar right under the page's title. */
+    level?: 2 | 3;
     class?: string;
   }
 
@@ -88,6 +90,7 @@
     month = $bindable(toMonth(todayLocal())),
     locale = 'en-US',
     onrangechange,
+    level = 2,
     class: klass = '',
   }: Props = $props();
 
@@ -95,6 +98,8 @@
 
   /** How many items a day draws before it hides the rest behind a button. */
   const FIT = 3;
+
+  const HEADING = 'min-w-0 text-base font-semibold text-fg';
 
   const view = $derived(parseMonth(month) ?? todayLocal());
   const names = $derived(calendarNames(locale));
@@ -237,9 +242,11 @@
 
 <div class={cn('@container', klass)}>
   <div class="mb-3 flex items-center justify-between gap-2">
-    <h2 id="{uid}-month" class="min-w-0 text-base font-semibold text-fg">
-      {names.month({ ...view, d: 1 })}
-    </h2>
+    {#if level === 2}
+      <h2 id="{uid}-month" class={HEADING}>{names.month({ ...view, d: 1 })}</h2>
+    {:else}
+      <h3 id="{uid}-month" class={HEADING}>{names.month({ ...view, d: 1 })}</h3>
+    {/if}
     <div class="flex shrink-0 gap-1">
       <Button variant="ghost" size="icon" aria-label="Previous month" onclick={() => turn(-1)}>
         <ChevronLeft size={16} class="rtl:-scale-x-100" />

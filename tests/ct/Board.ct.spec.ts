@@ -30,7 +30,8 @@ async function boxOf(target: Locator) {
 /** A card's handle, and not the one of its copy still fading out of the column it left. */
 const handle = (story: Locator, name: string) =>
   story.locator('li:not([inert])').getByRole('button', { name: `Move ${name}`, exact: true });
-const column = (story: Locator, name: string) => story.getByRole('group', { name, exact: true });
+const column = (story: Locator, name: string) =>
+  story.getByRole('group', { name: new RegExp(`^${name}, [\\d,]+ cards?$`) });
 const said = (story: Locator) => story.locator('[aria-live="polite"]');
 const lifted = (story: Locator) => story.locator('li > .fixed');
 

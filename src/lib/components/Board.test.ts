@@ -41,13 +41,15 @@ function setup(
     columns: BoardColumn<Card>[];
     onmove: (move: unknown) => Promise<void> | void;
     onloadmore: (column: string) => Promise<void> | void;
+    level: 2 | 3;
   }> = {},
 ) {
   const onmove = vi.fn(props.onmove ?? (() => {}));
   const result = render(Board<Card>, {
     props: { columns: COLUMNS(), label: 'Pages by status', card, ...props, onmove },
   });
-  const column = (name: string) => result.getByRole('group', { name });
+  const column = (name: string) =>
+    result.getByRole('group', { name: new RegExp(`^${name}, [\\d,]+ cards?$`) });
   return {
     ...result,
     onmove,
@@ -84,6 +86,23 @@ describe('Board', () => {
     expect(how?.textContent?.trim()).toBe(
       'Press Alt with an arrow key to move a card, or Enter for a menu.',
     );
+  });
+
+  it('names a column once, by its heading and its count', () => {
+    const columns = COLUMNS();
+    columns[2] = { ...columns[2], count: 1, cards: cards('News') };
+    const { getAllByRole, getByRole } = setup({ columns });
+    expect(getByRole('group', { name: 'Draft, 3 cards' })).toBeTruthy();
+    expect(getByRole('group', { name: 'Published, 1 card' })).toBeTruthy();
+    for (const list of getAllByRole('list')) {
+      expect(list.hasAttribute('aria-labelledby') || list.hasAttribute('aria-label')).toBe(false);
+    }
+  });
+
+  it('heads its columns at the level the page needs', () => {
+    expect(setup().getAllByRole('heading', { level: 2 })).toHaveLength(3);
+    cleanup();
+    expect(setup({ level: 3 }).getAllByRole('heading', { level: 3 })).toHaveLength(3);
   });
 
   it('asks for a move to the next column on Alt+ArrowRight and keeps the focus on the card', async () => {

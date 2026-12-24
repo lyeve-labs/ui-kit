@@ -70,6 +70,8 @@
     onloadmore?: (column: string) => Promise<void> | void;
     /** Draws a card's content beside its handle. */
     card: Snippet<[C]>;
+    /** The heading level of the columns' names. 2 by default, for a board right under the page's title. */
+    level?: 2 | 3;
     class?: string;
   }
 
@@ -79,6 +81,7 @@
     onmove,
     onloadmore,
     card,
+    level = 2,
     class: klass = '',
   }: Props = $props();
 
@@ -473,6 +476,8 @@
       : { column, card: rest[rest.length - 1].id, edge: 'after' as const };
   });
 
+  const HEADING = 'min-w-0 text-sm font-semibold wrap-anywhere text-fg';
+
   // Tailwind reads class names from source, so each edge spells its line out.
   const LINE = {
     before:
@@ -512,25 +517,31 @@
       class="relative flex min-h-0 flex-1 flex-col overflow-x-auto overscroll-x-contain"
     >
       <div class="flex min-h-0 w-max min-w-full flex-1 gap-3">
-        {#each shown as column, c (column.id)}
+        {#each shown as column (column.id)}
           {@const load = loads[column.id]}
           <div
             data-board-column={column.id}
             role="group"
-            aria-labelledby="{uid}-{c}"
+            aria-label="{column.label}, {formatCount(column.count)} {column.count === 1
+              ? 'card'
+              : 'cards'}"
             class="flex min-h-0 w-72 grow flex-col rounded-card border bg-surface-2 transition-colors {line?.column ===
             column.id
               ? 'border-line-strong'
               : 'border-line'}"
           >
             <div class="flex items-center justify-between gap-2 px-3 pt-3 pb-1">
-              <h2 id="{uid}-{c}" class="min-w-0 text-sm font-semibold wrap-anywhere text-fg">
-                {column.label}
-              </h2>
-              <Badge class="shrink-0">{formatCount(column.count)}</Badge>
+              {#if level === 2}
+                <h2 class={HEADING}>{column.label}</h2>
+              {:else}
+                <h3 class={HEADING}>{column.label}</h3>
+              {/if}
+              <!-- The column's name says the count, with what it counts. -->
+              <span aria-hidden="true" class="shrink-0">
+                <Badge>{formatCount(column.count)}</Badge>
+              </span>
             </div>
             <ul
-              aria-labelledby="{uid}-{c}"
               class="relative flex min-h-48 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain p-2 {line?.column ===
                 column.id && line.card === null
                 ? LINE.empty

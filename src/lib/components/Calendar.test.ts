@@ -24,7 +24,9 @@ const ITEMS: CalendarItem[] = [
   { id: 'nowhere', label: 'Undated', date: '' },
 ];
 
-function setup(props: Partial<{ month: string; locale: string; items: CalendarItem[] }> = {}) {
+function setup(
+  props: Partial<{ month: string; locale: string; items: CalendarItem[]; level: 2 | 3 }> = {},
+) {
   const onrangechange = vi.fn();
   const result = render(Calendar, {
     props: { label: 'Pages by date', items: ITEMS, month: '2026-07', onrangechange, ...props },
@@ -168,6 +170,12 @@ describe('Calendar', () => {
     await tick();
     expect(getByRole('dialog').textContent).toContain('Closed');
     expect(document.activeElement).toBe(getByRole('dialog'));
+  });
+
+  it('heads the month at the level the page needs', () => {
+    expect(setup().getByRole('heading', { level: 2 })).toBeTruthy();
+    cleanup();
+    expect(setup({ level: 3 }).getByRole('heading', { level: 3 })).toBeTruthy();
   });
 
   it('opens on the current month when none is given', () => {
