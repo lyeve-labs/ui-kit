@@ -44,6 +44,23 @@ describe('Toggle', () => {
     expect(onTrack.className).not.toContain('border-line-strong');
   });
 
+  /*
+   * On, the knob sat on the brand or violet fill in the text color, which
+   * reads 2.31:1 on the light brand and 1.45:1 on the dark one, under the
+   * 3:1 a state indicator needs. It takes the ink a primary button's label
+   * takes on the same fill, and keeps the text color on the off track.
+   */
+  it('draws the knob in ink on a filled track and in the text color off', () => {
+    const knobOf = (props: Record<string, unknown>) =>
+      render(Toggle, { props }).container.querySelector('[role="switch"] span') as HTMLElement;
+    const on = knobOf({ checked: true });
+    expect(on.className).toContain('bg-ink');
+    expect(on.className).not.toContain('bg-fg');
+    const off = knobOf({ checked: false });
+    expect(off.className).toContain('bg-fg');
+    expect(off.className).not.toContain('bg-ink');
+  });
+
   it('keeps the knob one step inside the bordered track', () => {
     const { container } = render(Toggle, { props: {} });
     const knob = container.querySelector('[role="switch"] span') as HTMLElement;
