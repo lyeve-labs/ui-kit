@@ -252,6 +252,16 @@ test.describe('Board by touch', () => {
   });
 });
 
+test('Board scrolls inside a flex row rather than widening it', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const story = await mount(BoardStory, { props: { row: true } });
+  await styleWithKit(page, 'dark', SOURCES);
+  const board = story.getByRole('group', { name: 'Pages by status' });
+  expect((await boxOf(board)).width).toBeLessThanOrEqual(320);
+  expect(await board.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+});
+
 test('Board loads more until a column holds its count, and the focus goes on', async ({
   mount,
   page,

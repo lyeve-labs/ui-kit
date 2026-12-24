@@ -484,7 +484,7 @@
   } as const;
 </script>
 
-<div bind:this={root} class={cn('relative flex min-h-0 flex-col gap-3', klass)}>
+<div bind:this={root} class={cn('relative flex min-h-0 min-w-0 flex-col gap-3', klass)}>
   {#each refusals as refusal (refusal.id)}
     <Alert
       tone="danger"

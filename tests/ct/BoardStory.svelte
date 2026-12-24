@@ -14,6 +14,7 @@
     refuse = undefined,
     wait = false,
     total = undefined,
+    row = false,
   }: {
     /** Cards in the first column. */
     count?: number;
@@ -26,6 +27,8 @@
     wait?: boolean;
     /** How many cards the first column says it holds in all. */
     total?: number;
+    /** Puts the board in a flex row, as an app's page column is. */
+    row?: boolean;
   } = $props();
 
   const NAMES = ['Draft', 'In review', 'Published', 'Archived', 'Scheduled', 'Canceled'];
@@ -71,17 +74,19 @@
   }
 </script>
 
-<Board
-  bind:columns
-  label="Pages by status"
-  {onmove}
-  {onloadmore}
-  class={height === undefined ? '' : 'story-tall'}
->
-  {#snippet card(item)}
-    <a href="#{item.id}">{item.label}</a>
-  {/snippet}
-</Board>
+<div style={row ? 'display:flex' : undefined}>
+  <Board
+    bind:columns
+    label="Pages by status"
+    {onmove}
+    {onloadmore}
+    class={height === undefined ? '' : 'story-tall'}
+  >
+    {#snippet card(item)}
+      <a href="#{item.id}">{item.label}</a>
+    {/snippet}
+  </Board>
+</div>
 {#if height !== undefined}
   <!-- eslint-disable-next-line -->
   {@html `<style>.story-tall{height:${height}px}</style>`}
