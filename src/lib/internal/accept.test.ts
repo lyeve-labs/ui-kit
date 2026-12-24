@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptsFile, describeAccept } from './accept.js';
+import { acceptsFile, describeAccept, describeRefusal } from './accept.js';
 
 describe('describeAccept', () => {
   it.each([
@@ -56,5 +56,21 @@ describe('acceptsFile', () => {
     ['.yaml,application/json', file('flow.json', 'application/json'), true],
   ])('reads %j against %o as %s', (accept, f, expected) => {
     expect(acceptsFile(accept, f)).toBe(expected);
+  });
+});
+
+describe('describeRefusal', () => {
+  it.each([
+    [[], '.json', ''],
+    [['logo.png'], '.json', 'logo.png was not added. This field accepts JSON.'],
+    [
+      ['a.gif', 'b.svg'],
+      '.png,.jpg',
+      'a.gif and b.svg were not added. This field accepts PNG or JPG.',
+    ],
+    [['a', 'b', 'c'], 'image/*', 'a, b, and c were not added. This field accepts images.'],
+    [['a', 'b', 'c', 'd'], 'text/*', '4 files were not added. This field accepts text files.'],
+  ])('describes %j refused by %j', (names, accept, expected) => {
+    expect(describeRefusal(names, accept)).toBe(expected);
   });
 });

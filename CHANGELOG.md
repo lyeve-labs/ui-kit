@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- A `FileInput` says which files a drop left out. A drop that carries a type the field does not accept shows a line under the field naming the file, or up to three files and a count past that, and the types the field accepts, in the error style. The earlier choice stays. A choice from the picker, an accepted drop, Remove and a form reset clear the line, and an `error` the caller passes is shown in its place. In 0.73.0 a refused drop changed nothing on screen.
+
 ## [0.73.0] - 2026-12-24
 
 ### Added
