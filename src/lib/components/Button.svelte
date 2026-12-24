@@ -164,9 +164,10 @@
    * whitespace-nowrap: a label never breaks inside itself. Under a Table's
    * `overflow-wrap: anywhere` a two-word ghost button in a flex row rendered
    * on two lines, and a status badge beside it as `dra ft`. A caller that
-   * caps the width wraps its label in a `truncate` span. The button cannot
-   * do that for it, because the label and any icon before it are flex items
-   * and text-overflow does not reach into one.
+   * caps the width sets `full` inside a capped box and wraps its label in a
+   * `truncate` span. The button cannot do that for it, because the label
+   * and any icon before it are flex items and text-overflow does not reach
+   * into one.
    *
    * TOUCH_GROW: under a coarse pointer the button takes the control height,
    * which is 44px there, so a button and the input beside it grow together.
@@ -186,6 +187,15 @@
       `forced-colors:aria-disabled:border-[color:GrayText] select-none ${TOUCH_GROW} ` +
       `${full ? 'w-full' : ''} ${variants[variant]} ${sizes[size]} ${klass}`,
   );
+
+  /*
+   * A button keeps the width of its content, so a row of buttons squeezed
+   * into a narrow table cell overflows the cell rather than shrinking each
+   * button to its padding, which drew every icon 0px wide. Only a full
+   * button lets its label shrink below its content, because its width comes
+   * from its box and a long label truncates inside it.
+   */
+  const labelMin = $derived(full ? 'min-w-0' : '');
 
   // Only standard schemes and relative URLs reach the DOM. The rule itself
   // lives in internal/href.ts, because Pagination applies the same one to the
@@ -231,9 +241,9 @@
      track to the label and leave a spacer such as ml-auto short of the far
      edge. -->
 {#snippet content()}
-  <span class="grid min-w-0 grow grid-cols-[minmax(0,1fr)] gap-[inherit] [justify-content:inherit]">
+  <span class="grid min-w-0 grow grid-cols-[1fr] gap-[inherit] [justify-content:inherit]">
     <span
-      class="[grid-area:1/1] inline-flex min-w-0 items-center gap-[inherit] [justify-content:inherit] transition-opacity {loading
+      class="[grid-area:1/1] inline-flex {labelMin} items-center gap-[inherit] [justify-content:inherit] transition-opacity {loading
         ? 'opacity-0'
         : ''}"
     >
