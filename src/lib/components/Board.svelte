@@ -57,7 +57,9 @@
     /**
      * Makes a move. Resolve once it is saved, after any reload of `columns`.
      * Reject with a string or an Error whose message is a sentence for the
-     * reader, and the card goes back with that sentence shown.
+     * reader, and the card goes back with that sentence shown. After any other
+     * rejection, such as a dropped connection, the card goes back and the
+     * reader is told to check whether the change was saved.
      */
     onmove: (move: BoardMove<C>) => Promise<void> | void;
     /**
@@ -113,6 +115,7 @@
   const shown = $derived(moves.reduce((now: BoardColumn<C>[], move) => place(now, move), columns));
   const waiting = $derived(new Set(moves.filter((m) => !m.done).map((m) => m.card)));
 
+  /** Moves that failed. One with no `text` got no answer, and may have been saved. */
   let refusals = $state.raw<{ id: string; label: string; text: string }[]>([]);
   let loads = $state<Record<string, { busy: boolean; error: string }>>({});
   let drag = $state<Drag | null>(null);
@@ -207,7 +210,9 @@
       const text = refusalText(reason);
       refusals = [...refusals, { id, label: moved.label, text }];
       await keepFocus(id, () => answer(move, false));
-      const where = standing(shown, id);
+      // The alert says all that is known when no answer came. The card is drawn
+      // where it was, but the saved move may have put it elsewhere.
+      const where = text && standing(shown, id);
       return sayAfterFocus(where && `${moved.label} is back at ${where}.`);
     }
     await drawn;
@@ -440,7 +445,7 @@
     try {
       await onloadmore(id);
     } catch (reason) {
-      loads[id] = { busy: false, error: refusalText(reason) };
+      loads[id] = { busy: false, error: refusalText(reason) || 'Try again.' };
       return;
     }
     loads[id] = { busy: false, error: '' };
@@ -483,11 +488,13 @@
   {#each refusals as refusal (refusal.id)}
     <Alert
       tone="danger"
-      title="Could not move {refusal.label}."
+      title={refusal.text
+        ? `Could not move ${refusal.label}.`
+        : `Could not confirm the move of ${refusal.label}.`}
       dismissible
       ondismiss={() => (refusals = refusals.filter((r) => r !== refusal))}
     >
-      {refusal.text}
+      {refusal.text || 'Check whether your change was saved, then try again.'}
     </Alert>
   {/each}
 

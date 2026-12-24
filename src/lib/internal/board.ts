@@ -104,9 +104,10 @@ export function standing<C extends BoardCard>(
 }
 
 /**
- * The sentence a refusal carries, or a plain one when it carries none. A
+ * The sentence a refusal carries, or an empty string when it carries none. A
  * TypeError or a DOMException is raised by the browser, as when the connection
- * drops, and its words are never for the reader.
+ * drops. Its words are never for the reader, and it is no answer: what was
+ * asked for may have been done.
  */
 export function refusalText(reason: unknown): string {
   const own =
@@ -117,5 +118,5 @@ export function refusalText(reason: unknown): string {
           !(typeof DOMException !== 'undefined' && reason instanceof DOMException)
         ? reason.message
         : '';
-  return own.trim() || 'Try again.';
+  return own.trim();
 }

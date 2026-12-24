@@ -153,6 +153,24 @@ describe('Board', () => {
     expect(document.activeElement).toBe(handle('Shoes'));
   });
 
+  it.each([
+    ['the connection drops', new TypeError('Failed to fetch')],
+    ['the caller gives no reason', undefined],
+  ])('claims nothing about the change when %s', async (_name, reason) => {
+    const { handle, order, said, getByRole } = setup({ onmove: () => Promise.reject(reason) });
+    handle('Shoes').focus();
+    await fireEvent.keyDown(handle('Shoes'), alt('ArrowRight'));
+    await settled();
+    expect(order()[0]).toBe('Sale Shoes Hours');
+    const alert = getByRole('alert').textContent;
+    expect(alert).toContain('Could not confirm the move of Shoes.');
+    expect(alert).toContain('Check whether your change was saved, then try again.');
+    expect(alert).not.toContain('fetch');
+    // The move may have been saved, so no sentence says where the card is.
+    expect(said()).toBe('');
+    expect(document.activeElement).toBe(handle('Shoes'));
+  });
+
   it('keeps a refusal until it is closed or the same card is moved again', async () => {
     let refuse = true;
     const onmove = () => (refuse ? Promise.reject('Not yet.') : Promise.resolve());

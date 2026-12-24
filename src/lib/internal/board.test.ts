@@ -96,10 +96,10 @@ describe('refusalText', () => {
   it.each([
     ['a sentence', 'Only an editor can publish.', 'Only an editor can publish.'],
     ["an error's message", new Error('Only an editor can publish.'), 'Only an editor can publish.'],
-    ['nothing', undefined, 'Try again.'],
-    ['an empty message', new Error(''), 'Try again.'],
-    ["a dropped connection's own words", new TypeError('Failed to fetch'), 'Try again.'],
-    ["an aborted request's own words", new DOMException('Aborted', 'AbortError'), 'Try again.'],
+    ['nothing', undefined, ''],
+    ['an empty message', new Error(''), ''],
+    ["a dropped connection's own words", new TypeError('Failed to fetch'), ''],
+    ["an aborted request's own words", new DOMException('Aborted', 'AbortError'), ''],
   ])('reads %s', (_name, reason, expected) => {
     expect(refusalText(reason)).toBe(expected);
   });
