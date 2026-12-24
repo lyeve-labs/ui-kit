@@ -98,11 +98,15 @@
        the end edge, in the order they were given. It used to be `shrink-0`,
        which sizes a flex item to its content and so cannot wrap even when the
        page puts a wrapping row inside it: four actions pushed the primary one
-       83px past a 400px screen. -->
+       83px past a 400px screen.
+
+       Below sm it takes a row of its own under the title and starts at the
+       start edge, as the title does. Lines that each ended at the end edge
+       read as ragged rows a phone reader had to hunt along. -->
   {#if actions}
     <div
       data-testid="page-actions"
-      class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2"
+      class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2 max-sm:ms-0 max-sm:w-full max-sm:justify-start"
     >
       {@render actions()}
     </div>

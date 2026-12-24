@@ -80,8 +80,13 @@
   } from '../internal/layout.js';
 
   interface Props {
-    /** The current section, shown in the header. Not a heading: the page owns its h1. */
-    section?: string;
+    /**
+     * The current section, shown in the header. Not a heading: the page owns
+     * its h1. A list is the trail down to the current page, shown joined by
+     * slashes from sm: up and as the current page alone below it, where the
+     * header has room for one name.
+     */
+    section?: string | readonly string[];
     /** Bindable so the app router can close the drawer after a navigation. */
     navOpen?: boolean;
     /** Offers a control that puts the sidebar away above md:. */
@@ -193,6 +198,23 @@
     class: klass = '',
     children,
   }: Props = $props();
+
+  /**
+   * The header's crumb, split into the trail and the current page. Below sm
+   * the trail is hidden by a class rather than left out, so the first paint
+   * already shows the right words at either width.
+   */
+  const crumb = $derived.by(() => {
+    const steps = typeof section === 'string' ? [section] : (section ?? []);
+    if (steps.length === 0) return undefined;
+    return {
+      trail: steps
+        .slice(0, -1)
+        .map((step) => `${step} / `)
+        .join(''),
+      current: steps[steps.length - 1],
+    };
+  });
 
   /**
    * Desktop until the browser says otherwise. The server cannot know the
@@ -585,9 +607,9 @@
                 {#if collapsed}<PanelLeft size={20} />{:else}<PanelLeftClose size={20} />{/if}
               </button>
             {/if}
-            {#if section}
-              <span class="truncate text-sm font-semibold text-fg">
-                {section}
+            {#if crumb}
+              <span data-testid="app-crumb" class="truncate text-sm font-semibold text-fg">
+                <span class="max-sm:hidden">{crumb.trail}</span>{crumb.current}
               </span>
             {/if}
           </div>

@@ -244,6 +244,31 @@ describe('AppShell', () => {
   });
 });
 
+describe('AppShell header crumb', () => {
+  const crumbOf = (container: HTMLElement) =>
+    container.querySelector('[data-testid="app-crumb"]') as HTMLElement;
+
+  it('joins a trail with slashes and hides all but the current page below sm', () => {
+    // The joined trail was cut on a phone ("Access / API...") and the page's
+    // own name was the part lost.
+    const { container } = render(AppShell, {
+      props: { ...base, section: ['Access', 'API access'] },
+    });
+    const crumb = crumbOf(container);
+    expect(crumb.textContent).toBe('Access / API access');
+    const hidden = crumb.querySelector('.max-sm\\:hidden') as HTMLElement;
+    expect(hidden.textContent).toBe('Access / ');
+    expect(crumb.lastChild?.textContent).toBe('API access');
+  });
+
+  it('shows a plain section name whole at every width', () => {
+    const { container } = render(AppShell, { props: { ...base, section: 'Dashboard' } });
+    const crumb = crumbOf(container);
+    expect(crumb.textContent).toBe('Dashboard');
+    expect(crumb.querySelector('.max-sm\\:hidden')?.textContent ?? '').toBe('');
+  });
+});
+
 describe('AppShell reads in both directions', () => {
   /*
    * The skip link is the first focusable thing in the document. It pinned
