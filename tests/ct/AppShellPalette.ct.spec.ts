@@ -89,8 +89,8 @@ test.describe('AppShell with commands', () => {
   });
 
   test('keeps the Search button one width on a Mac and elsewhere', async ({ mount, page }) => {
-    const sources = ['AppShell', 'Button', 'Kbd'].map((name) =>
-      fileURLToPath(new URL(`../../src/lib/components/${name}.svelte`, import.meta.url)),
+    const sources = ['components/AppShell.svelte', 'internal/layout.ts'].map((path) =>
+      fileURLToPath(new URL(`../../src/lib/${path}`, import.meta.url)),
     );
     const widths: number[] = [];
     for (const platform of ['Linux x86_64', 'MacIntel']) {
@@ -104,7 +104,8 @@ test.describe('AppShell with commands', () => {
       const shell = await mount(AppShellPaletteStory);
       await styleWithKit(page, 'dark', sources);
       const button = page.getByRole('button', { name: 'Search' });
-      await expect(button).toContainText(platform === 'MacIntel' ? 'Cmd' : 'Ctrl');
+      // Both labels sit in the chip and only the platform's is visible.
+      await expect(button.getByText(platform === 'MacIntel' ? 'Cmd K' : 'Ctrl K')).toBeVisible();
       widths.push((await button.boundingBox())!.width);
       await shell.unmount();
     }

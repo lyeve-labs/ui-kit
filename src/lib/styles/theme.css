@@ -981,6 +981,18 @@ html[data-theme='light'] {
   }
 
   /*
+   * Every box draws the thin bar. scrollbar-width is not inherited, so the
+   * rule names every element, and :where keeps it at zero specificity, so a
+   * box that hides its bar with scrollbar-width none still hides it. The
+   * webkit scroll bar pseudo elements stay unstyled: a browser that reads
+   * the standard properties ignores them, and on macOS they turn the overlay
+   * bar into one that is always drawn and takes width from the box.
+   */
+  :where(*) {
+    scrollbar-width: thin;
+  }
+
+  /*
    * SC 1.4.11 puts a 3:1 floor on the focus indicator. A transparent mix of
    * brand at 60% left it at 2.39:1 on the light palette, so the one affordance
    * a keyboard user has for locating themselves was the element that failed.

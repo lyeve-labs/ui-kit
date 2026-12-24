@@ -9,6 +9,7 @@ import { test, expect, type Page } from '@playwright/experimental-ct-svelte';
 import ColorField from '../../src/lib/components/ColorField.svelte';
 import BoardStory from './BoardStory.svelte';
 import CalendarStory from './CalendarStory.svelte';
+import AppShellHeaderStory from './AppShellHeaderStory.svelte';
 import AppShellPaletteStory from './AppShellPaletteStory.svelte';
 import CommandPaletteStory from './CommandPaletteStory.svelte';
 import DiffView from '../../src/lib/components/DiffView.svelte';
@@ -245,6 +246,34 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.getByRole('button', { name: 'Search' })).toBeVisible();
       await styled(page);
       expect(await blocking(page)).toEqual([]);
+    });
+
+    test('AppShell, the header with its actions on a desktop and a phone', async ({
+      mount,
+      page,
+    }) => {
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 720 });
+        const shell = await mount(AppShellHeaderStory);
+        await expect(page.getByRole('button', { name: 'Go to', exact: true })).toBeVisible();
+        await styled(page);
+        // The nav link keeps a finished color transition listed, so this waits
+        // for none to be running rather than for none to be left.
+        await page.waitForFunction(() =>
+          document.getAnimations().every((a) => a.playState !== 'running'),
+        );
+        // The account menu's name does not repeat its visible initials, a
+        // finding of its own outside the header's layout.
+        const { violations } = await new AxeBuilder({ page })
+          .include('header')
+          .exclude('header details')
+          .analyze();
+        const found = violations
+          .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+          .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+        expect(found, `${width}px`).toEqual([]);
+        await shell.unmount();
+      }
     });
 
     test('DiffView, every kind of change', async ({ mount, page }) => {
