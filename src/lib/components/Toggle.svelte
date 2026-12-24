@@ -132,10 +132,13 @@
       {track[size]}
       {checked ? (assist.suggested ? trackPaint.suggested : trackPaint.on) : trackPaint.off}"
   >
+    <!-- On, the knob sits on the brand or violet fill and takes the ink a
+         primary button's label takes there. The text color read 2.31:1 on
+         the light brand and 1.45:1 on the dark one. -->
     <span
-      class="absolute rounded-full bg-fg shadow transition-transform duration-base
+      class="absolute rounded-full shadow transition-transform duration-base
         {thumb[size]}
-        {checked ? thumbOn[size] : 'translate-x-0'}"
+        {checked ? `bg-ink ${thumbOn[size]}` : 'bg-fg translate-x-0'}"
     ></span>
   </button>
   {#if label || hint}

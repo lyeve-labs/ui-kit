@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.72.1] - 2026-12-24
+
+### Fixed
+
+- A `Toggle` that is on draws its knob in the ink color, the color a primary button's label takes on the same fill. The knob kept the text color, which read 2.31:1 against the light theme's brand track and 1.45:1 against the dark one, under the 3:1 a switch's state needs. It now reads 7.18:1 and 10.43:1, and 6.07:1 and 6.18:1 on the violet track of a suggested value. Off, the knob is unchanged.
+
 ## [0.72.0] - 2026-12-23
 
 ### Added
