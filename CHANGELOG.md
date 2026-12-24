@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `Board`, columns of cards a person moves between and within them, by dragging a card's handle, from the handle's menu, or by pressing Alt with an arrow key. Pass `columns`, each with an `id`, a `label`, the `count` it holds in all and the `cards` loaded so far, a `card` snippet that draws a card, and `onmove`. A move is a request: the card goes to its new place and shows that it is waiting, and it is announced once `onmove` resolves. When `onmove` rejects, the card goes back where it was and an alert shows the sentence it rejected with. The focus stays on the card. `onloadmore` adds a Load more button to each column whose `count` is more than the cards it holds. The columns scroll sideways inside the board, and each scrolls its own cards once the board has a height.
+
 ## [0.72.1] - 2026-12-24
 
 ### Fixed

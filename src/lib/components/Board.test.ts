@@ -1,0 +1,307 @@
+import { cleanup, fireEvent, render, within } from '@testing-library/svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createRawSnippet, tick } from 'svelte';
+import type { BoardColumn } from '../internal/board.js';
+import Board from './Board.svelte';
+
+afterEach(cleanup);
+
+type Card = { id: string; label: string };
+
+const cards = (...labels: string[]): Card[] =>
+  labels.map((label) => ({ id: label.toLowerCase(), label }));
+
+const COLUMNS = (): BoardColumn<Card>[] => [
+  { id: 'draft', label: 'Draft', count: 3, cards: cards('Sale', 'Shoes', 'Hours') },
+  { id: 'review', label: 'In review', count: 2, cards: cards('Coats', 'Returns') },
+  { id: 'live', label: 'Published', count: 0, cards: [] },
+];
+
+const card = createRawSnippet((item: () => Card) => ({
+  render: () => `<a href="#${item().id}">${item().label}</a>`,
+}));
+
+/** A promise a case settles itself, as a caller's request does. */
+function deferred() {
+  let resolve!: () => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<void>((yes, no) => ([resolve, reject] = [yes, no]));
+  return { promise, resolve, reject };
+}
+
+/** Lets an answer land and its sentence follow, two frames after the focus. */
+async function settled() {
+  await new Promise((resolve) => setTimeout(resolve));
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await tick();
+}
+
+function setup(
+  props: Partial<{
+    columns: BoardColumn<Card>[];
+    onmove: (move: unknown) => Promise<void> | void;
+    onloadmore: (column: string) => Promise<void> | void;
+  }> = {},
+) {
+  const onmove = vi.fn(props.onmove ?? (() => {}));
+  const result = render(Board<Card>, {
+    props: { columns: COLUMNS(), label: 'Pages by status', card, ...props, onmove },
+  });
+  const column = (name: string) => result.getByRole('group', { name });
+  return {
+    ...result,
+    onmove,
+    column,
+    order: () =>
+      ['Draft', 'In review', 'Published'].map((name) =>
+        within(column(name))
+          .queryAllByRole('link')
+          .map((a) => a.textContent)
+          .join(' '),
+      ),
+    count: (name: string) => column(name).querySelector('h2 + *')?.textContent?.trim(),
+    handle: (name: string) => result.getByRole('button', { name: `Move ${name}` }),
+    said: () => result.container.querySelector('[aria-live="polite"]')?.textContent?.trim(),
+  };
+}
+
+const alt = (key: string, extra: Partial<KeyboardEventInit> = {}) => ({
+  key,
+  altKey: true,
+  ...extra,
+});
+
+describe('Board', () => {
+  it('names the board, each column and every handle, and shows the count it is given', () => {
+    const columns = COLUMNS();
+    columns[0].count = 1204;
+    const { getByRole, column, handle, count } = setup({ columns });
+    expect(getByRole('group', { name: 'Pages by status' })).toBeTruthy();
+    expect(within(column('Draft')).getByRole('heading', { name: 'Draft' })).toBeTruthy();
+    expect(count('Draft')).toBe('1,204');
+    expect(count('Published')).toBe('0');
+    const how = document.getElementById(handle('Sale').getAttribute('aria-describedby')!);
+    expect(how?.textContent?.trim()).toBe(
+      'Press Alt with an arrow key to move a card, or Enter for a menu.',
+    );
+  });
+
+  it('asks for a move to the next column on Alt+ArrowRight and keeps the focus on the card', async () => {
+    const { handle, order, count, onmove, said } = setup();
+    handle('Shoes').focus();
+    await fireEvent.keyDown(handle('Shoes'), alt('ArrowRight'));
+    await settled();
+    expect(onmove).toHaveBeenCalledExactlyOnceWith({
+      card: { id: 'shoes', label: 'Shoes' },
+      from: 'draft',
+      to: 'review',
+      index: 1,
+    });
+    expect(order()).toEqual(['Sale Hours', 'Coats Shoes Returns', '']);
+    expect([count('Draft'), count('In review')]).toEqual(['2', '3']);
+    expect(document.activeElement).toBe(handle('Shoes'));
+    expect(said()).toBe('Shoes moved to position 2 of 3 in In review.');
+  });
+
+  it('moves a card within its column on Alt+ArrowDown and Alt+ArrowUp', async () => {
+    const { handle, order, onmove, said } = setup();
+    handle('Sale').focus();
+    await fireEvent.keyDown(handle('Sale'), alt('ArrowDown'));
+    await settled();
+    expect(order()[0]).toBe('Shoes Sale Hours');
+    expect(onmove).toHaveBeenLastCalledWith(
+      expect.objectContaining({ from: 'draft', to: 'draft', index: 1 }),
+    );
+    expect(said()).toBe('Sale moved to position 2 of 3 in Draft.');
+    expect(document.activeElement).toBe(handle('Sale'));
+    await fireEvent.keyDown(handle('Sale'), alt('ArrowUp'));
+    await settled();
+    expect(order()[0]).toBe('Sale Shoes Hours');
+  });
+
+  it('says nothing about a move until it is answered, and shows the card waiting', async () => {
+    const answer = deferred();
+    const { handle, order, said } = setup({ onmove: () => answer.promise });
+    await fireEvent.keyDown(handle('Sale'), alt('ArrowRight'));
+    await settled();
+    expect(order()).toEqual(['Shoes Hours', 'Sale Coats Returns', '']);
+    expect(said()).toBe('');
+    expect(handle('Sale').getAttribute('aria-busy')).toBe('true');
+    answer.resolve();
+    await settled();
+    expect(said()).toBe('Sale moved to position 1 of 3 in In review.');
+    expect(handle('Sale').hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('puts a refused card back where it was and shows why as a failure', async () => {
+    const answer = deferred();
+    const { handle, order, count, said, getByRole, queryByRole, container } = setup({
+      onmove: () => answer.promise,
+    });
+    handle('Shoes').focus();
+    await fireEvent.keyDown(handle('Shoes'), alt('ArrowRight'));
+    await settled();
+    expect(queryByRole('alert')).toBeNull();
+    answer.reject(new Error('Only an editor can start a review.'));
+    await settled();
+    expect(order()).toEqual(['Sale Shoes Hours', 'Coats Returns', '']);
+    expect([count('Draft'), count('In review')]).toEqual(['3', '2']);
+    expect(getByRole('alert').textContent).toContain('Could not move Shoes.');
+    expect(getByRole('alert').textContent).toContain('Only an editor can start a review.');
+    expect(said()).toBe('Shoes is back at position 2 of 3 in Draft.');
+    expect(container.textContent).not.toContain('Shoes moved to');
+    expect(document.activeElement).toBe(handle('Shoes'));
+  });
+
+  it('keeps a refusal until it is closed or the same card is moved again', async () => {
+    let refuse = true;
+    const onmove = () => (refuse ? Promise.reject('Not yet.') : Promise.resolve());
+    const { handle, getByRole, queryByRole } = setup({ onmove });
+    await fireEvent.keyDown(handle('Sale'), alt('ArrowRight'));
+    await settled();
+    await fireEvent.click(within(getByRole('alert')).getByRole('button', { name: 'Close' }));
+    expect(queryByRole('alert')).toBeNull();
+    await fireEvent.keyDown(handle('Sale'), alt('ArrowRight'));
+    await settled();
+    expect(getByRole('alert')).toBeTruthy();
+    refuse = false;
+    await fireEvent.keyDown(handle('Sale'), alt('ArrowRight'));
+    await settled();
+    expect(queryByRole('alert')).toBeNull();
+  });
+
+  it('leaves the focus alone when the reader has moved on before a refusal', async () => {
+    const answer = deferred();
+    const { handle } = setup({ onmove: () => answer.promise });
+    handle('Sale').focus();
+    await fireEvent.keyDown(handle('Sale'), alt('ArrowRight'));
+    await settled();
+    handle('Hours').focus();
+    answer.reject('Not yet.');
+    await settled();
+    expect(document.activeElement).toBe(handle('Hours'));
+  });
+
+  it('takes one card back and leaves the others, whatever order the answers come in', async () => {
+    const answers = [deferred(), deferred()];
+    let asked = 0;
+    const { handle, order } = setup({ onmove: () => answers[asked++].promise });
+    await fireEvent.keyDown(handle('Sale'), alt('ArrowRight'));
+    await fireEvent.keyDown(handle('Shoes'), alt('ArrowRight'));
+    await settled();
+    expect(order()).toEqual(['Hours', 'Shoes Sale Coats Returns', '']);
+    answers[1].resolve();
+    await settled();
+    expect(order()).toEqual(['Hours', 'Shoes Sale Coats Returns', '']);
+    answers[0].reject('Not yet.');
+    await settled();
+    expect(order()).toEqual(['Sale Hours', 'Shoes Coats Returns', '']);
+  });
+
+  it('keeps the order a reload brings while the move was waiting', async () => {
+    const answer = deferred();
+    const { handle, order, count, rerender } = setup({ onmove: () => answer.promise });
+    await fireEvent.keyDown(handle('Sale'), alt('ArrowRight'));
+    await settled();
+    await rerender({
+      columns: [
+        { id: 'draft', label: 'Draft', count: 2, cards: cards('Shoes', 'Hours') },
+        { id: 'review', label: 'In review', count: 3, cards: cards('Coats', 'Returns', 'Sale') },
+        { id: 'live', label: 'Published', count: 0, cards: [] },
+      ],
+    });
+    answer.resolve();
+    await settled();
+    expect(order()).toEqual(['Shoes Hours', 'Coats Returns Sale', '']);
+    expect(count('In review')).toBe('3');
+  });
+
+  it('refuses a second move of a card that is still waiting', async () => {
+    const { handle, onmove, said } = setup({ onmove: () => new Promise<void>(() => {}) });
+    await fireEvent.keyDown(handle('Sale'), alt('ArrowRight'));
+    await settled();
+    await fireEvent.keyDown(handle('Sale'), alt('ArrowRight'));
+    expect(onmove).toHaveBeenCalledOnce();
+    expect(said()).toBe('Sale is still being moved.');
+  });
+
+  it.each([
+    ['Sale', 'ArrowUp', 'Sale is already first in Draft.'],
+    ['Hours', 'ArrowDown', 'Hours is already last in Draft.'],
+    ['Sale', 'ArrowLeft', 'Sale is already in the first column.'],
+  ])(
+    'says %s cannot go further on Alt+%s, and keeps the key from the page',
+    async (name, key, text) => {
+      const { handle, onmove, said } = setup();
+      // Alt and the left arrow leave the page when nothing takes them.
+      const passed = await fireEvent.keyDown(handle(name), alt(key));
+      expect(passed).toBe(false);
+      expect(said()).toBe(text);
+      expect(onmove).not.toHaveBeenCalled();
+    },
+  );
+
+  it('moves nothing on an arrow without Alt or with another modifier', async () => {
+    const { handle, onmove } = setup();
+    await fireEvent.keyDown(handle('Sale'), { key: 'ArrowRight' });
+    await fireEvent.keyDown(handle('Sale'), alt('ArrowRight', { shiftKey: true }));
+    expect(onmove).not.toHaveBeenCalled();
+  });
+
+  it('reaches every other column from the menu', async () => {
+    const { handle, getAllByRole, getByRole, order } = setup();
+    await fireEvent.click(handle('Hours'));
+    expect(getAllByRole('menuitem').map((i) => i.textContent?.trim())).toEqual([
+      'Move up',
+      'Move down',
+      'Move to In review',
+      'Move to Published',
+    ]);
+    expect((getByRole('menuitem', { name: 'Move down' }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(getByRole('menuitem', { name: 'Move to Published' }));
+    await settled();
+    expect(order()).toEqual(['Sale Shoes', 'Coats Returns', 'Hours']);
+  });
+
+  it('offers more cards while the count is past the ones it holds, and says how many came', async () => {
+    const columns = COLUMNS();
+    columns[0].count = 5;
+    const onloadmore = vi.fn(async () => {
+      const grown = COLUMNS();
+      grown[0] = { ...grown[0], count: 5, cards: cards('Sale', 'Shoes', 'Hours', 'Gifts', 'Jobs') };
+      await view.rerender({ columns: grown });
+    });
+    const view = setup({ columns, onloadmore });
+    expect(view.queryByRole('button', { name: 'Load more in In review' })).toBeNull();
+    const more = view.getByRole('button', { name: 'Load more in Draft' });
+    more.focus();
+    await fireEvent.click(more);
+    await settled();
+    expect(onloadmore).toHaveBeenCalledExactlyOnceWith('draft');
+    expect(view.order()[0]).toBe('Sale Shoes Hours Gifts Jobs');
+    expect(view.said()).toBe('2 more loaded in Draft.');
+    expect(view.queryByRole('button', { name: 'Load more in Draft' })).toBeNull();
+    expect(document.activeElement).toBe(view.handle('Gifts'));
+  });
+
+  it('draws a failed load as a failure and keeps the button', async () => {
+    const columns = COLUMNS();
+    columns[0].count = 5;
+    const { getByRole } = setup({
+      columns,
+      onloadmore: () => Promise.reject(new TypeError('Failed to fetch')),
+    });
+    await fireEvent.click(getByRole('button', { name: 'Load more in Draft' }));
+    await settled();
+    expect(getByRole('alert').textContent).toContain('Could not load more.');
+    expect(getByRole('alert').textContent).not.toContain('fetch');
+    expect(getByRole('button', { name: 'Load more in Draft' })).toBeTruthy();
+  });
+
+  it('announces through a polite div that carries no status role', () => {
+    const live = setup().container.querySelector('[aria-live]')!;
+    expect(live.tagName).toBe('DIV');
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    expect(live.hasAttribute('role')).toBe(false);
+  });
+});

@@ -35,6 +35,7 @@ const COMPONENTS = [
   'ListToolbar',
   'TreeView',
   'SortableList',
+  'Board',
   'SplitPane',
   // Forms & inputs
   'Button',
