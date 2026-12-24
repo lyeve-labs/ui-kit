@@ -48,9 +48,7 @@
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
   import SearchIcon from '@lucide/svelte/icons/search';
-  import Button from './Button.svelte';
   import CommandPalette, { type PaletteCommand } from './CommandPalette.svelte';
-  import Kbd from './Kbd.svelte';
   import OverlayHeader from '../internal/OverlayHeader.svelte';
   import {
     clampWidth,
@@ -72,6 +70,8 @@
     APP_BRAND,
     APP_BRAND_RAIL,
     APP_HEADER,
+    APP_PALETTE_KEYS,
+    APP_PALETTE_TRIGGER,
     APP_SIDEBAR,
     APP_SIDEBAR_BAND,
     APP_SIDEBAR_EDGE,
@@ -599,25 +599,21 @@
                      has a keyboard, and to a screen reader by
                      aria-keyshortcuts at every width. The word shows from sm:
                      up and names the button at every width. -->
-                <Button
-                  variant="ghost"
-                  size="sm"
+                <button
+                  type="button"
+                  class={APP_PALETTE_TRIGGER}
                   aria-keyshortcuts={paletteShortcut(apple)}
                   aria-haspopup="dialog"
                   {...{ [PALETTE_TRIGGER_ATTR]: '' }}
                   onclick={() => (paletteOpen = true)}
                 >
-                  <SearchIcon size={14} aria-hidden="true" />
+                  <SearchIcon size={14} class="shrink-0" aria-hidden="true" />
                   <span class="sr-only sm:not-sr-only">{paletteLabel}</span>
-                  <span class="hidden items-center gap-0.5 md:inline-flex" aria-hidden="true">
-                    <!-- Wider than Ctrl whichever word it holds, so the
-                         button keeps its width when a Mac swaps in Cmd after
-                         the first paint. -->
-                    <Kbd class="min-w-[calc(4.5ch+0.75rem+2px)]">{apple ? 'Cmd' : 'Ctrl'}</Kbd><Kbd>
-                      K
-                    </Kbd>
-                  </span>
-                </Button>
+                  <kbd class={APP_PALETTE_KEYS} aria-hidden="true">
+                    <span class={apple ? 'invisible' : ''}>Ctrl K</span>
+                    <span class={apple ? '' : 'invisible'}>Cmd K</span>
+                  </kbd>
+                </button>
               {/if}
               {#if headerActions}{@render headerActions()}{/if}
             </div>

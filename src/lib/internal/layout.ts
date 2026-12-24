@@ -13,6 +13,8 @@
  * Not exported from the package entry point: this is an implementation detail.
  */
 
+import { TOUCH_GROW } from './touch.js';
+
 /** The treatment a section heading takes, independent of its level. */
 export type SectionVariant = 'default' | 'eyebrow';
 
@@ -353,3 +355,34 @@ export const NAV_RAIL_ROW =
 export const NAV_ROW_REST =
   'text-muted not-disabled:not-aria-disabled:hover:bg-surface-2 not-disabled:not-aria-disabled:hover:text-fg ' +
   'not-disabled:not-aria-disabled:active:bg-line not-disabled:not-aria-disabled:active:text-fg';
+
+/**
+ * The header's way into the command palette, one button at every width.
+ *
+ * Below lg it is a ghost button, the icon alone and the word from sm. From
+ * lg it is drawn as a quiet search field: the field's border and radius at
+ * input height, a fixed width that grows at xl, the word in the placeholder's color, and
+ * the key chip at its end. Under the pointer the border and the word go one
+ * step stronger and the fill stays. It is a plain button rather than a
+ * Button, because each breakpoint's hover has to win over the one below it,
+ * and Button's ghost hover carries more specificity than a class can add.
+ */
+export const APP_PALETTE_TRIGGER =
+  'inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap ' +
+  'rounded-md border border-transparent px-3 py-1.5 text-sm font-medium text-muted ' +
+  'transition-colors hover:bg-surface-2 hover:text-fg active:bg-line active:text-fg ' +
+  `${TOUCH_GROW} ` +
+  'lg:h-8 lg:w-40 xl:w-52 lg:justify-start lg:rounded-lg lg:border-line lg:bg-surface lg:px-2.5 ' +
+  'lg:py-0 lg:font-normal lg:text-faint lg:hover:border-line-strong lg:hover:bg-surface ' +
+  'lg:hover:text-muted lg:active:bg-surface lg:active:text-muted';
+
+/**
+ * The trigger's key chip. Quieter than Kbd, which names keys inside prose:
+ * a hairline border, no fill and no inset shadow, in the trigger's own
+ * color. Both labels sit in one grid cell and only the platform's is
+ * visible, so the chip is as wide as the wider label before and after a Mac
+ * swaps Cmd in for Ctrl.
+ */
+export const APP_PALETTE_KEYS =
+  'hidden shrink-0 rounded border border-line px-1 font-sans text-xs leading-4 md:inline-grid ' +
+  'lg:ms-auto [&>*]:[grid-area:1/1]';
