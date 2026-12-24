@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `PageShell` and `PageHeader` take a `badge` snippet, drawn right after the title on its line, for a Beta badge or one like it. It sits outside the heading, so the heading's name stays the title alone, and it stays beside the title's first line when a long title wraps.
+
 ### Changed
 
 - The `AppShell` header's way into the command palette is drawn as a quiet search field from the lg breakpoint: the field's border and radius at 32px, the word in the placeholder's color, and one key chip reading Ctrl K, or Cmd K on a Mac, at its end. Under the pointer the border and the word go one step stronger. Below lg it stays a ghost button with its word and the chip from md, and below sm the icon alone. The chip no longer draws two `Kbd` boxes, and the button keeps its width when a Mac swaps Cmd in after the first paint.

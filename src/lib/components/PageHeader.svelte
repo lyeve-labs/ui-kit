@@ -15,6 +15,11 @@
      */
     flush?: boolean;
     class?: string;
+    /**
+     * A badge drawn right after the title on its line, such as Beta. It sits
+     * outside the h1, so the heading's name stays the title alone.
+     */
+    badge?: Snippet;
     actions?: Snippet;
   }
 
@@ -24,6 +29,7 @@
     compact = false,
     flush = false,
     class: klass = '',
+    badge,
     actions,
   }: Props = $props();
 </script>
@@ -68,14 +74,22 @@
       breaks anywhere only when a word does not fit the line, so a title with
       spaces still wraps at them, and a long slug no longer widens the page.
     -->
-    <h1
-      data-testid="page-title"
-      class="[overflow-wrap:anywhere] {compact
-        ? 'text-sm font-semibold text-fg'
-        : 'text-2xl tracking-h2 font-semibold text-fg sm:text-h2 sm:leading-title'}"
-    >
-      {title}
-    </h1>
+    <!-- The badge shares the title's row and keeps its size: a long title
+         wraps inside its own box and the badge stays beside its first line,
+         on the title's baseline. -->
+    <div class="flex items-baseline gap-x-3">
+      <h1
+        data-testid="page-title"
+        class="min-w-0 [overflow-wrap:anywhere] {compact
+          ? 'text-sm font-semibold text-fg'
+          : 'text-2xl tracking-h2 font-semibold text-fg sm:text-h2 sm:leading-title'}"
+      >
+        {title}
+      </h1>
+      {#if badge}
+        <span data-testid="page-badge" class="inline-flex shrink-0">{@render badge()}</span>
+      {/if}
+    </div>
     {#if description && !compact}<p class="mt-1 text-sm text-muted">{description}</p>{/if}
   </div>
   <!-- The slot wraps in two steps. It sits beside the title while both fit
