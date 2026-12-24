@@ -455,6 +455,18 @@ describe('component consistency', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('writes every class whole, never a variant joined to it from a template', () => {
+    // An app's Tailwind reads the kit's files as text, so a class built from a
+    // shared prefix is no word in them and builds nothing. In 0.74.0 the
+    // Table's pinned column lost six classes this way in every app. The
+    // component tests refuse such a class on a mounted page, and this reads
+    // the files no test mounts.
+    const offenders = readdirSync(__dirname, { recursive: true, encoding: 'utf8' })
+      .filter((p) => /\.(svelte|ts)$/.test(p) && !/\.test\.ts$/.test(p))
+      .filter((p) => /\$\{[^}]*\}:[a-z[!-]/.test(code(readFileSync(join(__dirname, p), 'utf8'))));
+    expect(offenders).toEqual([]);
+  });
+
   it('reads a root lucide import in every shape that reaches the bundle', () => {
     const fixture = [
       `<script lang="ts">`,
