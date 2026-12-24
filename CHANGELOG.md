@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The `AppShell` header's way into the command palette is drawn as a quiet search field from the lg breakpoint: the field's border and radius at 32px, the word in the placeholder's color, and one key chip reading Ctrl K, or Cmd K on a Mac, at its end. Under the pointer the border and the word go one step stronger. Below lg it stays a ghost button with its word and the chip from md, and below sm the icon alone. The chip no longer draws two `Kbd` boxes, and the button keeps its width when a Mac swaps Cmd in after the first paint.
+- A `Stat` no longer draws the band along its top edge, which its rounded corners cut into a slanted end. Its value is in the text color unless `tone` colors it. `accent` is still accepted and no longer drawn, so a value takes a color only from what it reports.
 - Every scroll box draws the thin scroll bar in the palette's colors, where it drew the browser's full width bar. A box that hides its bar still hides it, and the overlay bars of macOS and phones stay overlay.
 
 ### Fixed

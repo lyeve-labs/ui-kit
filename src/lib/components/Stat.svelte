@@ -26,14 +26,17 @@
     trend?: Trend;
     /** The difference from the previous period, in the caller's words, such as "+12%". */
     change?: string;
-    /** A decorative color for the value. `tone` wins over it. */
+    /**
+     * No longer drawn. Accepted so a caller that still passes it keeps
+     * compiling. A value's color says what the value means, so it comes from
+     * `tone` alone.
+     */
     accent?: Accent;
     /** `sm` for a dense row of figures, `md` for a card of its own. */
     size?: Size;
     /**
-     * The status the figure reports, which colors the value. Wins over
-     * `accent`, which has no warn or danger. Takes `success`, `warn` and
-     * `danger` only.
+     * The status the figure reports, which colors the value. Without it the
+     * value is in the text color.
      */
     tone?: StatusTone;
     /**
@@ -54,19 +57,11 @@
     sub = undefined,
     trend = undefined,
     change = undefined,
-    accent = 'brand',
     size = 'md',
     tone = undefined,
     mono = false,
     class: klass = '',
   }: Props = $props();
-
-  const accents = {
-    brand: 'text-brand',
-    violet: 'text-violet',
-    success: 'text-success',
-    neutral: 'text-fg',
-  } as const;
 
   const tones: Record<StatusTone, string> = {
     neutral: 'text-fg',
@@ -81,7 +76,7 @@
     md: 'mt-2 text-2xl font-bold tracking-tight',
   };
 
-  const valueColor = $derived(tone ? tones[tone] : accents[accent]);
+  const valueColor = $derived(tones[tone ?? 'neutral']);
 
   const trendColor = { up: 'text-success', down: 'text-danger', flat: 'text-muted' } as const;
   const trendIcon = { up: ArrowUp, down: ArrowDown, flat: ArrowRight } as const;
@@ -89,16 +84,9 @@
   const trendWord = { up: 'Up', down: 'Down', flat: 'Unchanged' } as const;
 </script>
 
-<!-- A brand to violet line along the top edge, so a row of figures reads as a
-     set. It is a mark and carries nothing a reader needs, so where gradients
-     are not drawn it falls back to solid brand or to nothing at all. It is
-     mirrored under right-to-left, so cyan stays at the start edge.
-     overflow-hidden lets the card's corners trim it. -->
-<div
-  class="{CARD_SURFACE} relative overflow-hidden before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-brand before:bg-accent rtl:before:-scale-x-100 {CARD_PAD[
-    size
-  ]} {klass}"
->
+<!-- No band along the top edge. A strip inside the border was trimmed by the
+     rounded corners into a slanted cut, and no other card wears one. -->
+<div class="{CARD_SURFACE} {CARD_PAD[size]} {klass}">
   <p class="text-xs font-medium uppercase tracking-wide text-faint">{label}</p>
   <p class="{values[size]} {valueColor} {mono ? 'font-mono tabular-nums' : ''}">{value}</p>
   <div class="mt-1 flex items-center gap-2">

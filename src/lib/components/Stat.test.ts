@@ -9,11 +9,32 @@ describe('Stat', () => {
     expect(getByText('$1,200')).toBeTruthy();
   });
 
-  it('applies the accent color to the value', () => {
-    const { getByText } = render(Stat, {
-      props: { label: 'Users', value: 42, accent: 'violet' },
-    });
-    expect(getByText('42').className).toContain('text-violet');
+  it('draws the value in the text color when no tone is given', () => {
+    const { getByText } = render(Stat, { props: { label: 'Users', value: 42 } });
+    expect(getByText('42').className.split(/\s+/)).toContain('text-fg');
+  });
+
+  it.each(['brand', 'violet', 'success', 'neutral'] as const)(
+    'accepts the %s accent and leaves the value in the text color',
+    (accent) => {
+      // A value's color says what it means. An accent said nothing, so a row
+      // of figures in brand read as five statuses that did not exist.
+      const { getByText } = render(Stat, { props: { label: 'Users', value: 7, accent } });
+      const words = getByText('7').className.split(/\s+/);
+      expect(words).toContain('text-fg');
+      expect(words.filter((w) => w.startsWith('text-') && /brand|violet|success/.test(w))).toEqual(
+        [],
+      );
+    },
+  );
+
+  it('draws no band along the top edge', () => {
+    // The rounded corners trimmed a strip inside the border into a slanted
+    // cut that read as a glitch, and no other card wears one.
+    const { container } = render(Stat, { props: { label: 'Users', value: 7 } });
+    const card = container.firstElementChild as HTMLElement;
+    expect(card.className.split(/\s+/).filter((w) => w.startsWith('before:'))).toEqual([]);
+    expect(card.className).not.toContain('bg-accent');
   });
 
   it('renders an up trend with its change and success color', () => {
@@ -53,20 +74,6 @@ describe('Stat', () => {
     expect(el.className).toContain('text-muted');
   });
 
-  it('applies the neutral accent color', () => {
-    const { getByText } = render(Stat, {
-      props: { label: 'Count', value: 100, accent: 'neutral' },
-    });
-    expect(getByText('100').className).toContain('text-fg');
-  });
-
-  it('applies the success accent color', () => {
-    const { getByText } = render(Stat, {
-      props: { label: 'Count', value: 100, accent: 'success' },
-    });
-    expect(getByText('100').className).toContain('text-success');
-  });
-
   it('renders sub without trend', () => {
     const { getByText } = render(Stat, {
       props: { label: 'Test', value: 1, sub: 'sub text' },
@@ -98,18 +105,11 @@ describe('Stat', () => {
   });
 
   it('lets the tone win over the accent', () => {
-    // accent is the decorative vocabulary and carries no warn or danger, so a
-    // figure that is over its quota had no way to say so.
     const { getByText } = render(Stat, {
       props: { label: 'Quota', value: 9, accent: 'brand', tone: 'danger' },
     });
     expect(getByText('9').className).toContain('text-danger');
     expect(getByText('9').className).not.toContain('text-brand');
-  });
-
-  it('keeps the accent when no tone is given', () => {
-    const { getByText } = render(Stat, { props: { label: 'Users', value: 7, accent: 'violet' } });
-    expect(getByText('7').className).toContain('text-violet');
   });
 
   it('holds a ticking value on one advance with the mono family and tabular figures', () => {
