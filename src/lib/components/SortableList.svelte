@@ -81,7 +81,15 @@
     class?: string;
   }
 
-  let { items = $bindable(), label, canMove, onmove, row, align = 'center', class: klass = '' }: Props = $props();
+  let {
+    items = $bindable(),
+    label,
+    canMove,
+    onmove,
+    row,
+    align = 'center',
+    class: klass = '',
+  }: Props = $props();
 
   const uid = $props.id();
 
