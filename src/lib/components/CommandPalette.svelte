@@ -381,7 +381,7 @@
     >
       <div class="shrink-0 border-b border-line p-2">
         <div
-          class="flex items-center gap-2 rounded-md border border-line bg-surface-2 px-2.5 transition-colors hover:border-line-strong has-[input:focus]:border-focus"
+          class="flex items-center gap-2 rounded-md border border-line-field bg-surface-2 px-2.5 transition-colors hover:border-line-field-hover has-[input:focus]:border-focus"
         >
           <SearchIcon size={14} class="shrink-0 text-muted" aria-hidden="true" />
           <input

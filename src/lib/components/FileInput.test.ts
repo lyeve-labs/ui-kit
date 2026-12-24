@@ -137,7 +137,7 @@ describe('FileInput', () => {
     const label = dropzone(container);
 
     const classBefore = label.className;
-    expect(classBefore.split(/\s+/)).toContain('border-line');
+    expect(classBefore.split(/\s+/)).toContain('border-line-field');
     expect(classBefore).not.toContain('bg-brand/8');
 
     await fireEvent.dragOver(label);
@@ -148,13 +148,13 @@ describe('FileInput', () => {
     await fireEvent.dragLeave(label);
     const classAfter = label.className;
     expect(classAfter).not.toContain('bg-brand/8');
-    expect(classAfter.split(/\s+/)).toContain('border-line');
+    expect(classAfter.split(/\s+/)).toContain('border-line-field');
   });
 
-  it('rests the dropzone on the soft line every field draws', () => {
+  it('rests the dropzone on the edge every field draws', () => {
     const { container } = render(FileInput, { props: {} });
     const tokens = dropzone(container).className.split(/\s+/);
-    expect(tokens).toContain('border-line');
+    expect(tokens).toContain('border-line-field');
     expect(tokens).not.toContain('border-line-strong');
   });
 
@@ -173,7 +173,7 @@ describe('FileInput', () => {
     const { container } = render(FileInput, { props: { error: 'Too big' } });
     const cls = dropzone(container).className;
     expect(cls).toContain('border-danger');
-    expect(cls.split(/\s+/)).not.toContain('border-line');
+    expect(cls.split(/\s+/)).not.toContain('border-line-field');
   });
 
   it('points aria-describedby at whichever message is on screen', () => {

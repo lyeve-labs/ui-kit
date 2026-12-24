@@ -304,9 +304,30 @@ export const APP_SIDEBAR_RAIL = 'w-nav-rail';
  * over a transparent border, for the same reason as the sidebar's.
  */
 export const APP_HEADER =
-  'relative flex h-header shrink-0 items-center gap-2 border-b border-transparent bg-surface/70 px-page-x ' +
+  'relative flex h-header shrink-0 items-center border-b border-transparent bg-surface/70 ' +
   'after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-rule-end ' +
   'rtl:after:-scale-x-100';
+
+/**
+ * The header's content row, held to the widest page cap and centered as the
+ * page is, so from 2xl the section name starts above the page's start edge
+ * and the actions end above its end edge. The bar's surface and rule still
+ * span the window.
+ */
+export const APP_HEADER_ROW =
+  'mx-auto flex min-w-0 max-w-page-wide flex-1 items-center gap-2 px-page-x';
+
+/**
+ * An empty box at the header's end as wide as the page's scroll bar gutter.
+ *
+ * The page centers in its scroll box less the gutter, which is stable, so the
+ * row has to center in the same width or it sits half a gutter off the page.
+ * A box that reserves a stable gutter and holds nothing is exactly that wide
+ * in every browser, thin bars and overlay bars included, with no script and
+ * nothing for it to clip. The header itself cannot reserve it, because a menu
+ * opened from the bar hangs below it.
+ */
+export const APP_HEADER_GUTTER = 'shrink-0 self-stretch overflow-hidden [scrollbar-gutter:stable]';
 
 /**
  * The sidebar's brand row. Exactly as tall as the header beside it: the two

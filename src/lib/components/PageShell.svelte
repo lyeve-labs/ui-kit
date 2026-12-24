@@ -70,6 +70,8 @@
     titleHidden?: boolean;
     /** Rendered above the title at one fixed distance, after `back` when both are set. */
     breadcrumb?: Snippet;
+    /** A badge drawn right after the title on its line, such as Beta. */
+    badge?: Snippet;
     /** Right-aligned controls in the title row. */
     actions?: Snippet;
     class?: string;
@@ -86,6 +88,7 @@
     back = undefined,
     titleHidden = false,
     breadcrumb,
+    badge,
     actions,
     class: klass = '',
     children,
@@ -176,7 +179,7 @@
       {/if}
       <!-- flush: the shell's own section stack supplies the gap below the title,
          so the header must not add a second one. -->
-      <PageHeader {title} {description} {actions} {compact} flush />
+      <PageHeader {title} {description} {badge} {actions} {compact} flush />
     </div>
   {/if}
 

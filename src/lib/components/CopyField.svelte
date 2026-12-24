@@ -111,7 +111,7 @@
        hold their 27px around a 14px icon, the rung of the text beside it, so
        those boxes stay where they are. -->
   <div
-    class="flex w-full gap-0.5 coarse:gap-4.25 rounded-lg border bg-surface-2 pe-1 transition-colors border-line {FRAME_HOVER} {wrapped
+    class="flex w-full gap-0.5 coarse:gap-4.25 rounded-lg border bg-surface-2 pe-1 transition-colors border-line-field {FRAME_HOVER} {wrapped
       ? 'min-h-control items-start py-1 has-[textarea:focus]:border-focus'
       : 'h-control items-center has-[input:focus]:border-focus'}"
   >

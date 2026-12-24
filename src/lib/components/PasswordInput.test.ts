@@ -168,12 +168,14 @@ describe('PasswordInput', () => {
     expect(input(container).value).toBe('s3cret');
   });
 
-  it('rests on the soft line every field draws and firms under the pointer', () => {
+  it('rests on the edge every field draws and firms under the pointer', () => {
     const { container } = render(PasswordInput, { props: { label: 'Key' } });
     const tokens = input(container).className.split(/\s+/);
-    expect(tokens).toContain('border-line');
+    expect(tokens).toContain('border-line-field');
     expect(tokens).not.toContain('border-line-strong');
-    expect(tokens).toContain('not-disabled:not-aria-disabled:not-focus:hover:border-line-strong');
+    expect(tokens).toContain(
+      'not-disabled:not-aria-disabled:not-focus:hover:border-line-field-hover',
+    );
     expect(tokens).toContain('focus:border-focus');
   });
 

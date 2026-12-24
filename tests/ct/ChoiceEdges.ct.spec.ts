@@ -14,8 +14,11 @@ const LINE_STRONG = 'rgb(97, 109, 128)';
 
 const top = (el: Element) => getComputedStyle(el).borderTopColor;
 
-/** The alpha of a computed color, which Chromium writes last after a slash. */
-const alpha = (color: string) => Number(/\/ ([\d.]+)\)$/.exec(color)?.[1] ?? 1);
+/**
+ * The alpha of a computed color, which Chromium writes last: after a slash
+ * for a mixed color and after a comma for an rgba one.
+ */
+const alpha = (color: string) => Number(/[/,] ([\d.]+)\)$/.exec(color)?.[1] ?? 1);
 
 test('an empty box rests at 60% and firms under the pointer', async ({ mount, page }) => {
   await mount(ChoiceEdgesStory);

@@ -40,14 +40,20 @@
   /* line reads 1.23:1 against surface. That is fine for a divider, which
    * carries no information, and fails SC 1.4.11 for anything whose boundary
    * is the only thing identifying it as a control. Checkboxes, radios and
-   * toggles rest on line-strong at 60%, about 2:1. That is under the 3:1 the
-   * criterion asks, chosen so a page of options draws no gray frame round
-   * every box, and it is the floor: line hides an empty box. They firm to
-   * line-strong, which clears 3:1 on every surface, under the pointer.
-   * Fields, selects, buttons, segmented controls and option cards rest on
-   * line, because a label, a fill, a value or a chevron identifies each, and
-   * they firm to line-strong under the pointer. */
+   * toggles rest on line-choice, here line-strong at 60%, about 2:1. That is
+   * under the 3:1 the criterion asks, chosen so a page of options draws no
+   * gray frame round every box, and it is the floor: line hides an empty box.
+   * They firm to line-strong, which clears 3:1 on every surface, under the
+   * pointer. Fields, selects, buttons, segmented controls and option cards
+   * rest on line, because a label, a fill, a value or a chevron identifies
+   * each, and they firm to line-strong under the pointer. A field's edges
+   * are named apart, line-field at rest and line-field-hover under the
+   * pointer, because Soft Light cannot rest a field on line: there the fill
+   * is 1.14:1 on the page and the edge is all that draws the field. */
   --color-line-strong: #616d80;
+  --color-line-field: #192a3d;
+  --color-line-field-hover: #616d80;
+  --color-line-choice: #616d8099;
   --color-fg: #e6e8ee;
   --color-muted: #9aa1ad;
   /* #525866 failed WCAG AA against surface/ink (~2.5:1). Every caption and
@@ -581,6 +587,12 @@ html[data-theme='light'] {
   --color-surface-2: #e6e8ee;
   --color-line: #d6d9e0;
   --color-line-strong: #767d8e;
+  /* A field and a choice rest on a 3:1 edge here, 3.33:1 on a card and
+   * 3.11:1 on the page, because the field's fill alone is 1.14:1 on the
+   * page. A field firms to the muted gray under the pointer. */
+  --color-line-field: #868d9c;
+  --color-line-field-hover: #525866;
+  --color-line-choice: #868d9c;
   --color-fg: #111827;
   --color-muted: #525866;
   /* Every value below is the lightest color on its own hue that clears
@@ -662,6 +674,9 @@ html[data-theme='light'] {
     --color-surface-2: #e6e8ee;
     --color-line: #d6d9e0;
     --color-line-strong: #767d8e;
+    --color-line-field: #868d9c;
+    --color-line-field-hover: #525866;
+    --color-line-choice: #868d9c;
     --color-fg: #111827;
     --color-muted: #525866;
     --color-faint: #616774;
@@ -719,6 +734,9 @@ html[data-theme='light'] {
   --color-surface-2: #121e30;
   --color-line: #192a3d;
   --color-line-strong: #616d80;
+  --color-line-field: #192a3d;
+  --color-line-field-hover: #616d80;
+  --color-line-choice: #616d8099;
   --color-fg: #e6e8ee;
   --color-muted: #9aa1ad;
   --color-faint: #8b94a7;
@@ -1101,6 +1119,9 @@ html[data-theme='light'] {
     --color-surface-2: #ffffff !important;
     --color-line: #999999 !important;
     --color-line-strong: #666666 !important;
+    --color-line-field: #999999 !important;
+    --color-line-field-hover: #666666 !important;
+    --color-line-choice: #66666699 !important;
     --color-fg: #000000 !important;
     --color-muted: #000000 !important;
     --color-faint: #000000 !important;

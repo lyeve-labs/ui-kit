@@ -341,7 +341,7 @@
         ? 'border-danger has-[[role=combobox]:focus-visible]:ring-1 has-[[role=combobox]:focus-visible]:ring-inset has-[[role=combobox]:focus-visible]:ring-danger'
         : assist.suggested
           ? 'border-violet has-[[role=combobox]:focus]:border-violet has-[[role=combobox]:focus-visible]:ring-1 has-[[role=combobox]:focus-visible]:ring-inset has-[[role=combobox]:focus-visible]:ring-violet'
-          : `border-line ${FRAME_HOVER} has-[[role=combobox]:focus]:border-focus`}"
+          : `border-line-field ${FRAME_HOVER} has-[[role=combobox]:focus]:border-focus`}"
     >
       <!--
         A div and not an input: there is nothing to type here. The labels of
@@ -490,7 +490,7 @@
                   transition-colors
                   {isSelected
                   ? 'border-brand bg-brand text-ink'
-                  : 'border-line-strong/60 bg-surface-2'}"
+                  : 'border-line-choice bg-surface-2'}"
               >
                 <!-- The mark stays mounted and moves opacity and scale on the
                      fast rung with the box's color, as a Checkbox's does. The

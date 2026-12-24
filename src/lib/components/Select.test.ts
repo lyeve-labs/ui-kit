@@ -69,15 +69,17 @@ describe('Select: never the native element', () => {
     expect(trigger(container).className).toContain('border-danger');
   });
 
-  it('rests the trigger on the soft line border and firms it under the pointer', () => {
+  it('rests the trigger on the field edge and firms it under the pointer', () => {
     // The value and the chevron identify the trigger, the chevron at 4.6:1 or
     // better, so its border is not the only mark of the control and takes the
     // card's soft line. line-strong drew a gray frame round every select.
     const { container } = render(Select, { props: { options: PLANS } });
     const classes = trigger(container).className.split(/\s+/);
-    expect(classes).toContain('border-line');
+    expect(classes).toContain('border-line-field');
     expect(classes).not.toContain('border-line-strong');
-    expect(classes).toContain('not-disabled:not-aria-disabled:not-focus:hover:border-line-strong');
+    expect(classes).toContain(
+      'not-disabled:not-aria-disabled:not-focus:hover:border-line-field-hover',
+    );
     expect(classes).toContain('focus:border-focus');
   });
 

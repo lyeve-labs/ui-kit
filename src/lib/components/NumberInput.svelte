@@ -126,7 +126,7 @@
   // through and read as a dark hole in the control. A disabled control fades
   // as one, from its row.
   const step_ =
-    `${HIT_AREA} flex w-control shrink-0 items-center justify-center border-line group-hover/number:border-line-strong bg-surface-2 text-muted coarse:w-8 ` +
+    `${HIT_AREA} flex w-control shrink-0 items-center justify-center border-line-field group-hover/number:border-line-field-hover bg-surface-2 text-muted coarse:w-8 ` +
     'transition-colors hover:bg-line hover:text-fg ' +
     'disabled:text-faint disabled:hover:bg-surface-2 disabled:cursor-not-allowed ' +
     'coarse:before:translate-x-0 coarse:before:-translate-y-1/2';
@@ -186,7 +186,7 @@
         [&::-webkit-outer-spin-button]:appearance-none
         {controlBorder(!!error, assist.suggested)}{error || assist.suggested
         ? ''
-        : ' group-hover/number:border-line-strong'}"
+        : ' group-hover/number:border-line-field-hover'}"
     />
 
     <button

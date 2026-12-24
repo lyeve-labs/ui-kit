@@ -70,6 +70,8 @@
     APP_BRAND,
     APP_BRAND_RAIL,
     APP_HEADER,
+    APP_HEADER_GUTTER,
+    APP_HEADER_ROW,
     APP_PALETTE_KEYS,
     APP_PALETTE_TRIGGER,
     APP_SIDEBAR,
@@ -80,8 +82,13 @@
   } from '../internal/layout.js';
 
   interface Props {
-    /** The current section, shown in the header. Not a heading: the page owns its h1. */
-    section?: string;
+    /**
+     * The current section, shown in the header. Not a heading: the page owns
+     * its h1. A list is the trail down to the current page, shown joined by
+     * slashes from sm: up and as the current page alone below it, where the
+     * header has room for one name.
+     */
+    section?: string | readonly string[];
     /** Bindable so the app router can close the drawer after a navigation. */
     navOpen?: boolean;
     /** Offers a control that puts the sidebar away above md:. */
@@ -193,6 +200,23 @@
     class: klass = '',
     children,
   }: Props = $props();
+
+  /**
+   * The header's crumb, split into the trail and the current page. Below sm
+   * the trail is hidden by a class rather than left out, so the first paint
+   * already shows the right words at either width.
+   */
+  const crumb = $derived.by(() => {
+    const steps = typeof section === 'string' ? [section] : (section ?? []);
+    if (steps.length === 0) return undefined;
+    return {
+      trail: steps
+        .slice(0, -1)
+        .map((step) => `${step} / `)
+        .join(''),
+      current: steps[steps.length - 1],
+    };
+  });
 
   /**
    * Desktop until the browser says otherwise. The server cannot know the
@@ -558,66 +582,69 @@
         use:motion.reveal={{ level: barHidden ? 0 : 1, from: 'top' }}
       >
         <header data-print="hide" class={APP_HEADER}>
-          <div class="flex min-w-0 flex-1 items-center gap-2">
-            {#if isMobile}
-              <!-- 44px square, the smallest tap target SC 2.5.5 accepts. The -ms-2
-                   pulls it back to the header's own gutter so the row it starts
-                   still lines up with the page content below. -->
-              <button
-                type="button"
-                class="-ms-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted outline-none transition-colors hover:bg-surface-2 hover:text-fg active:bg-line active:text-fg focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
-                aria-label={navOpen ? 'Close navigation' : 'Open navigation'}
-                aria-expanded={navOpen}
-                onclick={() => (navOpen = !navOpen)}
-              >
-                <Menu size={20} />
-              </button>
-            {:else if collapsible}
-              <!-- Same square and the same gutter as the hamburger it replaces, so
-                   the header's first control sits in one place at every width. -->
-              <button
-                type="button"
-                class="-ms-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted outline-none transition-colors hover:bg-surface-2 hover:text-fg active:bg-line active:text-fg focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
-                aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-                aria-expanded={!collapsed}
-                onclick={() => (collapsed = !collapsed)}
-              >
-                {#if collapsed}<PanelLeft size={20} />{:else}<PanelLeftClose size={20} />{/if}
-              </button>
-            {/if}
-            {#if section}
-              <span class="truncate text-sm font-semibold text-fg">
-                {section}
-              </span>
-            {/if}
-          </div>
-
-          {#if headerActions || commands}
-            <div class="flex shrink-0 items-center gap-1">
-              {#if commands}
-                <!-- The keys are named on screen from md: up, where a reader
-                     has a keyboard, and to a screen reader by
-                     aria-keyshortcuts at every width. The word shows from sm:
-                     up and names the button at every width. -->
+          <div class={APP_HEADER_ROW}>
+            <div class="flex min-w-0 flex-1 items-center gap-2">
+              {#if isMobile}
+                <!-- 44px square, the smallest tap target SC 2.5.5 accepts. The -ms-2
+                     pulls it back to the header's own gutter so the row it starts
+                     still lines up with the page content below. -->
                 <button
                   type="button"
-                  class={APP_PALETTE_TRIGGER}
-                  aria-keyshortcuts={paletteShortcut(apple)}
-                  aria-haspopup="dialog"
-                  {...{ [PALETTE_TRIGGER_ATTR]: '' }}
-                  onclick={() => (paletteOpen = true)}
+                  class="-ms-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted outline-none transition-colors hover:bg-surface-2 hover:text-fg active:bg-line active:text-fg focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+                  aria-label={navOpen ? 'Close navigation' : 'Open navigation'}
+                  aria-expanded={navOpen}
+                  onclick={() => (navOpen = !navOpen)}
                 >
-                  <SearchIcon size={14} class="shrink-0" aria-hidden="true" />
-                  <span class="sr-only sm:not-sr-only">{paletteLabel}</span>
-                  <kbd class={APP_PALETTE_KEYS} aria-hidden="true">
-                    <span class={apple ? 'invisible' : ''}>Ctrl K</span>
-                    <span class={apple ? '' : 'invisible'}>Cmd K</span>
-                  </kbd>
+                  <Menu size={20} />
+                </button>
+              {:else if collapsible}
+                <!-- Same square and the same gutter as the hamburger it replaces, so
+                     the header's first control sits in one place at every width. -->
+                <button
+                  type="button"
+                  class="-ms-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted outline-none transition-colors hover:bg-surface-2 hover:text-fg active:bg-line active:text-fg focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+                  aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+                  aria-expanded={!collapsed}
+                  onclick={() => (collapsed = !collapsed)}
+                >
+                  {#if collapsed}<PanelLeft size={20} />{:else}<PanelLeftClose size={20} />{/if}
                 </button>
               {/if}
-              {#if headerActions}{@render headerActions()}{/if}
+              {#if crumb}
+                <span data-testid="app-crumb" class="truncate text-sm font-semibold text-fg">
+                  <span class="max-sm:hidden">{crumb.trail}</span>{crumb.current}
+                </span>
+              {/if}
             </div>
-          {/if}
+
+            {#if headerActions || commands}
+              <div class="flex shrink-0 items-center gap-1">
+                {#if commands}
+                  <!-- The keys are named on screen from md: up, where a reader
+                       has a keyboard, and to a screen reader by
+                       aria-keyshortcuts at every width. The word shows from sm:
+                       up and names the button at every width. -->
+                  <button
+                    type="button"
+                    class={APP_PALETTE_TRIGGER}
+                    aria-keyshortcuts={paletteShortcut(apple)}
+                    aria-haspopup="dialog"
+                    {...{ [PALETTE_TRIGGER_ATTR]: '' }}
+                    onclick={() => (paletteOpen = true)}
+                  >
+                    <SearchIcon size={14} class="shrink-0" aria-hidden="true" />
+                    <span class="sr-only sm:not-sr-only">{paletteLabel}</span>
+                    <kbd class={APP_PALETTE_KEYS} aria-hidden="true">
+                      <span class={apple ? 'invisible' : ''}>Ctrl K</span>
+                      <span class={apple ? '' : 'invisible'}>Cmd K</span>
+                    </kbd>
+                  </button>
+                {/if}
+                {#if headerActions}{@render headerActions()}{/if}
+              </div>
+            {/if}
+          </div>
+          <div aria-hidden="true" data-testid="app-header-gutter" class={APP_HEADER_GUTTER}></div>
         </header>
       </div>
     </div>
@@ -633,7 +660,10 @@
          contains. An absolute descendant with no positioned ancestor (every
          sr-only label) otherwise took the viewport as its containing block, and
          one low on a long page stretched the document past the h-screen shell,
-         so the window scrolled the whole frame up and off. -->
+         so the window scrolled the whole frame up and off.
+         The gutter is stable, so the bar's width is kept whether the page
+         scrolls or not. A page that fit the window was a bar wider than one
+         that did not, and the content jumped between the two. -->
     {#if panel}
       <div bind:this={panelRow} data-testid="app-panel-row" class="flex min-h-0 flex-1">
         {@render content()}
@@ -656,7 +686,7 @@
     id="content"
     tabindex="-1"
     data-print="unclip"
-    class="relative min-w-0 flex-1 overflow-auto outline-none"
+    class="relative min-w-0 flex-1 overflow-auto outline-none [scrollbar-gutter:stable]"
   >
     {@render children()}
   </main>
