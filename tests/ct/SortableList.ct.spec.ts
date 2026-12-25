@@ -155,7 +155,7 @@ test.describe('SortableList by keys', () => {
   });
 
   test(
-    'moves a row of 500 within 50 ms at the median',
+    'moves a row of 500 within 50 ms at the median and 100 ms at the 95th percentile',
     { tag: '@timing' },
     async ({ mount, page }) => {
       test.setTimeout(60_000);
@@ -167,7 +167,10 @@ test.describe('SortableList by keys', () => {
       // which followed the host rather than the list: on a busy host the
       // browser runs on a slower core or shares one, and the same tree read
       // 24 to 30 ms there on a quiet host and 36 to 56 ms on a busy one, while
-      // its median stayed between 18 and 30 ms.
+      // its median stayed between 18 and 30 ms. The fastest round's 95th
+      // percentile is held to 100 ms, nearly twice the 56 ms a busy host
+      // reached, so a move that turns slow now and then still fails where a
+      // median would not.
       const rounds: { p50: number; p95: number; max: number }[] = [];
       for (let round = 0; round < 3; round++) {
         const story = await mount(SortableListStory, { props: { count: 500 } });
@@ -227,6 +230,7 @@ test.describe('SortableList by keys', () => {
           .join(' | '),
       });
       expect(Math.min(...rounds.map((r) => r.p50))).toBeLessThanOrEqual(50);
+      expect(Math.min(...rounds.map((r) => r.p95))).toBeLessThanOrEqual(100);
     },
   );
 });
