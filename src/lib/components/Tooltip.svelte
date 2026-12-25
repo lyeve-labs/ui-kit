@@ -130,6 +130,22 @@
     return () => window.removeEventListener('scroll', close, { capture: true });
   });
 
+  // SC 1.4.13 requires content shown on hover or focus to be dismissible
+  // without moving the pointer or the focus, and a hint shown by hover sits
+  // wherever the pointer rests, away from the focus. The window hears Escape
+  // before any control or open dialog does, so the first press closes the
+  // hint alone and the next one reaches what lies under it.
+  $effect(() => {
+    if (!visible) return;
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      visible = false;
+    };
+    window.addEventListener('keydown', dismiss, { capture: true });
+    return () => window.removeEventListener('keydown', dismiss, { capture: true });
+  });
+
   /**
    * `role="tooltip"` on its own is inert: assistive technology reads a tooltip
    * only because the element it describes points at it. The trigger arrives as
@@ -146,15 +162,6 @@
     trigger.setAttribute('aria-describedby', id);
     return () => trigger.removeAttribute('aria-describedby');
   });
-
-  function onkeydown(e: KeyboardEvent) {
-    // SC 1.4.13 requires content shown on hover or focus to be dismissible
-    // without moving the pointer or the focus.
-    if (e.key === 'Escape' && visible) {
-      e.stopPropagation();
-      visible = false;
-    }
-  }
 </script>
 
 <!-- The wrapper's own display matches with no specificity, so a display class
@@ -162,6 +169,12 @@
 <!-- focusin and focusout, not focus and blur. focus and blur do not bubble, so
      bound to this wrapper they never fired for the trigger inside it and the
      tooltip was unreachable by keyboard. -->
+<!-- A press on the trigger closes the hint, by pointer, key or tap. What the
+     press opens sits under the hint, which would take its first Escape, and
+     a pointer resting on the trigger never leaves to close it. A tap fires
+     its mouse events after its pointerdown, so the click closes the hint a
+     tap shows. Both listen in capture, so a trigger that stops the event
+     still closes its hint. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <span
   bind:this={wrapper}
@@ -170,16 +183,19 @@
   onmouseleave={() => (visible = false)}
   onfocusin={showOnFocus}
   onfocusout={() => (visible = false)}
-  {onkeydown}
+  onpointerdowncapture={() => (visible = false)}
+  onclickcapture={() => (visible = false)}
 >
   {@render children()}
   <!-- Always rendered, and shut with visibility rather than removed:
        aria-describedby resolves the text of a hidden element, so the trigger
-       keeps a stable target. Visibility is one of the properties Tailwind's
-       `transition` moves, discretely, so the hint fades and settles on the way
-       in and is invisible only once it has faded out. Left hoverable rather
-       than pointer-events-none, so moving onto it does not dismiss it, which
-       SC 1.4.13 also requires. -->
+       keeps a stable target. Visibility moves with the opacity and the scale,
+       discretely, so the hint fades and settles on the way in and is invisible
+       only once it has faded out. The translate does not move: a hint that
+       flips to the far side slid across its trigger and caught the press
+       aimed at it. A shown hint takes the pointer, so moving onto it does not
+       dismiss it, which SC 1.4.13 also requires. A hint fading out takes
+       none, so a press lands on what it covers. -->
   <span
     {id}
     role={describe ? 'tooltip' : undefined}
@@ -187,9 +203,9 @@
     style="top: {anchor.top}px; left: {anchor.left}px"
     class="fixed {pos[side ?? position]} z-tooltip w-max max-w-[min(16rem,calc(100vw-2rem))]
       rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs text-fg shadow-popover inset-shadow-highlight
-      transition {visible
+      transition-[opacity,scale,visibility] {visible
       ? 'duration-base ease-enter'
-      : 'invisible scale-[0.96] opacity-0 duration-fast ease-exit'}"
+      : 'pointer-events-none invisible scale-[0.96] opacity-0 duration-fast ease-exit'}"
   >
     {text}
   </span>

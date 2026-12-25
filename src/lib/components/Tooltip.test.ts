@@ -96,6 +96,52 @@ describe('Tooltip', () => {
     await fireEvent.keyDown(wrap, { key: 'Escape' });
     expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
   });
+
+  it('dismisses on Escape while focus sits on a control outside it', async () => {
+    // A hint shown by hover has to close without moving the pointer or the
+    // focus, wherever the focus is, and only that first Escape is taken.
+    const { container, getByRole } = render(Tooltip, {
+      props: { text: 'More info', children: trigger },
+    });
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    try {
+      const heard: string[] = [];
+      elsewhere.addEventListener('keydown', (e) => heard.push(e.key));
+      elsewhere.focus();
+      await fireEvent.mouseEnter(container.firstElementChild as HTMLElement);
+      expect(getByRole('tooltip').classList.contains('invisible')).toBe(false);
+      await fireEvent.keyDown(elsewhere, { key: 'Escape' });
+      expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
+      expect(heard).toEqual([]);
+      await fireEvent.keyDown(elsewhere, { key: 'Escape' });
+      expect(heard).toEqual(['Escape']);
+    } finally {
+      elsewhere.remove();
+    }
+  });
+
+  it('closes when its trigger is pressed, even by a trigger that stops the event', async () => {
+    // What the press opens sits under the hint, and the hint would take its
+    // first Escape. A key or a tap reaches the trigger as a click.
+    const { container, getByRole } = render(Tooltip, {
+      props: { text: 'More info', children: trigger },
+    });
+    const wrapper = container.firstElementChild as HTMLElement;
+    const button = getByRole('button');
+    const shut = () => getByRole('tooltip', { hidden: true }).classList.contains('invisible');
+    button.addEventListener('pointerdown', (e) => e.stopPropagation());
+    button.addEventListener('click', (e) => e.stopPropagation());
+
+    await fireEvent.mouseEnter(wrapper);
+    expect(shut()).toBe(false);
+    await fireEvent.pointerDown(button);
+    expect(shut()).toBe(true);
+
+    await fireEvent.mouseEnter(wrapper);
+    expect(shut()).toBe(false);
+    await fireEvent.click(button);
+    expect(shut()).toBe(true);
+  });
 });
 
 describe('Tooltip describe', () => {
