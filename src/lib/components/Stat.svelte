@@ -40,12 +40,14 @@
      */
     tone?: StatusTone;
     /**
-     * Tabular figures for a value that changes.
+     * The monospaced family, for a value read character by character, such
+     * as an id.
      *
-     * A proportional 1 is narrower than a proportional 0, so a counter that
-     * ticks changes width on nearly every update and shoves whatever sits
-     * beside it sideways. The mono family and tabular figures together hold
-     * every digit on the same advance.
+     * Every value already draws in tabular figures. A proportional 1 is
+     * narrower than a proportional 0, so a counter that ticks would change
+     * width on nearly every update and shove whatever sits beside it
+     * sideways. The body family keeps a figure's separators where a reader
+     * expects them, which the mono comma does not.
      */
     mono?: boolean;
     class?: string;
@@ -72,8 +74,8 @@
   };
 
   const values: Record<Size, string> = {
-    sm: 'mt-1 text-lg font-semibold tracking-tight',
-    md: 'mt-2 text-2xl font-bold tracking-tight',
+    sm: 'mt-1 text-lg font-semibold tracking-tight tabular-nums',
+    md: 'mt-2 text-2xl font-bold tracking-tight tabular-nums',
   };
 
   const valueColor = $derived(tones[tone ?? 'neutral']);
@@ -88,7 +90,7 @@
      rounded corners into a slanted cut, and no other card wears one. -->
 <div class="{CARD_SURFACE} {CARD_PAD[size]} {klass}">
   <p class="text-xs font-medium uppercase tracking-wide text-faint">{label}</p>
-  <p class="{values[size]} {valueColor} {mono ? 'font-mono tabular-nums' : ''}">{value}</p>
+  <p class="{values[size]} {valueColor} {mono ? 'font-mono' : ''}">{value}</p>
   <div class="mt-1 flex items-center gap-2">
     {#if trend && change}
       {@const Icon = trendIcon[trend]}

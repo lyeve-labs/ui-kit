@@ -112,18 +112,18 @@ describe('Stat', () => {
     expect(getByText('9').className).not.toContain('text-brand');
   });
 
-  it('holds a ticking value on one advance with the mono family and tabular figures', () => {
+  it('holds a ticking value on one advance with tabular figures and the mono family', () => {
     // A proportional 1 is narrower than a proportional 0, so a counter shoves
-    // its neighbors sideways on nearly every update. Both utilities are needed:
-    // the family alone still leaves the digits proportional in some faces.
+    // its neighbors sideways on nearly every update. The family alone still
+    // leaves the digits proportional in some faces, so the figures stay set.
     const { getByText } = render(Stat, { props: { label: 'Requests', value: 1011, mono: true } });
     expect(getByText('1011').className).toContain('font-mono');
     expect(getByText('1011').className).toContain('tabular-nums');
   });
 
-  it('leaves the value in the body face when mono is not asked for', () => {
+  it('holds a ticking value on one advance in the body face when mono is not asked for', () => {
     const { getByText } = render(Stat, { props: { label: 'Requests', value: 1011 } });
     expect(getByText('1011').className).not.toContain('font-mono');
-    expect(getByText('1011').className).not.toContain('tabular-nums');
+    expect(getByText('1011').className).toContain('tabular-nums');
   });
 });
