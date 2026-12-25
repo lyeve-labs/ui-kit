@@ -391,9 +391,12 @@ describe('CopyButton title', () => {
     });
     const tip = tooltip(container) as HTMLElement;
     expect(tip.className).toContain('invisible');
-    await fireEvent.focusIn(getByRole('button'));
+    await fireEvent.keyDown(document.body, { key: 'Tab' });
+    getByRole('button').focus();
+    await tick();
     expect(tip.className).not.toContain('invisible');
-    await fireEvent.focusOut(getByRole('button'));
+    getByRole('button').blur();
+    await tick();
     expect(tip.className).toContain('invisible');
     await fireEvent.mouseEnter(tip.parentElement as HTMLElement);
     expect(tip.className).not.toContain('invisible');
