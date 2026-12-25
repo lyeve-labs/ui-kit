@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.74.1] - 2026-12-25
+
+### Fixed
+
+- `Table` with `actions` pins its last column in an app that uses the kit. Six of the column's classes were joined from a shared prefix in a script, so an app's Tailwind build, which reads the kit's files as text, never found them: the column stayed in the flow and scrolled off a narrow screen. Each class is written whole now, and the kit's tests refuse a class an app's build would not find.
+- A `Tabs` count groups its digits, so a tab reads 12,345 where it read 12345, as every other count in the kit does.
+
 ## [0.74.0] - 2026-12-24
 
 ### Added
