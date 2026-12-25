@@ -131,7 +131,7 @@
    */
   const variants: Record<Variant, string> = {
     primary:
-      'bg-brand bg-lift bg-origin-border text-ink border border-transparent not-disabled:not-aria-disabled:hover:bg-brand-light ' +
+      'bg-brand bg-lift bg-origin-border text-ink border border-transparent not-disabled:not-aria-disabled:hover:bg-[color-mix(in_oklab,var(--color-brand-light),white_var(--brand-hover-white))] ' +
       `not-disabled:not-aria-disabled:active:bg-brand-deep inset-shadow-bevel shadow-raised ${FILLED_EDGE}`,
     violet: `bg-violet text-ink not-disabled:not-aria-disabled:hover:brightness-110 not-disabled:not-aria-disabled:active:brightness-90 border border-transparent inset-shadow-bevel shadow-raised ${FILLED_EDGE}`,
     secondary:
