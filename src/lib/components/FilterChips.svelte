@@ -49,8 +49,12 @@
     options: FilterChip<T>[];
     /** Names the group for assistive technology. The chips name themselves. */
     label: string;
-    /** Read after the count, so "3" is heard as "3 on sale". */
-    countLabel?: string;
+    /**
+     * Read after the count, so "3" is heard as "3 on sale". A function takes
+     * the count and returns the word for it, so one item reads "1 preset"
+     * rather than "1 presets".
+     */
+    countLabel?: string | ((count: number) => string);
     /**
      * The group's id. The hint and the error take theirs from it. Left unset,
      * the group carries no id and the messages take a generated one.
@@ -219,8 +223,9 @@
   {/if}
   {chip.label}
   {#if chip.count !== undefined}
+    {@const read = typeof countLabel === 'function' ? countLabel(chip.count) : countLabel}
     <span class="font-mono text-xs text-faint">
-      {chip.count}{#if countLabel}<span class="sr-only"> {countLabel}</span>{/if}
+      {chip.count}{#if read}<span class="sr-only"> {read}</span>{/if}
     </span>
   {/if}
 {/snippet}
