@@ -65,9 +65,13 @@
          stay in place. role="group" is not the hook: Select marks its own
          option groups with it and DateTimePicker marks the control that opens
          a calendar. The control is positioned, so a hidden element inside it
-         scrolls with it rather than lengthening the page's scroll range. -->
+         scrolls with it rather than lengthening the page's scroll range.
+
+         An app may guard every filter behind a role check, so for some
+         readers the snippet draws nothing. A wrapper with no element in it
+         is hidden, or on a phone it takes an empty row and the row gap. -->
     <div
-      class="{SLOT} flex max-w-full flex-wrap items-end gap-2 md:ms-auto [&_[role=radiogroup]]:relative [&_[role=radiogroup]]:max-w-full [&_[role=radiogroup]]:overflow-x-auto [&_[role=radiogroup]]:whitespace-nowrap"
+      class="{SLOT} flex max-w-full flex-wrap items-end gap-2 md:ms-auto [&_[role=radiogroup]]:relative [&_[role=radiogroup]]:max-w-full [&_[role=radiogroup]]:overflow-x-auto [&_[role=radiogroup]]:whitespace-nowrap [&:not(:has(*))]:hidden"
       data-slot="filters"
     >
       {@render filters()}

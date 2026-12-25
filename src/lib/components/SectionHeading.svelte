@@ -41,9 +41,17 @@
   <!-- Wraps as PageHeader's slot does: beside the heading while it fits,
        under it at the end edge when not, and inside itself when wider than
        the row. Five filter chips in this slot ran 212px past a phone's edge
-       while it was `shrink-0`. -->
+       while it was `shrink-0`.
+
+       An app often guards every control in the snippet behind a role check,
+       so for some readers it draws nothing, and the empty wrapper wrapped
+       under a long heading and added the row gap. A wrapper with no element
+       in it is hidden. It reads element children rather than :empty, because
+       two checks side by side leave a white space text node between them. -->
   {#if actions}
-    <div class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+    <div
+      class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2 [&:not(:has(*))]:hidden"
+    >
       {@render actions()}
     </div>
   {/if}
