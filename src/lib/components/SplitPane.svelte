@@ -403,13 +403,17 @@
       {:else}
         <SectionHeading level={2} variant="eyebrow" actions={meta}>{label}</SectionHeading>
       {/if}
+      <!-- The lock names itself on hover and focus, as an icon-only button does,
+           or a padlock with no word reads as a lock on the pane's content. The
+           fold controls stay silent: a fold moves focus to the control that
+           undoes it, and a hint shown on that focus would stand over the pane
+           after every fold. -->
       <div bind:this={controls} class="hidden items-center {at.flex}">
         <Button
           variant="ghost"
           size="sm"
           aria-label={locked ? `Unlock ${label} width` : `Lock ${label} width`}
           aria-pressed={locked}
-          hint={false}
           onclick={toggleLock}
         >
           {#if locked}<Lock size={14} />{:else}<LockOpen size={14} />{/if}
