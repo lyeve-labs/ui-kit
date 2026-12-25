@@ -208,24 +208,51 @@ test.describe('Board by keys', () => {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 
-  test('moves a card out of a column of 500 within 100 ms', async ({ mount, page }) => {
-    const story = await mount(BoardStory, { props: { count: 500, wait: true } });
-    await handle(story, 'Spring sale').focus();
-    const ms = await page.evaluate(async () => {
-      const target = document.querySelectorAll('[data-board-column] ul')[1];
-      const moved = new Promise<void>((resolve) => {
-        new MutationObserver(() => resolve()).observe(target, { childList: true });
+  test(
+    'moves a card out of a column of 500 within 100 ms',
+    { tag: '@timing' },
+    async ({ mount, page }) => {
+      test.setTimeout(60_000);
+      const story = await mount(BoardStory, { props: { count: 500, wait: true } });
+      const answer = story.getByRole('button', { name: 'Answer' });
+      const order = story.getByTestId('order');
+      const start = await order.textContent();
+      // One move is one sample, and a host that stalls the page once stretches
+      // it past any budget. The card goes across and back nine times, the
+      // first move warms up the code a move runs and is not counted, and the
+      // budget holds the median of the other eight.
+      const times: number[] = [];
+      for (let i = 0; i < 9; i++) {
+        await handle(story, 'Spring sale').focus();
+        const ms = await page.evaluate(async () => {
+          const target = document.querySelectorAll('[data-board-column] ul')[1];
+          const moved = new Promise<void>((resolve) => {
+            new MutationObserver(() => resolve()).observe(target, { childList: true });
+          });
+          const start = performance.now();
+          document.activeElement!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }),
+          );
+          await moved;
+          return performance.now() - start;
+        });
+        if (i > 0) times.push(ms);
+        await answer.click();
+        await expect(order).toContainText('In review: Spring sale');
+        await handle(story, 'Spring sale').focus();
+        await page.keyboard.press('Alt+ArrowLeft');
+        await answer.click();
+        await expect(order).toHaveText(start!);
+      }
+      const sorted = times.slice().sort((a, b) => a - b);
+      const median = (sorted[3] + sorted[4]) / 2;
+      test.info().annotations.push({
+        type: 'move-ms',
+        description: `median ${median.toFixed(1)}, max ${sorted[7].toFixed(1)}`,
       });
-      const start = performance.now();
-      document.activeElement!.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }),
-      );
-      await moved;
-      return performance.now() - start;
-    });
-    test.info().annotations.push({ type: 'move-ms', description: ms.toFixed(1) });
-    expect(ms).toBeLessThanOrEqual(100);
-  });
+      expect(median).toBeLessThanOrEqual(100);
+    },
+  );
 });
 
 test.describe('Board by touch', () => {
