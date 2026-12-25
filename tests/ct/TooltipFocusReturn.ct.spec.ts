@@ -117,3 +117,51 @@ test('closes a menu opened by a click that takes no focus on one Escape', async 
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
 });
+
+test('takes no press while it fades out over the menu its trigger opened', async ({
+  mount,
+  page,
+}) => {
+  await mount(TooltipFocusReturnStory, {});
+  await styleWithKit(page, 'dark', SOURCES);
+  await page.getByRole('button', { name: 'Sort' }).hover();
+  await expect(page.getByText('Sort', { exact: true })).toBeVisible();
+
+  // The hint flips below its trigger, where the menu opens. Read the point
+  // under the hint's center as the press opens the menu, before a frame
+  // passes, so the hint has only begun to fade.
+  const under = await page.evaluate(async () => {
+    const trigger = document.querySelector<HTMLElement>('[aria-label="Sort"]')!;
+    const hint = [...trigger.parentElement!.children].find(
+      (n) => n !== trigger && n.textContent?.trim() === 'Sort',
+    )!;
+    const r = hint.getBoundingClientRect();
+    trigger.click();
+    await Promise.resolve();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (at && hint.contains(at)) return 'hint';
+    return at?.closest('[role="menuitem"]')?.textContent?.trim() ?? at?.tagName;
+  });
+  expect(under).toBe('Newest first');
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  // The trigger sits near the top of the window, so its hint flips below it.
+  // A tap shows the hint through the mouse events that follow the touch, and
+  // its press lands wherever the box is at that moment.
+  test('opens the menu on a tap and leaves no hint over it', async ({ mount, page }) => {
+    await mount(TooltipFocusReturnStory, {});
+    await styleWithKit(page, 'dark', SOURCES);
+    await pressWithoutFocus(page);
+    const trigger = page.getByRole('button', { name: 'Sort' });
+    const box = (await trigger.boundingBox())!;
+
+    await trigger.tap({ position: { x: box.width / 2, y: box.height - 6 } });
+    await expect(page.getByRole('menu')).toBeVisible();
+    await expect(page.getByText('Sort', { exact: true })).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
+  });
+});

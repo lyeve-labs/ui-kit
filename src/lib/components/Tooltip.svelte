@@ -189,11 +189,13 @@
   {@render children()}
   <!-- Always rendered, and shut with visibility rather than removed:
        aria-describedby resolves the text of a hidden element, so the trigger
-       keeps a stable target. Visibility is one of the properties Tailwind's
-       `transition` moves, discretely, so the hint fades and settles on the way
-       in and is invisible only once it has faded out. Left hoverable rather
-       than pointer-events-none, so moving onto it does not dismiss it, which
-       SC 1.4.13 also requires. -->
+       keeps a stable target. Visibility moves with the opacity and the scale,
+       discretely, so the hint fades and settles on the way in and is invisible
+       only once it has faded out. The translate does not move: a hint that
+       flips to the far side slid across its trigger and caught the press
+       aimed at it. A shown hint takes the pointer, so moving onto it does not
+       dismiss it, which SC 1.4.13 also requires. A hint fading out takes
+       none, so a press lands on what it covers. -->
   <span
     {id}
     role={describe ? 'tooltip' : undefined}
@@ -201,9 +203,9 @@
     style="top: {anchor.top}px; left: {anchor.left}px"
     class="fixed {pos[side ?? position]} z-tooltip w-max max-w-[min(16rem,calc(100vw-2rem))]
       rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs text-fg shadow-popover inset-shadow-highlight
-      transition {visible
+      transition-[opacity,scale,visibility] {visible
       ? 'duration-base ease-enter'
-      : 'invisible scale-[0.96] opacity-0 duration-fast ease-exit'}"
+      : 'pointer-events-none invisible scale-[0.96] opacity-0 duration-fast ease-exit'}"
   >
     {text}
   </span>
