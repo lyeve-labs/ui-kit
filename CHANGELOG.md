@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The first paint draws in local fallback faces sized to Inter, so text and table columns stay nearly where they were when Inter finishes loading. The sans stack names them right after Inter, from Arial or Liberation Sans with the same widths: the regular font up to weight 500 and the bold font from 600, each within 0.6% of Inter's width on interface text. Nothing extra is downloaded. A console list that shifted by about 0.1 at desktop width now shifts by 0.003.
+- The first paint draws in local fallback faces sized to Inter, so text and table columns stay nearly where they were when Inter finishes loading. The sans stack names them right after Inter: Arial, or Liberation Sans with the same widths, in its regular font up to weight 500 and its bold font from 600. Nothing extra is downloaded. A console list that shifted by about 0.1 at desktop width now shifts by 0.003.
 - `Stat` draws every value in tabular figures at both sizes, so a figure that refreshes keeps its width. `mono` now only switches to the monospaced family, for a value read character by character such as an id.
 - `PageHeader` hides its actions slot when the snippet draws no element, so a reader whose role hides every action no longer gets an empty row under the title on a phone.
 
