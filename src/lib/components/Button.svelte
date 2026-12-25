@@ -160,6 +160,20 @@
   };
 
   const spinnerSize = $derived(size === 'lg' ? 16 : 14);
+
+  /*
+   * The display classes in the app's class, bare or under a variant. A
+   * button with a hint sits in the Tooltip's wrapper, which takes them too,
+   * or a hidden button leaves an empty box and the row's gap beside it.
+   */
+  const DISPLAY =
+    /^(?:.*:)?!?(?:hidden|block|inline|inline-block|inline-flex|inline-grid|flex|grid|contents|flow-root|table|list-item)!?$/;
+  const display = $derived(
+    klass
+      .split(/\s+/)
+      .filter((name) => DISPLAY.test(name))
+      .join(' '),
+  );
   /*
    * whitespace-nowrap: a label never breaks inside itself. Under a Table's
    * `overflow-wrap: anywhere` a two-word ghost button in a flex row rendered
@@ -174,13 +188,18 @@
    * A mouse sees 34px, 38px and 46px by size, md level with the 38px
    * control height, and an icon-only button its icon plus 16px.
    *
+   * The Button's own display matches with no specificity, so a display class
+   * the app passes wins at every width. Both rules sit in the utilities
+   * layer, where the sheet's order decides a tie, and hidden sorts before
+   * inline-flex: a toolbar button an app hid below md drew there anyway.
+   *
    * aria-disabled: a loading button stays enabled and is marked this way, so
    * it draws the way a disabled one does. In forced colors the browser draws
    * a natively disabled button in GrayText and does nothing for
    * aria-disabled, so the label and the border take GrayText here.
    */
   const cls = $derived(
-    `inline-flex items-center justify-center font-medium whitespace-nowrap ` +
+    `[:where(&)]:inline-flex items-center justify-center font-medium whitespace-nowrap ` +
       `transition-colors ` +
       `disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:opacity-50 ` +
       `aria-disabled:cursor-not-allowed forced-colors:aria-disabled:text-[color:GrayText] ` +
@@ -287,9 +306,10 @@
 
 <!-- The hint repeats the name, so it does not describe the control a second
      time. The aria-label already announces it. The wrapper takes the full
-     width along with the button, or a full button would shrink to its text. -->
+     width along with the button, or a full button would shrink to its text,
+     and the display the app gave the button. -->
 {#if hintText}
-  <Tooltip text={hintText} describe={false} class={full ? 'w-full' : ''}>
+  <Tooltip text={hintText} describe={false} class="{full ? 'w-full' : ''} {display}">
     {@render control()}
   </Tooltip>
 {:else}
