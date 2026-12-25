@@ -106,7 +106,7 @@ test.describe('SplitPane', () => {
     await expect(pane.getByRole('separator', { name: 'Resize Layers' })).toBeVisible();
   });
 
-  test('names the width lock on hover, and leaves no hint standing after a fold', async ({
+  test('names the width lock on hover, and a fold control only when the keyboard lands on it', async ({
     mount,
     page,
   }) => {
@@ -119,13 +119,23 @@ test.describe('SplitPane', () => {
     await page.mouse.move(0, 0);
     await expect(hint).toBeHidden();
 
-    // Each fold moves focus to the control that undoes it, so a hint on
-    // either would open on that focus and stay after the click.
-    await pane.getByRole('button', { name: 'Collapse Layers' }).click();
-    await expect(pane.getByRole('button', { name: 'Expand Layers' })).toBeFocused();
-    await pane.getByRole('button', { name: 'Expand Layers' }).click();
-    await expect(pane.getByRole('button', { name: 'Collapse Layers' })).toBeFocused();
-    await expect(pane.getByText(/^(Collapse|Expand) Layers$/)).toHaveCount(0);
+    // Each fold moves focus to the control that undoes it. Focus after a click
+    // opens no hint, so none stays standing.
+    const collapse = pane.getByRole('button', { name: 'Collapse Layers' });
+    const expand = pane.getByRole('button', { name: 'Expand Layers' });
+    await collapse.click();
+    await expect(expand).toBeFocused();
+    await expect(pane.getByText('Expand Layers', { exact: true })).toBeHidden();
+    await expand.click();
+    await expect(collapse).toBeFocused();
+    await page.mouse.move(0, 0);
+    await expect(pane.getByText('Collapse Layers', { exact: true })).toBeHidden();
+
+    // From the keyboard the control the fold lands on names itself.
+    await tabTo(page, collapse);
+    await page.keyboard.press('Enter');
+    await expect(expand).toBeFocused();
+    await expect(pane.getByText('Expand Layers', { exact: true })).toBeVisible();
   });
 
   test('folds to a strip and opens again from it', async ({ mount }) => {
