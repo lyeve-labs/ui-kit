@@ -15,7 +15,9 @@
    * From `md` the search never narrows below 20rem. When the row cannot hold
    * that beside the filters and the actions, the filters wrap to a row of
    * their own, and the actions after them, both at the trailing edge, so the
-   * search stays a field a person can type in.
+   * search stays a field a person can type in. Without actions the filters
+   * start that row at the leading edge, under the search, because at the
+   * trailing edge they began mid-row under nothing.
    *
    * Whether the filters apply as they change or wait for a submit is the
    * host's choice. A host that submits wraps the toolbar in its form and puts
@@ -71,7 +73,9 @@
          readers the snippet draws nothing. A wrapper with no element in it
          is hidden, or on a phone it takes an empty row and the row gap. -->
     <div
-      class="{SLOT} flex max-w-full flex-wrap items-end gap-2 md:ms-auto [&_[role=radiogroup]]:relative [&_[role=radiogroup]]:max-w-full [&_[role=radiogroup]]:overflow-x-auto [&_[role=radiogroup]]:whitespace-nowrap [&:not(:has(*))]:hidden"
+      class="{SLOT} flex max-w-full flex-wrap items-end gap-2 {actions
+        ? 'md:ms-auto'
+        : ''} [&_[role=radiogroup]]:relative [&_[role=radiogroup]]:max-w-full [&_[role=radiogroup]]:overflow-x-auto [&_[role=radiogroup]]:whitespace-nowrap [&:not(:has(*))]:hidden"
       data-slot="filters"
     >
       {@render filters()}
