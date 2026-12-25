@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import Tooltip from './Tooltip.svelte';
 
@@ -46,11 +46,34 @@ describe('Tooltip', () => {
     const wrap = container.firstElementChild as HTMLElement;
     expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
 
-    await fireEvent.focusIn(wrap.querySelector('button') as HTMLElement);
+    const button = wrap.querySelector('button') as HTMLElement;
+    await fireEvent.keyDown(document.body, { key: 'Tab' });
+    button.focus();
+    await tick();
     expect(getByRole('tooltip').classList.contains('invisible')).toBe(false);
 
-    await fireEvent.focusOut(wrap.querySelector('button') as HTMLElement);
+    button.blur();
+    await tick();
     expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
+  });
+
+  it('stays shut on focus that follows a pointer press, and opens on focus that follows a key', async () => {
+    // After a click, focus often lands by code, as when a dialog hands it back
+    // to its opener, and a hint opened then stayed with the pointer elsewhere.
+    const { container, getByRole } = render(Tooltip, {
+      props: { text: 'More info', children: trigger },
+    });
+    const button = container.querySelector('button') as HTMLElement;
+    await fireEvent.pointerDown(document.body);
+    button.focus();
+    await tick();
+    expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
+
+    button.blur();
+    await fireEvent.keyDown(document.body, { key: 'Tab' });
+    button.focus();
+    await tick();
+    expect(getByRole('tooltip').classList.contains('invisible')).toBe(false);
   });
 
   it('points the trigger at the tooltip so it is announced', () => {

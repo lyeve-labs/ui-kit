@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { afterPointer, listenForInput } from '../internal/last-input.js';
 
   type Position = 'top' | 'bottom' | 'left' | 'right';
 
@@ -108,6 +109,18 @@
     visible = true;
   }
 
+  /**
+   * Focus opens the hint unless the reader's last input was a pointer press.
+   * After a click, focus often lands by code: a dialog hands it back to its
+   * opener, and a pane's fold hands it to the control that undoes it. A hint
+   * opened then stayed open with the pointer somewhere else.
+   */
+  function showOnFocus() {
+    if (!afterPointer()) show();
+  }
+
+  $effect(() => listenForInput());
+
   // A fixed box does not follow a trigger that scrolls away from under it,
   // so a scroll anywhere closes the hint rather than leaving it stranded.
   $effect(() => {
@@ -155,7 +168,7 @@
   class="relative [:where(&)]:inline-flex {cls}"
   onmouseenter={show}
   onmouseleave={() => (visible = false)}
-  onfocusin={show}
+  onfocusin={showOnFocus}
   onfocusout={() => (visible = false)}
   {onkeydown}
 >
