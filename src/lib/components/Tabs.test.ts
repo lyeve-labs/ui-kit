@@ -31,6 +31,17 @@ describe('Tabs', () => {
     expect(getByText('3')).toBeTruthy();
   });
 
+  it('groups the digits of a count past 999', () => {
+    const { getByText } = render(Tabs, {
+      props: {
+        items: [{ id: 'log', label: 'Log', count: 12345 }],
+        active: 'log',
+        onchange: vi.fn(),
+      },
+    });
+    expect(getByText('12,345')).toBeTruthy();
+  });
+
   it('fires onchange with the tab id when clicked', async () => {
     const onchange = vi.fn();
     const { getByText } = render(Tabs, { props: { items, active: 'overview', onchange } });

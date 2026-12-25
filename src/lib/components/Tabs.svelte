@@ -1,5 +1,6 @@
 <script lang="ts">
   import { assertLinked, safeHref } from '../internal/href.js';
+  import { formatCount } from '../internal/number.js';
   import { createScrollFades } from '../internal/scroll-fades.svelte.js';
   import ScrollFades from '../internal/ScrollFades.svelte';
   import { TOUCH_GROW } from '../internal/touch.js';
@@ -351,7 +352,7 @@
         rounded-full text-xs font-semibold
         {active === tab.id ? 'bg-brand/10 text-brand' : 'bg-surface-2 text-faint'}"
     >
-      {tab.count}
+      {formatCount(tab.count)}
     </span>
   {/if}
 {/snippet}
