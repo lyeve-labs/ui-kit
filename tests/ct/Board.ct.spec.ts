@@ -262,12 +262,16 @@ test.describe('Board by touch', () => {
     mount,
     page,
   }) => {
-    await page.clock.install();
+    await page.clock.install({ time: 0 });
     const story = await mount(BoardStory, { props: {} });
     await styleWithKit(page, 'dark', SOURCES);
     const cdp = await page.context().newCDPSession(page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+    // The clock stands still from the moment the finger lands, so only runFor
+    // moves it. Without the pause it runs with the real clock, and on a busy host
+    // the hold ended before the check made 50 ms short of it.
+    await page.clock.pauseAt(60_000);
     await touch('touchStart', await middle(handle(story, 'Spring sale')));
     await page.clock.runFor(TOUCH_HOLD_MS - 50);
     await expect(lifted(story)).toHaveCount(0);

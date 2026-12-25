@@ -242,12 +242,16 @@ test.describe('SortableList by touch', () => {
     mount,
     page,
   }) => {
-    await page.clock.install();
+    await page.clock.install({ time: 0 });
     const story = await mount(SortableListStory, { props: {} });
     const touch = await fingers(page);
     const { x, y } = await handleAt(story, 'Hero');
     const target = await within(story, 3, 0.75);
     const hero = story.locator('li').first();
+    // The clock stands still from the moment the finger lands, so only runFor
+    // moves it. Without the pause it runs with the real clock, and on a busy host
+    // the hold ended before the check made 50 ms short of it.
+    await page.clock.pauseAt(60_000);
     await touch('touchStart', [{ x, y }]);
     await page.clock.runFor(TOUCH_HOLD_MS - 50);
     await expect(hero).not.toHaveAttribute('style', lifted);
@@ -260,10 +264,11 @@ test.describe('SortableList by touch', () => {
   });
 
   test('lifts nothing when the finger travels before the hold is up', async ({ mount, page }) => {
-    await page.clock.install();
+    await page.clock.install({ time: 0 });
     const story = await mount(SortableListStory, { props: {} });
     const touch = await fingers(page);
     const { x, y } = await handleAt(story, 'Hero');
+    await page.clock.pauseAt(60_000);
     await touch('touchStart', [{ x, y }]);
     await touch('touchMove', [{ x, y: y + 30 }]);
     await page.clock.runFor(TOUCH_HOLD_MS * 4);
@@ -273,12 +278,13 @@ test.describe('SortableList by touch', () => {
   });
 
   test('puts a lifted row back when a second finger lands', async ({ mount, page }) => {
-    await page.clock.install();
+    await page.clock.install({ time: 0 });
     const story = await mount(SortableListStory, { props: {} });
     const touch = await fingers(page);
     const { x, y } = await handleAt(story, 'Hero');
     const low = await within(story, 4, 0.75);
     const hero = story.locator('li').first();
+    await page.clock.pauseAt(60_000);
     await touch('touchStart', [{ x, y }]);
     await page.clock.runFor(TOUCH_HOLD_MS);
     await touch('touchMove', [{ x, y: low }]);
