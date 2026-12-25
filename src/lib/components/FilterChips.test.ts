@@ -26,6 +26,22 @@ describe('FilterChips', () => {
     expect(getAllByText('on sale', { exact: false, selector: '.sr-only' })).toHaveLength(3);
   });
 
+  it('reads one item in the singular when the label is given per count', () => {
+    const { getByRole } = render(FilterChips, {
+      props: {
+        label: 'Category',
+        options: [
+          { value: 'careers', label: 'Careers', count: 1 },
+          { value: 'shop', label: 'Shop', count: 3 },
+        ],
+        value: 'careers',
+        countLabel: (count: number) => (count === 1 ? 'preset' : 'presets'),
+      },
+    });
+    expect(getByRole('button', { name: 'Careers 1 preset' })).toBeTruthy();
+    expect(getByRole('button', { name: 'Shop 3 presets' })).toBeTruthy();
+  });
+
   it('keeps a long label on one line, so the row wraps between chips and never inside one', () => {
     const { getByRole } = render(FilterChips, {
       props: { label: 'Category', options, value: 'all' },

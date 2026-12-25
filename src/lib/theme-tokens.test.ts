@@ -106,6 +106,10 @@ const RESERVED = ['--font-size-'];
  * `--default-transition-*` values are what every `transition-*` utility falls
  * back to. Tailwind reads them, so nothing in the kit has to.
  *
+ * `--brand-hover-white` is the share of white the primary Button mixes into
+ * brand-light for its hover fill, read through var() in that Button class. It
+ * is a percentage, so no utility could take it.
+ *
  * The exemption is not free: `namesEveryVarOnlyToken` below fails a token
  * listed here that nothing actually reads, which is the check the listing turns
  * off, put back one layer up.
@@ -117,6 +121,7 @@ const VAR_ONLY: string[] = [
   '--duration-progress',
   '--default-transition-duration',
   '--default-transition-timing-function',
+  '--brand-hover-white',
 ];
 
 /** The body of the `@theme` block, with comments removed. */

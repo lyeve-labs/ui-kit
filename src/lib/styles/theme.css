@@ -99,6 +99,12 @@
   --color-brand: #00d4ff;
   --color-brand-light: #5fd9f4;
   --color-brand-deep: #0099c4;
+  /* The share of white in the primary button's hover fill. Mixed into
+   * brand-light at the button, so a palette set on part of a page keeps
+   * its own hue. brand-light alone moved the fill 1.07:1 from brand, where
+   * every other hover moves 1.13 to 1.18:1, and 15% moves it 1.16:1.
+   * Soft Light's hover already moves 1.18:1, so it mixes none. */
+  --brand-hover-white: 15%;
   /* #7c6aef reads 4.42:1 on surface and 3.98:1 inside its own bg-violet/10
    * badge, both under the 4.5:1 floor. #9587f2 clears every surface the kit
    * paints it on and the badge as well. */
@@ -650,6 +656,7 @@ html[data-theme='light'] {
    * 2.45:1 on the primary button's hover state. */
   --color-brand-light: #004f69;
   --color-brand-deep: #00455c;
+  --brand-hover-white: 0%;
   --color-violet: #5544da;
   --color-mark-ink: #0a0e14;
   --color-mark-foot: #9aa1ad;
@@ -723,6 +730,7 @@ html[data-theme='light'] {
     --color-brand: #005a77;
     --color-brand-light: #004f69;
     --color-brand-deep: #00455c;
+    --brand-hover-white: 0%;
     --color-violet: #5544da;
     --color-mark-ink: #0a0e14;
     --color-mark-foot: #9aa1ad;
@@ -783,6 +791,7 @@ html[data-theme='light'] {
   --color-brand: #00d4ff;
   --color-brand-light: #5fd9f4;
   --color-brand-deep: #0099c4;
+  --brand-hover-white: 15%;
   --color-violet: #9587f2;
   --color-mark-ink: #ffffff;
   --color-mark-foot: #9aa1ad;

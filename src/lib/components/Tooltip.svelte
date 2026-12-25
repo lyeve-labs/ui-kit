@@ -144,13 +144,15 @@
   }
 </script>
 
+<!-- The wrapper's own display matches with no specificity, so a display class
+     the caller passes wins at every width. -->
 <!-- focusin and focusout, not focus and blur. focus and blur do not bubble, so
      bound to this wrapper they never fired for the trigger inside it and the
      tooltip was unreachable by keyboard. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <span
   bind:this={wrapper}
-  class="relative inline-flex {cls}"
+  class="relative [:where(&)]:inline-flex {cls}"
   onmouseenter={show}
   onmouseleave={() => (visible = false)}
   onfocusin={show}
