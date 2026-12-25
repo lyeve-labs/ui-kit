@@ -35,6 +35,8 @@
   </div>
   <div><Button class="lg:hidden" hint={false} data-testid="lg-hidden">Rail</Button></div>
   <div><Button class="max-md:hidden" aria-label="Wide" data-testid="max-md-hidden">W</Button></div>
+  <div><Button class="*:hidden" aria-label="Save" data-testid="children-hidden">S</Button></div>
+  <div><Button class="[&>span]:hidden" aria-label="Save" data-testid="span-hidden">S</Button></div>
   {#each DISPLAYS as display (display)}
     <div><Button class={display} hint={false} data-testid="plain-{display}">Save</Button></div>
     <div><Button class={display} aria-label="Save" data-testid="hinted-{display}">S</Button></div>

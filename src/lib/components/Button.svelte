@@ -164,10 +164,12 @@
   /*
    * The display classes in the app's class, bare or under a variant. A
    * button with a hint sits in the Tooltip's wrapper, which takes them too,
-   * or a hidden button leaves an empty box and the row's gap beside it.
+   * or a hidden button leaves an empty box and the row's gap beside it. A
+   * variant with `&` or `*` aims at the button's children or its own state,
+   * which the wrapper does not share, so those stay on the button.
    */
   const DISPLAY =
-    /^(?:.*:)?!?(?:hidden|block|inline|inline-block|inline-flex|inline-grid|flex|grid|contents|flow-root|table|list-item)!?$/;
+    /^(?:[^&*]*:)?!?(?:hidden|block|inline|inline-block|inline-flex|inline-grid|flex|grid|contents|flow-root|table|list-item)!?$/;
   const display = $derived(
     klass
       .split(/\s+/)

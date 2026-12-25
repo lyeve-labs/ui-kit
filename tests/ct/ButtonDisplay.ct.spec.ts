@@ -58,6 +58,19 @@ for (const viewport of [
       await expect(story.getByTestId('hinted-hidden')).toBeHidden();
     });
 
+    test('a class aimed at the children stays on the Button', async ({ mount, page }) => {
+      const story = await mount(ButtonDisplayStory);
+      await styleWithKit(page, 'dark', SOURCES);
+      for (const id of ['children-hidden', 'span-hidden']) {
+        const button = story.getByTestId(id);
+        await expect(button, id).toBeVisible();
+        expect(
+          await button.evaluate((el) => getComputedStyle(el.parentElement!).display),
+          `${id} wrapper`,
+        ).not.toBe('none');
+      }
+    });
+
     for (const kind of ['plain', 'hinted']) {
       test(`a ${kind} toolbar button hidden below md takes no room there`, async ({
         mount,
