@@ -169,6 +169,12 @@
 <!-- focusin and focusout, not focus and blur. focus and blur do not bubble, so
      bound to this wrapper they never fired for the trigger inside it and the
      tooltip was unreachable by keyboard. -->
+<!-- A press on the trigger closes the hint, by pointer, key or tap. What the
+     press opens sits under the hint, which would take its first Escape, and
+     a pointer resting on the trigger never leaves to close it. A tap fires
+     its mouse events after its pointerdown, so the click closes the hint a
+     tap shows. Both listen in capture, so a trigger that stops the event
+     still closes its hint. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <span
   bind:this={wrapper}
@@ -177,6 +183,8 @@
   onmouseleave={() => (visible = false)}
   onfocusin={showOnFocus}
   onfocusout={() => (visible = false)}
+  onpointerdowncapture={() => (visible = false)}
+  onclickcapture={() => (visible = false)}
 >
   {@render children()}
   <!-- Always rendered, and shut with visibility rather than removed:

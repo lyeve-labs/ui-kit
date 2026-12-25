@@ -6,11 +6,12 @@
  * pointer press, so Escape names the opener and a click leaves it quiet.
  */
 import { test, expect } from '@playwright/experimental-ct-svelte';
+import type { Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import TooltipFocusReturnStory from './TooltipFocusReturnStory.svelte';
 import { styleWithKit } from './kit-css.js';
 
-const SOURCES = ['Tooltip', 'Button', 'Drawer'].map((name) =>
+const SOURCES = ['Tooltip', 'Button', 'Drawer', 'Dropdown'].map((name) =>
   fileURLToPath(new URL(`../../src/lib/components/${name}.svelte`, import.meta.url)),
 );
 
@@ -88,4 +89,31 @@ test('closes a hovered hint on the first Escape and its dialog on the second', a
   await expect(close).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(close).toHaveCount(0);
+});
+
+/** A click on macOS focuses no button. Canceling every mousedown makes Chromium do the same. */
+async function pressWithoutFocus(page: Page) {
+  await page.evaluate(() =>
+    document.addEventListener('mousedown', (e) => e.preventDefault(), { capture: true }),
+  );
+}
+
+test('closes a menu opened by a click that takes no focus on one Escape', async ({
+  mount,
+  page,
+}) => {
+  await mount(TooltipFocusReturnStory, {});
+  await styleWithKit(page, 'dark', SOURCES);
+  await pressWithoutFocus(page);
+  const trigger = page.getByRole('button', { name: 'Sort' });
+  const hint = page.getByText('Sort', { exact: true });
+  const menu = page.getByRole('menu');
+
+  await trigger.hover();
+  await expect(hint).toBeVisible();
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await expect(hint).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
 });
