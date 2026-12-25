@@ -300,9 +300,13 @@
    *  the tooltip described. skip-link is above everything: it is the
    *  first focusable thing in the document and nothing may cover it.
    *
-   *  No sticky rung is declared. Nothing in the kit is sticky or
-   *  fixed below the dropdown layer, and a token no rule reads is the
-   *  defect this scale was written to end.                           */
+   *  pinned is the one rung below the app's range, and it is not a
+   *  floating surface. A table's pinned actions cell is sticky, so
+   *  each one paints as a layer of its own in row order, and a later
+   *  row's cell covered a menu or a hint opened in an earlier one.
+   *  The cell in use rises one step over the cells after it, and stays
+   *  under a sticky header at the app's z-10 and every layer above.  */
+  --z-index-pinned: 1; /* a pinned table cell in use          */
   --z-index-dropdown: 100; /* a panel anchored to its trigger    */
   --z-index-overlay: 200; /* the scrim behind a drawer or modal */
   --z-index-drawer: 300; /* a panel docked to a viewport edge  */
