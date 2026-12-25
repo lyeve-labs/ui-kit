@@ -31,6 +31,24 @@
  */
 @source '../../../dist';
 
+/*
+ * Apps load Inter with font-display: swap, so the first paint draws in the
+ * next face of --font-sans. A face with other widths moves every line when
+ * Inter arrives, and a table moves its columns with them. This face is local
+ * Arial, or Liberation Sans with the same advance widths, scaled to Inter
+ * 400: size-adjust is Inter's average width over Arial's, both weighted by
+ * English letter frequency, and the overrides are Inter's ascent and descent
+ * (1984 and 494 of 2048 units) over that ratio.
+ */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('LiberationSans');
+  size-adjust: 107.12%;
+  ascent-override: 90.44%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+}
+
 /* Soft Dark, default palette */
 @theme {
   --color-ink: #0b1422;
@@ -336,8 +354,8 @@
 
   /* Typography, families */
   --font-sans:
-    'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    'Noto Sans', sans-serif;
+    'Inter', 'Inter Fallback', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
   --font-mono:
     'JetBrains Mono', ui-monospace, 'SF Mono', 'Cascadia Code', 'Fira Code', Menlo, Consolas,
     monospace;
