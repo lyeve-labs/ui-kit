@@ -68,3 +68,24 @@ test('leaves no hint after a click that takes no focus moves focus by code', asy
   await expect(target).toBeFocused();
   await expect(hint).toBeVisible();
 });
+
+test('closes a hovered hint on the first Escape and its dialog on the second', async ({
+  mount,
+  page,
+}) => {
+  await mount(TooltipFocusReturnStory, {});
+  await styleWithKit(page, 'dark', SOURCES);
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  // Focus on a control with no hint, so only the hovered one is showing.
+  const close = page.getByRole('button', { name: 'Close drawer' });
+  await close.focus();
+  const hint = page.getByText('More settings', { exact: true });
+
+  await page.getByRole('button', { name: 'More settings' }).hover();
+  await expect(hint).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(hint).toBeHidden();
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(close).toHaveCount(0);
+});

@@ -130,6 +130,22 @@
     return () => window.removeEventListener('scroll', close, { capture: true });
   });
 
+  // SC 1.4.13 requires content shown on hover or focus to be dismissible
+  // without moving the pointer or the focus, and a hint shown by hover sits
+  // wherever the pointer rests, away from the focus. The window hears Escape
+  // before any control or open dialog does, so the first press closes the
+  // hint alone and the next one reaches what lies under it.
+  $effect(() => {
+    if (!visible) return;
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      visible = false;
+    };
+    window.addEventListener('keydown', dismiss, { capture: true });
+    return () => window.removeEventListener('keydown', dismiss, { capture: true });
+  });
+
   /**
    * `role="tooltip"` on its own is inert: assistive technology reads a tooltip
    * only because the element it describes points at it. The trigger arrives as
@@ -146,15 +162,6 @@
     trigger.setAttribute('aria-describedby', id);
     return () => trigger.removeAttribute('aria-describedby');
   });
-
-  function onkeydown(e: KeyboardEvent) {
-    // SC 1.4.13 requires content shown on hover or focus to be dismissible
-    // without moving the pointer or the focus.
-    if (e.key === 'Escape' && visible) {
-      e.stopPropagation();
-      visible = false;
-    }
-  }
 </script>
 
 <!-- The wrapper's own display matches with no specificity, so a display class
@@ -170,7 +177,6 @@
   onmouseleave={() => (visible = false)}
   onfocusin={showOnFocus}
   onfocusout={() => (visible = false)}
-  {onkeydown}
 >
   {@render children()}
   <!-- Always rendered, and shut with visibility rather than removed:

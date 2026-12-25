@@ -96,6 +96,26 @@ describe('Tooltip', () => {
     await fireEvent.keyDown(wrap, { key: 'Escape' });
     expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
   });
+
+  it('dismisses on Escape while focus sits on a control outside it', async () => {
+    // A hint shown by hover has to close without moving the pointer or the
+    // focus, wherever the focus is, and only that first Escape is taken.
+    const { container, getByRole } = render(Tooltip, {
+      props: { text: 'More info', children: trigger },
+    });
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    const heard: string[] = [];
+    elsewhere.addEventListener('keydown', (e) => heard.push(e.key));
+    elsewhere.focus();
+    await fireEvent.mouseEnter(container.firstElementChild as HTMLElement);
+    expect(getByRole('tooltip').classList.contains('invisible')).toBe(false);
+    await fireEvent.keyDown(elsewhere, { key: 'Escape' });
+    expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
+    expect(heard).toEqual([]);
+    await fireEvent.keyDown(elsewhere, { key: 'Escape' });
+    expect(heard).toEqual(['Escape']);
+    elsewhere.remove();
+  });
 });
 
 describe('Tooltip describe', () => {

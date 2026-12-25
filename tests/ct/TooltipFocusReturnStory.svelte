@@ -24,4 +24,7 @@
 </div>
 <Drawer bind:open title="Settings" onclose={() => (open = false)}>
   <Button onclick={() => (open = false)}>Close drawer</Button>
+  <Button variant="ghost" size="icon" aria-label="More settings">
+    <Ellipsis size={16} />
+  </Button>
 </Drawer>
