@@ -1,5 +1,15 @@
+<script module lang="ts">
+  /**
+   * Closes the hint a pointer is crossing to, once another hint opens. The way
+   * to a hint can pass over a neighbor's trigger, and two hints on screen at
+   * once read as a fault.
+   */
+  let crossing: (() => void) | undefined;
+</script>
+
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { graceArea, inside, type Point } from '../internal/grace.js';
   import { afterPointer, listenForInput } from '../internal/last-input.js';
 
   type Position = 'top' | 'bottom' | 'left' | 'right';
@@ -104,9 +114,45 @@
     }
   }
 
+  /**
+   * The area the pointer may cross between the trigger and the box, set while
+   * it crosses. The box sits a gap away, so a pointer on its way to it leaves
+   * both for a moment, and the hint closed before the pointer got there.
+   */
+  let grace = $state.raw<Point[] | null>(null);
+
+  /**
+   * Whether the pointer was last over the box rather than the trigger. It is
+   * set in the capture phase: Svelte hands a bubbling pointer over to the root
+   * it mounted on, and a layer between that stops it would leave this stale.
+   */
+  let overBox = false;
+
+  function close() {
+    grace = null;
+    visible = false;
+  }
+
   function show() {
+    if (crossing !== close) crossing?.();
+    grace = null;
     place();
     visible = true;
+  }
+
+  // A pointer that left the window enters nothing and sends no more moves,
+  // so its hint closes at once rather than waiting for it to come back.
+  function leave(e: MouseEvent) {
+    const box = document.getElementById(id);
+    if (!visible || !wrapper || !box || !e.relatedTarget) return close();
+    grace = graceArea(
+      { x: e.clientX, y: e.clientY },
+      wrapper.getBoundingClientRect(),
+      box.getBoundingClientRect(),
+      side ?? position,
+      overBox ? 'hint' : 'trigger',
+    );
+    if (!grace) visible = false;
   }
 
   /**
@@ -120,6 +166,26 @@
   }
 
   $effect(() => listenForInput());
+
+  // While the pointer crosses, a move out of the area closes the hint and a
+  // move onto the trigger or the box ends the crossing. A press closes it, as
+  // a press on the trigger does.
+  $effect(() => {
+    const area = grace;
+    if (!area || !visible) return;
+    crossing = close;
+    const move = (e: PointerEvent) => {
+      if (wrapper?.contains(e.target as Node)) grace = null;
+      else if (!inside({ x: e.clientX, y: e.clientY }, area)) close();
+    };
+    document.addEventListener('pointermove', move, { capture: true, passive: true });
+    document.addEventListener('pointerdown', close, { capture: true, passive: true });
+    return () => {
+      if (crossing === close) crossing = undefined;
+      document.removeEventListener('pointermove', move, { capture: true });
+      document.removeEventListener('pointerdown', close, { capture: true });
+    };
+  });
 
   // A fixed box does not follow a trigger that scrolls away from under it,
   // so a scroll anywhere closes the hint rather than leaving it stranded.
@@ -180,7 +246,9 @@
   bind:this={wrapper}
   class="relative [:where(&)]:inline-flex {cls}"
   onmouseenter={show}
-  onmouseleave={() => (visible = false)}
+  onmouseleave={leave}
+  onpointerovercapture={(e) =>
+    (overBox = !!document.getElementById(id)?.contains(e.target as Node))}
   onfocusin={showOnFocus}
   onfocusout={() => (visible = false)}
   onpointerdowncapture={() => (visible = false)}
