@@ -34,18 +34,35 @@
 /*
  * Apps load Inter with font-display: swap, so the first paint draws in the
  * next face of --font-sans. A face with other widths moves every line when
- * Inter arrives, and a table moves its columns with them. This face is local
- * Arial, or Liberation Sans with the same advance widths, scaled to Inter
- * 400: size-adjust is Inter's average width over Arial's, both weighted by
- * English letter frequency, and the overrides are Inter's ascent and descent
- * (1984 and 494 of 2048 units) over that ratio.
+ * Inter arrives, and a table moves its columns with them. These faces are
+ * local Arial, or Liberation Sans with the same advance widths. Text up to
+ * 500 draws in the regular font and text from 600 in the bold one, because a
+ * bold the browser synthesizes keeps the regular widths and falls about 3%
+ * short of Inter Bold. Each size-adjust is Inter's width over the font's,
+ * measured on the text the consoles and the kit's docs show, and set midway
+ * between the two weights it covers, so 400 to 700 stay within 0.6% of
+ * Inter. The overrides are Inter's ascent and descent (1984 and 494 of 2048
+ * units) divided by the face's own size-adjust.
  */
 @font-face {
   font-family: 'Inter Fallback';
+  font-weight: 100 500;
   src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('LiberationSans');
-  size-adjust: 107.12%;
-  ascent-override: 90.44%;
-  descent-override: 22.52%;
+  size-adjust: 107.32%;
+  ascent-override: 90.27%;
+  descent-override: 22.48%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 600 900;
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'),
+    local('LiberationSans-Bold');
+  size-adjust: 101.62%;
+  ascent-override: 95.33%;
+  descent-override: 23.74%;
   line-gap-override: 0%;
 }
 

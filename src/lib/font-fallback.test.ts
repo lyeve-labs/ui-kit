@@ -32,6 +32,18 @@ function faces(family: string): { body: string; depth: number }[] {
   return found;
 }
 
+/** Whether a face's weight range, `normal` when it names none, holds a weight. */
+function covers(body: string, weight: number): boolean {
+  const range = /font-weight:([^;]+);/.exec(body)?.[1].trim() ?? '400';
+  const [lo, hi = lo] = range.split(/\s+/).map((w) => (w === 'normal' ? 400 : Number(w)));
+  return lo <= weight && weight <= hi;
+}
+
+/** A percentage descriptor of a face as a fraction. */
+function percent(body: string, prop: string): number {
+  return Number(new RegExp(`${prop}:\\s*([\\d.]+)%;`).exec(body)?.[1] ?? NaN) / 100;
+}
+
 describe('the sans stack falls back to a face sized like Inter', () => {
   it('names the fallback face right after Inter', () => {
     expect(sansStack().slice(0, 2)).toEqual(['Inter', 'Inter Fallback']);
@@ -64,6 +76,33 @@ describe('the sans stack falls back to a face sized like Inter', () => {
       ]) {
         expect(body).toMatch(new RegExp(`${prop}:\\s*\\d+(\\.\\d+)?%;`));
       }
+    }
+  });
+
+  // A face with no weight range is the only face for every weight, and the
+  // browser draws bold by thickening its regular strokes on regular advances,
+  // about 3% narrower than Inter Bold on real text.
+  it('covers regular and bold text with faces of their own', () => {
+    const declared = faces('Inter Fallback').map(({ body }) => body);
+    expect(declared.filter((body) => covers(body, 400))).toHaveLength(1);
+    expect(declared.filter((body) => covers(body, 700))).toHaveLength(1);
+  });
+
+  it('draws bold text from a bold local font', () => {
+    const bold = faces('Inter Fallback').find(({ body }) => covers(body, 700))?.body ?? '';
+    const sources = /src:([^;]+);/.exec(bold)?.[1].split(/,(?![^(]*\))/) ?? [];
+    expect(sources.length).toBeGreaterThan(0);
+    for (const s of sources) expect(s).toMatch(/Bold/);
+  });
+
+  // Each override is divided by its own face's size-adjust, so every face
+  // keeps Inter's line box: ascent 1984 and descent 494 of 2048 units.
+  it('keeps the line box of Inter in every face', () => {
+    for (const { body } of faces('Inter Fallback')) {
+      const size = percent(body, 'size-adjust');
+      expect(percent(body, 'ascent-override') * size).toBeCloseTo(1984 / 2048, 3);
+      expect(percent(body, 'descent-override') * size).toBeCloseTo(494 / 2048, 3);
+      expect(percent(body, 'line-gap-override')).toBe(0);
     }
   });
 });
