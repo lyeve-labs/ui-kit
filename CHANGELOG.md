@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.74.2] - 2026-12-25
+
+### Fixed
+
+- The first paint draws in a local fallback sized to Inter's metrics, so text and table columns stay nearly where they were when Inter finishes loading. A console list that shifted by 0.118 at desktop width now shifts by at most 0.009. The sans stack names Arial, or Liberation Sans with the same widths, right after Inter, and nothing extra is downloaded.
+- `Stat` draws every value in tabular figures at both sizes, so a figure that refreshes keeps its width. `mono` now only switches to the monospaced family, for a value read character by character such as an id.
+
 ## [0.74.1] - 2026-12-25
 
 ### Fixed
