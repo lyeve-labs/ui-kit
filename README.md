@@ -660,10 +660,16 @@ never submits anything, so the reader edits the text first.
 A click starts and stops a take, holding Ctrl+Shift+Space records for as long
 as the keys are down, and Escape cancels. Where `transcribe` is left out or
 rejects, the control uses the browser's own recognition, only when it runs on
-the reader's device and the language is already installed. A browser reports an
-installed language only to a site that has called `SpeechRecognition.install()`
-for it, and the control never downloads one. Until `transcribe` has worked
-once, the device listens along with the recording, so a refusal loses no words.
+the reader's device and the language is already installed. Until `transcribe`
+has worked once, the device listens along with the recording, so a refusal
+loses no words.
+
+A browser reports an installed language only to a site that has called
+`SpeechRecognition.install()` for it. When the device is the only way left to
+dictate and the browser can download the language, the control shows a button
+for that download. Nothing downloads until the reader presses it. A browser
+that cannot download a language never shows the button, and
+`offerDownload={false}` turns it off.
 
 The page has to be served over HTTPS, and its `Permissions-Policy` header has
 to allow `microphone=(self)`.

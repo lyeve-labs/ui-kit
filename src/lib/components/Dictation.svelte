@@ -1,12 +1,15 @@
 <script lang="ts">
+  import Download from '@lucide/svelte/icons/download';
   import Mic from '@lucide/svelte/icons/mic';
   import Square from '@lucide/svelte/icons/square';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import {
-    localRecognizer,
+    localSpeech,
     recognize,
     record,
     recordingType,
+    type LanguagePack,
+    type LocalSpeech,
     type Recognition,
     type Recording,
   } from '../internal/speech.js';
@@ -27,6 +30,12 @@
      * to a browser vendor's servers.
      */
     onDevice?: boolean;
+    /**
+     * Offers to download recognition for the language when the device is the
+     * only way left to dictate and does not have it yet. Nothing downloads
+     * until the reader presses the button for it.
+     */
+    offerDownload?: boolean;
     /** The BCP 47 tag recognition on the device listens for. Defaults to the document's `lang`. */
     language?: string;
     /** The longest take in seconds. At the cap the take stops and is transcribed. */
@@ -41,6 +50,7 @@
   let {
     transcribe = undefined,
     onDevice = true,
+    offerDownload = true,
     language = undefined,
     maxSeconds = 120,
     ontext,
@@ -60,6 +70,10 @@
   const NOT_TRANSCRIBED = 'Could not transcribe the recording. Try again.';
   const NO_SPEECH = 'No speech in the recording. Try again.';
   const HOLD_AGAIN = 'Microphone allowed. Hold Ctrl+Shift+Space again to dictate.';
+  const NEEDS_DOWNLOAD = 'Dictation needs a download in this browser.';
+  const RETRY_OR_DOWNLOAD =
+    'Could not transcribe the recording. Try again, or download dictation to this device.';
+  const DOWNLOADED = 'Download finished. You can dictate now.';
 
   /** One press to talk, from the key or click that starts it until its text or its failure. */
   interface Take {
@@ -76,11 +90,23 @@
     end: () => void;
   }
 
-  let status = $state<'idle' | 'listening' | 'transcribing' | 'failed' | 'dropped'>('idle');
-  /** The sentence a failed or dropped take ends on. */
+  /** How a take ended, with the download to offer when one would help. */
+  type Outcome =
+    | { text: string }
+    | { failure: string; pack?: LanguagePack }
+    | { notice: string; pack?: LanguagePack };
+
+  let status = $state<'idle' | 'listening' | 'transcribing' | 'downloading' | 'failed' | 'notice'>(
+    'idle',
+  );
+  /** The sentence beside the button while downloading, after a failure and in a notice. */
   let message = $state('');
   let elapsed = $state(0);
   let take: Take | undefined;
+
+  /** The download on offer, beside a notice or a failure. */
+  let pack = $state.raw<LanguagePack>();
+  let root = $state<HTMLElement>();
 
   /**
    * What the last take showed about `transcribe`. Until it has worked once,
@@ -115,6 +141,7 @@
     const ended = new Promise<void>((resolve) => (end = resolve));
     const mine: Take = { held, dropped: false, controller, end };
     take = mine;
+    withdraw();
     status = 'idle';
     elapsed = 0;
 
@@ -127,19 +154,43 @@
       ontext(outcome.text);
       return;
     }
-    if ('dropped' in outcome) {
-      message = HOLD_AGAIN;
-      status = 'dropped';
+    if (!('text' in outcome)) pack = outcome.pack;
+    if ('notice' in outcome) {
+      message = outcome.notice;
+      status = 'notice';
       return;
     }
     message = 'failure' in outcome ? outcome.failure : NO_SPEECH;
     status = 'failed';
   }
 
-  async function listen(
-    mine: Take,
-    ended: Promise<void>,
-  ): Promise<{ text: string } | { failure: string } | { dropped: true }> {
+  /** Takes the offer away, and hands its focus to the button that stays. */
+  function withdraw() {
+    const [dictate, offer] = root?.querySelectorAll('button') ?? [];
+    if (offer && offer === document.activeElement) dictate?.focus();
+    pack = undefined;
+  }
+
+  async function download() {
+    if (disabled || !pack) return;
+    const { name, install } = pack;
+    // First, because the browser wants the reader's press to be the one asking.
+    const installing = install().catch(() => false);
+    withdraw();
+    message = `Downloading dictation for ${name}`;
+    status = 'downloading';
+    if (await installing) {
+      // The app refused the take that led here, so the device answers the next one.
+      if (transcribe) transport = 'refused';
+      message = DOWNLOADED;
+      status = 'notice';
+    } else {
+      message = `Could not download dictation for ${name}. Try again.`;
+      status = 'failed';
+    }
+  }
+
+  async function listen(mine: Take, ended: Promise<void>): Promise<Outcome> {
     const { end } = mine;
     const { signal } = mine.controller;
     // Browsers hide the microphone from a page served without encryption.
@@ -148,14 +199,18 @@
     const send = transport === 'refused' ? undefined : transcribe;
     const mediaType = send && recordingType();
     const lang = language ?? (document.documentElement.lang || navigator.language);
-    const finding =
-      onDevice && transport !== 'works' ? localRecognizer(lang) : Promise.resolve(undefined);
-    if (!mediaType && !(await finding)) {
-      if (send) return { failure: NO_RECORDER };
-      if (transport !== 'refused') return { failure: UNAVAILABLE };
-      // The device stood in for a refusal and no longer can, so the next take asks the app.
-      transport = 'untried';
-      return { failure: NOT_STARTED };
+    const finding: Promise<LocalSpeech> =
+      onDevice && transport !== 'works' ? localSpeech(lang) : Promise.resolve({});
+    if (!mediaType) {
+      const found = await finding;
+      if (!found.Recognizer) {
+        // The device stood in for a refusal and no longer can, so the next take asks the app.
+        const stoodIn = transport === 'refused';
+        if (stoodIn) transport = 'untried';
+        if (offerDownload && found.pack) return { notice: NEEDS_DOWNLOAD, pack: found.pack };
+        if (send) return { failure: NO_RECORDER };
+        return { failure: stoodIn ? NOT_STARTED : UNAVAILABLE };
+      }
     }
     if (signal.aborted) return { text: '' };
 
@@ -172,7 +227,7 @@
     }
     if (mine.dropped) {
       release();
-      return { dropped: true };
+      return { notice: HOLD_AGAIN };
     }
 
     let recording: Recording | undefined;
@@ -189,7 +244,7 @@
       // Unplugging the microphone stops the recorder, which ends the take.
       void recording?.audio.then(end);
 
-      const joining = finding.then((Recognizer) => {
+      const joining = finding.then(({ Recognizer }) => {
         const [track] = stream.getAudioTracks();
         if (!Recognizer || track?.readyState !== 'live') return;
         device = recognize(Recognizer, lang, track);
@@ -226,7 +281,10 @@
       if (text === undefined) {
         // The device failed too, so the next take asks `transcribe` again.
         transport = 'untried';
-        return { failure: NOT_TRANSCRIBED };
+        const found = await finding;
+        return offerDownload && found.pack
+          ? { failure: RETRY_OR_DOWNLOAD, pack: found.pack }
+          : { failure: NOT_TRANSCRIBED };
       }
       if (text && recording) transport = 'refused';
       return { text };
@@ -244,7 +302,7 @@
 
   /** Starts a take, or takes up a dropped one while the browser's prompt is still open. */
   function start(held: boolean) {
-    if (disabled) return;
+    if (disabled || status === 'downloading') return;
     if (take?.dropped) Object.assign(take, { held, dropped: false });
     else if (!take) void begin(held);
   }
@@ -328,11 +386,13 @@
   The hint is always set, since a Button with no hint loses its Tooltip
   wrapper, and the swap would remount the button and drop its focus.
 -->
-<div class="relative flex flex-wrap items-center gap-2 {klass}">
+<div bind:this={root} class="relative flex flex-wrap items-center gap-2 {klass}">
   <Button
     size="sm"
     variant="secondary"
-    aria-disabled={status === 'transcribing' || (disabled && status !== 'listening')
+    aria-disabled={status === 'transcribing' ||
+    status === 'downloading' ||
+    (disabled && status !== 'listening')
       ? 'true'
       : undefined}
     aria-keyshortcuts="Control+Shift+Space"
@@ -353,21 +413,34 @@
       <Mic size={12} class="shrink-0 text-brand" />
       Listening {clock(elapsed)}{closing ? `, stops at ${clock(maxSeconds)}` : ''}
     </span>
-  {:else if status === 'transcribing'}
+  {:else if status === 'transcribing' || status === 'downloading'}
     <span class="inline-flex items-center gap-1.5 text-xs text-muted" aria-hidden="true">
       <Spinner size={12} />
-      Transcribing
+      {status === 'transcribing' ? 'Transcribing' : message}
     </span>
   {:else if status === 'failed'}
     <span class="inline-flex min-w-0 items-start gap-1.5 text-xs text-danger" aria-hidden="true">
       <TriangleAlert size={12} class="mt-0.5 shrink-0" />
       {message}
     </span>
-  {:else if status === 'dropped'}
+  {:else if status === 'notice'}
     <span class="inline-flex min-w-0 items-start gap-1.5 text-xs text-fg" aria-hidden="true">
       <Mic size={12} class="mt-0.5 shrink-0" />
       {message}
     </span>
+  {/if}
+
+  {#if pack}
+    <Button
+      size="sm"
+      variant="secondary"
+      class="max-w-full text-start whitespace-normal!"
+      aria-disabled={disabled ? 'true' : undefined}
+      onclick={download}
+    >
+      <Download size={14} class="shrink-0" aria-hidden="true" />
+      Download dictation for {pack.name}
+    </Button>
   {/if}
 
   <div class="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>

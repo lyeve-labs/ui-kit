@@ -577,12 +577,13 @@ describe('recognition on the device', () => {
   });
 
   it.each(['downloadable', 'downloading', 'unavailable'])(
-    'is not used while the language is %s',
+    'is not used, or offered, while the language is %s in a browser that installs none',
     async (status) => {
       FakeRecognizer.status = status;
       render(Dictation, { props: { ontext: () => {} } });
       await click();
       expect(live()).toBe('Dictation is not available in this browser.');
+      expect(screen.getAllByRole('button')).toHaveLength(1);
       expect(FakeRecognizer.made).toHaveLength(0);
       expect(getUserMedia).not.toHaveBeenCalled();
     },
@@ -693,6 +694,196 @@ describe('recognition on the device', () => {
     await key('keyDown', { key: 'Escape' });
     expect(FakeRecognizer.made[0]!.aborted).toBe(true);
     expect(ontext).not.toHaveBeenCalled();
+  });
+});
+
+describe('the download of recognition to the device', () => {
+  const NEEDED = 'Dictation needs a download in this browser.';
+  const REFUSED =
+    'Could not transcribe the recording. Try again, or download dictation to this device.';
+  let install: ReturnType<typeof vi.fn<(options: unknown) => Promise<boolean>>>;
+  let finish: (installed: boolean) => void;
+
+  const dictate = () => screen.getByRole('button', { name: /^(Dictate|Stop dictation)$/ });
+  const offer = () => screen.queryByRole('button', { name: /^Download/ });
+
+  async function press(target: Element) {
+    await fireEvent.click(target);
+    await settle();
+  }
+
+  beforeEach(() => {
+    install = vi.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    vi.stubGlobal(
+      'SpeechRecognition',
+      class extends FakeRecognizer {
+        static install = install;
+      },
+    );
+    FakeRecognizer.status = 'downloadable';
+  });
+
+  it('is offered by the name of the language, and starts only on a press', async () => {
+    render(Dictation, { props: { ontext: () => {}, language: 'de' } });
+    expect(offer()).toBeNull();
+    await press(dictate());
+    expect(live()).toBe(NEEDED);
+    expect(offer()!.textContent?.trim()).toBe('Download dictation for German');
+    expect(getUserMedia).not.toHaveBeenCalled();
+    await press(dictate());
+    await key('keyDown', CHORD);
+    await key('keyUp', CHORD);
+    expect(offer()).toBeTruthy();
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  it('installs the language once, and the next take uses the device', async () => {
+    const ontext = vi.fn();
+    render(Dictation, { props: { ontext } });
+    await press(dictate());
+    // The browser refuses an install that does not run inside the press itself.
+    offer()!.click();
+    expect(install).toHaveBeenCalledExactlyOnceWith({ langs: ['en-US'], processLocally: true });
+    await settle();
+    expect(live()).toBe('Downloading dictation for American English');
+    expect(screen.getAllByText('Downloading dictation for American English')).toHaveLength(2);
+    expect(offer()).toBeNull();
+    expect(dictate().getAttribute('aria-disabled')).toBe('true');
+
+    await press(dictate());
+    await key('keyDown', CHORD);
+    await key('keyUp', CHORD);
+    expect(getUserMedia).not.toHaveBeenCalled();
+
+    FakeRecognizer.status = 'available';
+    finish(true);
+    await settle();
+    expect(live()).toBe('Download finished. You can dictate now.');
+    expect(dictate().getAttribute('aria-disabled')).toBeNull();
+
+    await press(dictate());
+    expect(live()).toBe('Listening');
+    await press(dictate());
+    expect(ontext).toHaveBeenCalledExactlyOnceWith('from the device');
+    expect(install).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['the reader or the browser refuses', () => Promise.resolve(false)],
+    ['the install throws', () => Promise.reject(new DOMException('', 'NotAllowedError'))],
+  ])('ends in one sentence when %s, and can be asked for again', async (_, answer) => {
+    install.mockImplementation(answer);
+    render(Dictation, { props: { ontext: () => {} } });
+    await press(dictate());
+    await press(offer()!);
+    expect(live()).toBe('Could not download dictation for American English. Try again.');
+    expect(offer()).toBeNull();
+    await press(dictate());
+    expect(offer()).toBeTruthy();
+  });
+
+  it('is offered again while a download from before a reload is still running', async () => {
+    FakeRecognizer.status = 'downloading';
+    render(Dictation, { props: { ontext: () => {} } });
+    await press(dictate());
+    await press(offer()!);
+    expect(install).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the focus on the control when the offer goes', async () => {
+    render(Dictation, { props: { ontext: () => {} } });
+    await press(dictate());
+    offer()!.focus();
+    await press(offer()!);
+    expect(document.activeElement).toBe(dictate());
+    finish(false);
+    await settle();
+    expect(document.activeElement).toBe(dictate());
+
+    await press(dictate());
+    offer()!.focus();
+    await key('keyDown', CHORD, offer()!);
+    expect(document.activeElement).toBe(dictate());
+  });
+
+  it('leaves the focus alone when the reader is elsewhere', async () => {
+    render(Dictation, { props: { ontext: () => {} } });
+    const field = document.body.appendChild(document.createElement('input'));
+    await press(dictate());
+    field.focus();
+    await press(offer()!);
+    finish(true);
+    await settle();
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
+  it('is offered after the app refuses a take, which can also be tried again', async () => {
+    const transcribe = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('no'))
+      .mockResolvedValue('from the app');
+    const ontext = vi.fn();
+    render(Dictation, { props: { transcribe, ontext } });
+    await press(dictate());
+    expect(offer()).toBeNull();
+    await press(dictate());
+    expect(live()).toBe(REFUSED);
+    expect(offer()).toBeTruthy();
+    await press(dictate());
+    expect(offer()).toBeNull();
+    await press(dictate());
+    expect(ontext).toHaveBeenCalledExactlyOnceWith('from the app');
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  it('hands later takes to the device once it is downloaded after a refusal', async () => {
+    const transcribe = vi.fn(() => Promise.reject(new Error('no')));
+    const ontext = vi.fn();
+    render(Dictation, { props: { transcribe, ontext } });
+    await press(dictate());
+    await press(dictate());
+    await press(offer()!);
+    FakeRecognizer.status = 'available';
+    finish(true);
+    await settle();
+    await press(dictate());
+    await press(dictate());
+    expect(ontext).toHaveBeenCalledExactlyOnceWith('from the device');
+    expect(transcribe).toHaveBeenCalledOnce();
+  });
+
+  it('is offered where the browser cannot record for the app', async () => {
+    FakeRecorder.supported = [];
+    render(Dictation, { props: { transcribe: async () => 'x', ontext: () => {} } });
+    await press(dictate());
+    expect(live()).toBe(NEEDED);
+    expect(offer()).toBeTruthy();
+  });
+
+  it('is never offered with offerDownload off', async () => {
+    const { rerender } = render(Dictation, {
+      props: { ontext: () => {}, offerDownload: false },
+    });
+    await press(dictate());
+    expect(live()).toBe('Dictation is not available in this browser.');
+    expect(offer()).toBeNull();
+
+    await rerender({ transcribe: () => Promise.reject(new Error('no')) });
+    await press(dictate());
+    await press(dictate());
+    expect(live()).toBe('Could not transcribe the recording. Try again.');
+    expect(offer()).toBeNull();
+  });
+
+  it('does not start while the app has the control disabled', async () => {
+    const props = { ontext: () => {} };
+    const { rerender } = render(Dictation, { props });
+    await press(dictate());
+    await rerender({ ...props, disabled: true });
+    expect(offer()!.getAttribute('aria-disabled')).toBe('true');
+    await press(offer()!);
+    expect(install).not.toHaveBeenCalled();
   });
 });
 

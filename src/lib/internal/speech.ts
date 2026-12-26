@@ -54,25 +54,54 @@ interface Recognizer extends EventTarget {
 
 export interface RecognizerClass {
   new (): Recognizer;
-  available?(options: { langs: string[]; processLocally: boolean }): Promise<string>;
+  available?(options: LanguageOptions): Promise<string>;
+  install?(options: LanguageOptions): Promise<boolean>;
+}
+
+interface LanguageOptions {
+  langs: string[];
+  processLocally: boolean;
+}
+
+/** Recognition for one language that the browser can download to this device. */
+export interface LanguagePack {
+  /** The language in words, such as "American English". */
+  name: string;
+  /**
+   * Downloads it, and answers whether that worked. A browser refuses unless
+   * this runs inside the reader's own press, before anything is awaited.
+   */
+  install(): Promise<boolean>;
+}
+
+/** What this device offers for a language: a recognizer, a download that adds one, or neither. */
+export interface LocalSpeech {
+  Recognizer?: RecognizerClass;
+  pack?: LanguagePack;
 }
 
 /**
- * The browser's recognizer, only when it holds the language on this device.
- * A browser with no `available` sends speech to its vendor's servers, so it
- * counts as having none.
+ * The browser's own recognition, only where it runs on this device. A browser
+ * with no `available` sends speech to its vendor's servers, so it counts as
+ * having none.
  */
-export async function localRecognizer(language: string): Promise<RecognizerClass | undefined> {
+export async function localSpeech(language: string): Promise<LocalSpeech> {
   const scope = window as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
   const found = (scope.SpeechRecognition ?? scope.webkitSpeechRecognition) as
     RecognizerClass | undefined;
-  if (typeof found?.available !== 'function') return undefined;
+  if (typeof found?.available !== 'function') return {};
+  const options = { langs: [language], processLocally: true };
   try {
-    const status = await found.available({ langs: [language], processLocally: true });
-    return status === 'available' ? found : undefined;
+    const status = await found.available(options);
+    if (status === 'available') return { Recognizer: found };
+    // A download begun before the page was reloaded is joined by a second install.
+    const missing = status === 'downloadable' || status === 'downloading';
+    if (!missing || typeof found.install !== 'function') return {};
+    const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(language) ?? language;
+    return { pack: { name, install: async () => (await found.install?.(options)) === true } };
   } catch {
     // A language tag the browser cannot read.
-    return undefined;
+    return {};
   }
 }
 

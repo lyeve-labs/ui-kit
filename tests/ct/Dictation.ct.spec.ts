@@ -4,7 +4,7 @@
  */
 
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect } from '@playwright/experimental-ct-svelte';
+import { test, expect, type Page } from '@playwright/experimental-ct-svelte';
 import DictationStory from './DictationStory.svelte';
 import { styleWithKit } from './kit-css.js';
 
@@ -80,6 +80,77 @@ test('focus stays on the button when the app disables it as the take ends', asyn
   await expect(button).toBeFocused();
   await expect(button).toHaveAttribute('aria-disabled', 'true');
 });
+
+/** A browser that can download recognition. The test ends each download itself. */
+async function downloadable(page: Page) {
+  await page.evaluate(() => {
+    class Downloadable {
+      static available = async () => 'downloadable';
+      static install = () =>
+        new Promise((resolve) => {
+          // A browser refuses an install that no press by the reader stands behind.
+          if (!navigator.userActivation.isActive) resolve(false);
+          window.addEventListener('download-end', (e) => resolve((e as CustomEvent).detail), {
+            once: true,
+          });
+        });
+    }
+    Object.assign(window, { SpeechRecognition: Downloadable });
+  });
+  return (installed: boolean) =>
+    page.evaluate(
+      (detail) => window.dispatchEvent(new CustomEvent('download-end', { detail })),
+      installed,
+    );
+}
+
+test('a download asked for from the keyboard keeps the focus on the control', async ({
+  mount,
+  page,
+}) => {
+  await mount(DictationStory, { props: { device: true } });
+  const end = await downloadable(page);
+  const dictate = page.getByRole('button', { name: 'Dictate' });
+  await dictate.focus();
+  await page.keyboard.press('Enter');
+  const offer = page.getByRole('button', { name: 'Download dictation for English' });
+  await expect(offer).toBeVisible();
+  await expect(dictate).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(offer).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/^Downloading dictation/).first()).toBeVisible();
+  await expect(dictate).toBeFocused();
+  await end(true);
+  await expect(page.getByText(/^Download finished/).first()).toBeVisible();
+  await expect(dictate).toBeFocused();
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the download clears axe in the ${theme} theme`, async ({ mount, page }) => {
+    await mount(DictationStory, { props: { device: true } });
+    const end = await downloadable(page);
+    await styleWithKit(page, theme, SOURCES);
+    const clean = async () => {
+      const { violations } = await new AxeBuilder({ page }).include('#root').analyze();
+      expect(violations).toEqual([]);
+    };
+    const dictate = page.getByRole('button', { name: 'Dictate' });
+    const offer = page.getByRole('button', { name: /^Download/ });
+    for (const installed of [false, true]) {
+      await dictate.click();
+      await expect(offer).toBeVisible();
+      await clean();
+      await offer.click();
+      await expect(page.getByText(/^Downloading/).first()).toBeVisible();
+      await clean();
+      await end(installed);
+      const outcome = installed ? /^Download finished/ : /^Could not download/;
+      await expect(page.getByText(outcome).first()).toBeVisible();
+      await clean();
+    }
+  });
+}
 
 for (const theme of ['light', 'dark'] as const) {
   test(`every state clears axe in the ${theme} theme`, async ({ mount, page }) => {
