@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The focus stays on a card moved in a `Board` when the page reloads its data. A reload that drew the card again, or put the focus on the page as SvelteKit does after a form's answer, left a keyboard reader at the top of the page. The focus now goes back to the card's handle, and to the heading of the column it went to when the card is no longer on the board. It stays where the reader put it when they have gone elsewhere since.
+- Under reduced motion, an element that declares no transition no longer runs one. The stylesheet gave every element a 1ms transition of every property, so a page laid out before the stylesheet arrived drew one frame in the browser's own sizes and then jumped. In a test page a `Calendar` heading shifted the layout by 0.04 on each of 15 loads, and now shifts it by none. A transition a component declares still ends in 1ms.
 
 ## [0.74.2] - 2026-12-25
 
