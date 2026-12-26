@@ -307,6 +307,18 @@ describe('the presets', () => {
     expect(collapse(document.createElement('div'))).toEqual({ duration: 0 });
   });
 
+  it('keeps a row out of the motion when asked, and moves it otherwise', () => {
+    // A box an app sizes to the space a notice leaves, such as a preview,
+    // was laid out again at every height the row passed through.
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const held = collapse(animatable(), { travel: false });
+    const moved = resolve(collapse(animatable(), { travel: true }), 'in');
+    vi.unstubAllGlobals();
+    expect(held).toEqual({ duration: 0 });
+    expect(moved.duration).toBe(FALLBACK.duration.base);
+    expect(moved.css!(0, 1)).toBe('grid-template-rows: 0fr; overflow: hidden');
+  });
+
   it('closes the block margins of a row with the row', () => {
     // A notice a page spaces with mb-4 would otherwise take its margin the
     // moment it mounts and give it back the moment it unmounts.
