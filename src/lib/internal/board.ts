@@ -28,6 +28,8 @@ export interface BoardColumn<C extends BoardCard> {
   count: number;
   /** The cards loaded so far, in order. */
   cards: C[];
+  /** A word or two drawn beside the heading, such as "Removed option". */
+  mark?: string;
 }
 
 /** Where a move puts a card. */

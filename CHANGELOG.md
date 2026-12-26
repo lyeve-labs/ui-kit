@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `Dictation`, a button that turns speech into text for a field beside it. It records a take, hands the audio to the `transcribe` function an app passes, and gives the text back through `ontext`. It never submits anything. Click to start and stop, or hold Ctrl+Shift+Space for as long as you speak, and Escape cancels. A take stops at `maxSeconds`, two minutes by default, with a notice ten seconds before. Where `transcribe` is left out or refuses, it uses the browser's own recognition, only when that runs on the reader's device with the language installed. The microphone is released as soon as a take ends.
+- `Board` takes `targets`, a function that gets a card and the id of its column and returns the ids of the columns it may move to. The handle's menu, Alt with an arrow and a drag offer no other column. The arrow goes on to the next column that takes the card, and a card dropped on a column that does not take it goes back. A card with nowhere to go says that it cannot be moved. Without `targets` a card may move to every column, as before.
+- `Board` takes `reorder`, true by default. Set to false, the menu, the keys and a drag choose a column and never a place within one, for a list whose order comes from somewhere else.
+- `Board` takes `readonly`, which draws the cards without handles, menus or drags. A link in a card still opens it.
+- A `Board` column takes `mark`, a word or two drawn in a badge beside its heading and read out in its name, such as "Removed option".
+
+### Fixed
+
+- The focus stays on a card moved in a `Board` when the page reloads its data. A reload that drew the card again, or put the focus on the page as SvelteKit does after a form's answer, left a keyboard reader at the top of the page. The focus now goes back to the card's handle, and to the heading of the column it went to when the card is no longer on the board. It stays where the reader put it when they have gone elsewhere since.
 
 ## [0.74.2] - 2026-12-25
 
