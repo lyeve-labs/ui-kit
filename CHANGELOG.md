@@ -19,14 +19,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The focus stays on a card moved in a `Board` when the page reloads its data. A reload that drew the card again, or put the focus on the page as SvelteKit does after a form's answer, left a keyboard reader at the top of the page. The focus now goes back to the card's handle, and to the heading of the column it went to when the card is no longer on the board. It stays where the reader put it when they have gone elsewhere since.
 - Under reduced motion, an element that declares no transition no longer runs one. The stylesheet gave every element a 1ms transition of every property, so a page laid out before the stylesheet arrived drew one frame in the browser's own sizes and then jumped. In a test page a `Calendar` heading shifted the layout by 0.04 on each of 15 loads, and now shifts it by none. A transition a component declares still ends in 1ms.
-
-## [0.74.2] - 2026-12-25
-
-### Fixed
-
 - The first paint draws in local fallback faces sized to Inter, so text and table columns stay nearly where they were when Inter finishes loading. The sans stack names them right after Inter: Arial, or Liberation Sans with the same widths, in its regular font up to weight 500 and its bold font from 600. Nothing extra is downloaded. A console list that shifted by about 0.1 at desktop width now shifts by 0.003.
 - `Stat` draws every value in tabular figures at both sizes, so a figure that refreshes keeps its width. `mono` now only switches to the monospaced family, for a value read character by character such as an id.
 - `PageHeader` hides its actions slot when the snippet draws no element, so a reader whose role hides every action no longer gets an empty row under the title on a phone.
+- `Table` keeps a pinned cell in use above the rows after it. An open row menu or hint in a pinned actions column was drawn under the later rows, so its items were cut short and a click on the hidden part reached another row. The pinned cell now rises above them while it is hovered, holds focus or holds an open menu, and it no longer clips the open menu to the width of its column. It stays under a sticky page header and under every overlay.
+- `Button` follows any display class an app passes at every width, so a class that hides it below a width hides it, and a button with a hint no longer leaves an empty gap in its row.
+- A heading, toolbar or `ListToolbar` slot whose content an app hides behind a role check takes no room when that content draws nothing.
+- A `ListToolbar` with no actions starts its wrapped filters at the leading edge under the search, and a `FilterChips` chip with one item reads its count in the singular.
+- The dark theme's primary button changes as visibly under the pointer as the other buttons do, and its label stays well above AA contrast.
+- `SplitPane` names the width lock in a docked pane's header on hover and on keyboard focus, as every other icon-only button does. It showed only an open padlock, which read as a lock on the pane's content.
+- A `Tooltip` opens on focus only when the reader's last press on the page was a key. After a dialog closed with the mouse, the button that opened it took the focus back and left its tooltip on screen with the pointer elsewhere. It still opens on focus for keyboard readers and on hover for everyone, and the buttons that fold and open a docked pane now show their names too.
+- Escape closes a visible `Tooltip` first, wherever the focus is, and the next press reaches the dialog or menu below it, as WCAG 2.2 asks of content shown on hover. Pressing a tooltip's control closes the tooltip, so it never stands over the menu that press opened. A tooltip that flips below its control no longer slides across the control as it appears, and a closing tooltip fades out without catching a press meant for what it covers.
+- A `Tooltip` stays open while the pointer travels a direct path from its control to it or back, as WCAG 2.2 asks of content shown on hover. The few pixels of empty page between them closed it before the pointer arrived. It still closes within a few pixels once the pointer heads elsewhere, and two tooltips never show at once.
 
 ## [0.74.1] - 2026-12-25
 
