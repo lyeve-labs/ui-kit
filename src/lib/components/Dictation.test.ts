@@ -7,6 +7,8 @@ class FakeTrack {
   readyState = 'live';
   stop() {
     this.readyState = 'ended';
+    // A browser ends the recorder of a stream whose last track ended.
+    for (const recorder of FakeRecorder.made) if (recorder.stream.track === this) recorder.finish();
   }
 }
 
@@ -34,6 +36,10 @@ class FakeRecorder extends EventTarget {
     this.state = 'recording';
   }
   stop() {
+    this.finish();
+  }
+  finish() {
+    if (this.state === 'inactive') return;
     this.state = 'inactive';
     queueMicrotask(() => {
       const data = Object.assign(new Event('dataavailable'), {
@@ -301,19 +307,91 @@ describe('the shortcut', () => {
     expect(getUserMedia).not.toHaveBeenCalled();
   });
 
-  it('drops the take when the keys come up before the microphone is allowed', async () => {
-    let allow = (_: FakeStream) => {};
-    getUserMedia.mockImplementation(() => new Promise((resolve) => (allow = resolve)));
-    const transcribe = vi.fn(async () => 'x');
-    render(Dictation, { props: { transcribe, ontext: () => {} } });
-    await key('keyDown', CHORD);
-    await key('keyUp', CHORD);
-    const stream = new FakeStream();
-    allow(stream);
-    await settle();
-    expect(stream.track.readyState).toBe('ended');
-    expect(live()).toBe('');
-    expect(transcribe).not.toHaveBeenCalled();
+  describe('let go before the browser has opened the microphone', () => {
+    const AGAIN = 'Microphone allowed. Hold Ctrl+Shift+Space again to dictate.';
+    let allow: (stream: FakeStream) => void;
+    let deny: (error: DOMException) => void;
+
+    beforeEach(() => {
+      getUserMedia.mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            allow = resolve;
+            deny = reject;
+          }),
+      );
+    });
+
+    it.each([
+      ['the keys come up', () => key('keyUp', CHORD)],
+      ['the prompt takes the focus', () => fireEvent.blur(window)],
+    ])('says to hold again when %s', async (_, letGo) => {
+      const transcribe = vi.fn(async () => 'x');
+      render(Dictation, { props: { transcribe, ontext: () => {} } });
+      await key('keyDown', CHORD);
+      await letGo();
+      // Nothing is allowed until the reader answers the prompt.
+      expect(live()).toBe('');
+      const stream = new FakeStream();
+      allow(stream);
+      await settle();
+      expect(live()).toBe(AGAIN);
+      expect(screen.getAllByText(AGAIN)).toHaveLength(2);
+      expect(stream.track.readyState).toBe('ended');
+      expect(FakeRecorder.made).toHaveLength(0);
+      expect(transcribe).not.toHaveBeenCalled();
+
+      await key('keyDown', CHORD);
+      allow(new FakeStream());
+      await settle();
+      expect(live()).toBe('Listening');
+    });
+
+    it('says how to allow the microphone when the reader blocks it', async () => {
+      render(Dictation, { props: { transcribe: async () => 'x', ontext: () => {} } });
+      await key('keyDown', CHORD);
+      await key('keyUp', CHORD);
+      deny(new DOMException('', 'NotAllowedError'));
+      await settle();
+      expect(live()).toBe('Allow the microphone for this site in your browser, then try again.');
+    });
+
+    it.each([
+      ['held again', () => key('keyDown', CHORD)],
+      ['clicked', () => click()],
+    ])('listens once allowed when it is %s before the answer', async (_, retry) => {
+      render(Dictation, { props: { transcribe: async () => 'x', ontext: () => {} } });
+      await key('keyDown', CHORD);
+      await key('keyUp', CHORD);
+      await retry();
+      allow(new FakeStream());
+      await settle();
+      expect(live()).toBe('Listening');
+      expect(getUserMedia).toHaveBeenCalledOnce();
+    });
+
+    it('is not taken up again once the app has disabled the control', async () => {
+      const props = { transcribe: async () => 'x', ontext: () => {} };
+      const { rerender } = render(Dictation, { props });
+      await key('keyDown', CHORD);
+      await key('keyUp', CHORD);
+      await rerender({ ...props, disabled: true });
+      await click();
+      const stream = new FakeStream();
+      allow(stream);
+      await settle();
+      expect(stream.track.readyState).toBe('ended');
+      expect(live()).toBe(AGAIN);
+    });
+
+    it('stays quiet after Escape', async () => {
+      render(Dictation, { props: { transcribe: async () => 'x', ontext: () => {} } });
+      await key('keyDown', CHORD);
+      await key('keyDown', { key: 'Escape' });
+      allow(new FakeStream());
+      await settle();
+      expect(live()).toBe('');
+    });
   });
 
   it('ends a held take when the window loses focus, and never a clicked one', async () => {
@@ -334,9 +412,26 @@ describe('the shortcut', () => {
     render(Dictation, {
       props: { transcribe: async () => 'x', ontext: () => {}, disabled: true },
     });
-    expect(button().hasAttribute('disabled')).toBe(true);
+    expect(button().getAttribute('aria-disabled')).toBe('true');
     expect(await key('keyDown', CHORD)).toBe(false);
+    await click();
     expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it('stays focusable and can still be stopped when the app disables it during a take', async () => {
+    const ontext = vi.fn();
+    const props = { transcribe: async () => 'x', ontext };
+    const { rerender } = render(Dictation, { props });
+    button().focus();
+    await click();
+    await rerender({ ...props, disabled: true });
+    expect(button().getAttribute('aria-disabled')).toBeNull();
+    await click();
+    expect(ontext).toHaveBeenCalledOnce();
+    // A natively disabled button cannot hold focus in a browser.
+    expect(button().hasAttribute('disabled')).toBe(false);
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(button());
   });
 });
 
@@ -347,7 +442,10 @@ describe('Escape', () => {
     window.addEventListener('keydown', outer);
     render(Dictation, { props: { transcribe, ontext: () => {} } });
     await click();
+    const stop = vi.spyOn(FakeRecorder.made[0]!, 'stop');
     await key('keyDown', { key: 'Escape' });
+    expect(stop).toHaveBeenCalledOnce();
+    expect(FakeRecorder.made[0]!.state).toBe('inactive');
     expect(outer).not.toHaveBeenCalled();
     expect(live()).toBe('');
     expect(button().textContent?.trim()).toBe('Dictate');
@@ -388,7 +486,7 @@ describe('a failure', () => {
   it.each([
     ['NotAllowedError', 'Allow the microphone for this site in your browser, then try again.'],
     ['NotFoundError', 'Connect a microphone, then try again.'],
-    ['NotReadableError', 'Could not start the microphone. Try again.'],
+    ['NotReadableError', 'Could not start dictation. Try again.'],
   ])('says what to do after %s', async (name, sentence) => {
     refusal(name);
     render(Dictation, { props: { transcribe: async () => 'x', ontext: () => {} } });
@@ -413,6 +511,16 @@ describe('a failure', () => {
     render(Dictation, { props: { transcribe: async () => 'x', ontext: () => {} } });
     await click();
     expect(live()).toBe('Open this page over HTTPS to use dictation.');
+  });
+
+  it('names the browsers to use where this one records none of the formats', async () => {
+    FakeRecorder.supported = [];
+    render(Dictation, { props: { transcribe: async () => 'x', ontext: () => {} } });
+    await click();
+    expect(live()).toBe(
+      'Open this page in a current version of Chrome, Edge, Firefox or Safari to dictate.',
+    );
+    expect(getUserMedia).not.toHaveBeenCalled();
   });
 
   it('says so when the app refuses and the device has no recognition', async () => {
@@ -534,6 +642,48 @@ describe('recognition on the device', () => {
     await click();
     await click();
     expect(live()).toBe('No speech in the recording. Try again.');
+  });
+
+  it('asks the app again once the language is gone from the device', async () => {
+    const transcribe = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('no'))
+      .mockResolvedValue('from the app');
+    const ontext = vi.fn();
+    render(Dictation, { props: { transcribe, ontext } });
+    await click();
+    await click();
+    FakeRecognizer.status = 'unavailable';
+    await click();
+    expect(live()).toBe('Could not start dictation. Try again.');
+    await click();
+    await click();
+    expect(ontext.mock.calls).toEqual([['from the device'], ['from the app']]);
+  });
+
+  it('says so when the microphone is gone before recognition can start', async () => {
+    getUserMedia.mockImplementation(() => {
+      const stream = new FakeStream();
+      stream.track.stop();
+      return Promise.resolve(stream);
+    });
+    render(Dictation, { props: { ontext: () => {} } });
+    await click();
+    expect(live()).toBe('Could not start dictation. Try again.');
+  });
+
+  it('never opens the microphone for a take canceled during the language check', async () => {
+    let answer = (_: string) => {};
+    vi.spyOn(FakeRecognizer, 'available').mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    render(Dictation, { props: { ontext: () => {} } });
+    await click();
+    await key('keyDown', { key: 'Escape' });
+    answer('available');
+    await settle();
+    expect(getUserMedia).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 
   it('stops with the take on Escape', async () => {

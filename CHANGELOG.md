@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `Dictation`, a button that turns speech into text for a field beside it. It records a take, hands the audio to the `transcribe` function an app passes, and gives the text back through `ontext`. It never submits anything. Click to start and stop, or hold Ctrl+Shift+Space to talk, and Escape cancels. A take stops at `maxSeconds`, two minutes by default, with a notice ten seconds before. Where `transcribe` is left out or refuses, it uses the browser's own recognition, only when that runs on the reader's device with the language installed. The microphone is released as soon as a take ends.
+- `Dictation`, a button that turns speech into text for a field beside it. It records a take, hands the audio to the `transcribe` function an app passes, and gives the text back through `ontext`. It never submits anything. Click to start and stop, or hold Ctrl+Shift+Space for as long as you speak, and Escape cancels. A take stops at `maxSeconds`, two minutes by default, with a notice ten seconds before. Where `transcribe` is left out or refuses, it uses the browser's own recognition, only when that runs on the reader's device with the language installed. The microphone is released as soon as a take ends.
 
 ## [0.74.2] - 2026-12-25
 

@@ -63,6 +63,24 @@ test('the shortcut held on the button itself does not click it as well', async (
   await expect(page.getByRole('button')).toHaveText('Dictate');
 });
 
+test('focus stays on the button when the app disables it as the take ends', async ({
+  mount,
+  page,
+}) => {
+  await mount(DictationStory, { props: { busy: true } });
+  const button = page.getByRole('button');
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/Listening 0:01/)).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Message')).toHaveValue('some words');
+  await expect(button).toHaveText('Dictate');
+  // A browser moves focus off a disabled control as it draws the next frame.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+  await expect(button).toBeFocused();
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test(`every state clears axe in the ${theme} theme`, async ({ mount, page }) => {
     await mount(DictationStory, { props: { refuse: true, maxSeconds: 11, delay: 1500 } });

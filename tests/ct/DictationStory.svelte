@@ -7,9 +7,11 @@
     maxSeconds?: number;
     /** How long the stand-in server takes to answer, in milliseconds. */
     delay?: number;
+    /** Disables the control as soon as a recording is handed over, as a busy panel does. */
+    busy?: boolean;
   }
 
-  let { refuse = false, maxSeconds = 120, delay = 0 }: Props = $props();
+  let { refuse = false, maxSeconds = 120, delay = 0, busy = false }: Props = $props();
 
   let message = $state('');
   let sent = $state('');
@@ -28,6 +30,7 @@
     {transcribe}
     onDevice={false}
     {maxSeconds}
+    disabled={busy && sent !== ''}
     ontext={(text) => (message = message ? `${message} ${text}` : text)}
   />
   <output class="sr-only" data-testid="sent">{sent}</output>

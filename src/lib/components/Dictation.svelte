@@ -8,6 +8,7 @@
     record,
     recordingType,
     type Recognition,
+    type Recording,
   } from '../internal/speech.js';
   import Button from './Button.svelte';
   import Spinner from './Spinner.svelte';
@@ -50,31 +51,41 @@
   const WARN_SECONDS = 10;
 
   const UNAVAILABLE = 'Dictation is not available in this browser.';
+  const NO_RECORDER =
+    'Open this page in a current version of Chrome, Edge, Firefox or Safari to dictate.';
   const INSECURE = 'Open this page over HTTPS to use dictation.';
   const DENIED = 'Allow the microphone for this site in your browser, then try again.';
   const NO_MICROPHONE = 'Connect a microphone, then try again.';
-  const NOT_STARTED = 'Could not start the microphone. Try again.';
+  const NOT_STARTED = 'Could not start dictation. Try again.';
   const NOT_TRANSCRIBED = 'Could not transcribe the recording. Try again.';
   const NO_SPEECH = 'No speech in the recording. Try again.';
+  const HOLD_AGAIN = 'Microphone allowed. Hold Ctrl+Shift+Space again to dictate.';
 
   /** One press to talk, from the key or click that starts it until its text or its failure. */
   interface Take {
     /** Started by the shortcut, so letting go of the keys ends it. */
     held: boolean;
+    /**
+     * The keys came up before the microphone opened, as they do when the
+     * reader answers the browser's prompt. The take listens to nothing, and
+     * stays only to say how the prompt went.
+     */
+    dropped: boolean;
     controller: AbortController;
     /** Ends the listening and moves on to the text. */
     end: () => void;
   }
 
-  let status = $state<'idle' | 'listening' | 'transcribing' | 'failed'>('idle');
-  let failure = $state('');
+  let status = $state<'idle' | 'listening' | 'transcribing' | 'failed' | 'dropped'>('idle');
+  /** The sentence a failed or dropped take ends on. */
+  let message = $state('');
   let elapsed = $state(0);
   let take: Take | undefined;
 
   /**
    * What the last take showed about `transcribe`. Until it has worked once,
    * the device listens along where it can, so a refusal costs the reader no
-   * words. After a refusal the device answers alone.
+   * words. After a refusal the device answers alone for as long as it can.
    */
   let transport: 'untried' | 'works' | 'refused' = 'untried';
 
@@ -84,7 +95,7 @@
     if (closing) return `Listening, ${Math.min(WARN_SECONDS, maxSeconds)} seconds left`;
     if (status === 'listening') return 'Listening';
     if (status === 'transcribing') return 'Transcribing';
-    return status === 'failed' ? failure : '';
+    return status === 'idle' ? '' : message;
   });
 
   function clock(seconds: number): string {
@@ -102,11 +113,12 @@
     const controller = new AbortController();
     let end = () => {};
     const ended = new Promise<void>((resolve) => (end = resolve));
-    take = { held, controller, end };
+    const mine: Take = { held, dropped: false, controller, end };
+    take = mine;
     status = 'idle';
     elapsed = 0;
 
-    const outcome = await listen(controller.signal, end, ended);
+    const outcome = await listen(mine, ended);
     // A canceled take already gave the control back, perhaps to a newer take.
     if (controller.signal.aborted) return;
     take = undefined;
@@ -115,15 +127,21 @@
       ontext(outcome.text);
       return;
     }
-    failure = 'failure' in outcome ? outcome.failure : NO_SPEECH;
+    if ('dropped' in outcome) {
+      message = HOLD_AGAIN;
+      status = 'dropped';
+      return;
+    }
+    message = 'failure' in outcome ? outcome.failure : NO_SPEECH;
     status = 'failed';
   }
 
   async function listen(
-    signal: AbortSignal,
-    end: () => void,
+    mine: Take,
     ended: Promise<void>,
-  ): Promise<{ text: string } | { failure: string }> {
+  ): Promise<{ text: string } | { failure: string } | { dropped: true }> {
+    const { end } = mine;
+    const { signal } = mine.controller;
     // Browsers hide the microphone from a page served without encryption.
     if (!navigator.mediaDevices) return { failure: INSECURE };
 
@@ -132,7 +150,14 @@
     const lang = language ?? (document.documentElement.lang || navigator.language);
     const finding =
       onDevice && transport !== 'works' ? localRecognizer(lang) : Promise.resolve(undefined);
-    if (!mediaType && !(await finding)) return { failure: UNAVAILABLE };
+    if (!mediaType && !(await finding)) {
+      if (send) return { failure: NO_RECORDER };
+      if (transport !== 'refused') return { failure: UNAVAILABLE };
+      // The device stood in for a refusal and no longer can, so the next take asks the app.
+      transport = 'untried';
+      return { failure: NOT_STARTED };
+    }
+    if (signal.aborted) return { text: '' };
 
     let stream: MediaStream;
     try {
@@ -145,16 +170,22 @@
       release();
       return { text: '' };
     }
+    if (mine.dropped) {
+      release();
+      return { dropped: true };
+    }
 
+    let recording: Recording | undefined;
     let device: Recognition | undefined;
     signal.addEventListener('abort', () => {
+      recording?.stop();
       device?.abort();
       release();
       end();
     });
 
     try {
-      const recording = mediaType ? record(stream, mediaType) : undefined;
+      recording = mediaType ? record(stream, mediaType) : undefined;
       // Unplugging the microphone stops the recorder, which ends the take.
       void recording?.audio.then(end);
 
@@ -168,6 +199,8 @@
       if (recording) joining.catch(() => {});
       else await joining;
       if (signal.aborted) return { text: '' };
+      // The microphone went away before the device could listen to it.
+      if (!recording && !device) return { failure: NOT_STARTED };
 
       status = 'listening';
       await ended;
@@ -209,17 +242,26 @@
     status = 'idle';
   }
 
-  /** Ends a take that is listening, and drops one still waiting for the microphone. */
-  function finish() {
-    if (status === 'listening') take?.end();
-    else if (status !== 'transcribing') cancel();
+  /** Starts a take, or takes up a dropped one while the browser's prompt is still open. */
+  function start(held: boolean) {
+    if (disabled) return;
+    if (take?.dropped) Object.assign(take, { held, dropped: false });
+    else if (!take) void begin(held);
+  }
+
+  /** Ends a held take, as its keys come up. */
+  function letGo() {
+    if (!take?.held) return;
+    if (status === 'listening') take.end();
+    else if (status !== 'transcribing') take.dropped = true;
   }
 
   function press(e: MouseEvent) {
     // The second click of a double click would stop the take the first began.
     if (e.detail > 1) return;
-    if (take) finish();
-    else void begin(false);
+    if (!take || take.dropped) start(false);
+    else if (status === 'listening') take.end();
+    else if (status !== 'transcribing') cancel();
   }
 
   /**
@@ -241,7 +283,7 @@
     e.preventDefault();
     e.stopPropagation();
     spaceDown = true;
-    if (!e.repeat && !take) void begin(true);
+    if (!e.repeat) start(true);
   }
 
   function keyup(e: KeyboardEvent) {
@@ -250,13 +292,13 @@
       e.preventDefault();
       spaceDown = false;
     }
-    if (take?.held && (e.code === 'Space' || e.key === 'Control' || e.key === 'Shift')) finish();
+    if (e.code === 'Space' || e.key === 'Control' || e.key === 'Shift') letGo();
   }
 
   /** A window that loses focus never hears the keys come up. */
   function blur() {
     spaceDown = false;
-    if (take?.held) finish();
+    letGo();
   }
 
   $effect(() => {
@@ -280,6 +322,9 @@
   read out each time. The region is a div with no role: Orca speaks nothing
   put into role="status".
 
+  The button is never natively disabled, because a browser moves focus off a
+  control that turns disabled while the reader is on it.
+
   The hint is always set, since a Button with no hint loses its Tooltip
   wrapper, and the swap would remount the button and drop its focus.
 -->
@@ -287,10 +332,11 @@
   <Button
     size="sm"
     variant="secondary"
-    disabled={disabled && (status === 'idle' || status === 'failed')}
-    aria-disabled={status === 'transcribing' ? 'true' : undefined}
+    aria-disabled={status === 'transcribing' || (disabled && status !== 'listening')
+      ? 'true'
+      : undefined}
     aria-keyshortcuts="Control+Shift+Space"
-    hint={status === 'listening' ? 'Press Escape to cancel' : 'Hold Ctrl+Shift+Space to talk'}
+    hint={status === 'listening' ? 'Press Escape to cancel' : 'Hold Ctrl+Shift+Space to dictate'}
     onclick={press}
   >
     {#if status === 'listening'}
@@ -315,7 +361,12 @@
   {:else if status === 'failed'}
     <span class="inline-flex min-w-0 items-start gap-1.5 text-xs text-danger" aria-hidden="true">
       <TriangleAlert size={12} class="mt-0.5 shrink-0" />
-      {failure}
+      {message}
+    </span>
+  {:else if status === 'dropped'}
+    <span class="inline-flex min-w-0 items-start gap-1.5 text-xs text-fg" aria-hidden="true">
+      <Mic size={12} class="mt-0.5 shrink-0" />
+      {message}
     </span>
   {/if}
 
