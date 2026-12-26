@@ -47,7 +47,7 @@ The toast shows only where a `<Toaster />` is mounted.
 Card, Panel, AppShell, AuthShell, PageShell, PageHeader, SectionHeading, Divider, Accordion, AccordionItem, Collapsible, Table, DescriptionList, DiffView, Toolbar, ListToolbar, TreeView, SortableList, Board, Calendar, SplitPane
 
 **Forms and inputs**
-Button, ButtonGroup, Input, PasswordInput, CopyField, Textarea, NumberInput, SearchInput, FileInput, ColorField, Label, Field, FormMessage, FormAssist, SegmentedControl, FilterChips, Select, MultiSelect, Autocomplete, DatePicker, TimePicker, DateTimePicker, Checkbox, CheckboxGroup, Radio, RadioGroup, Toggle
+Button, ButtonGroup, Input, PasswordInput, CopyField, Textarea, NumberInput, SearchInput, FileInput, ColorField, Label, Field, FormMessage, FormAssist, SegmentedControl, FilterChips, Select, MultiSelect, Autocomplete, DatePicker, TimePicker, DateTimePicker, Checkbox, CheckboxGroup, Radio, RadioGroup, Toggle, Dictation
 
 **Navigation**
 Breadcrumb, Tabs, Pagination, StepIndicator, Dropdown, SidebarNav, AccountMenu, AccountMenuItem
@@ -628,6 +628,45 @@ read `status` in markup, and dispose of it when the component unmounts.
 `copyToClipboard(text)` is the write alone. It resolves to whether the copy
 worked and never throws. Where the async clipboard is missing, as it is on an
 origin without TLS, it falls back to the legacy copy command.
+
+### Dictation
+
+`Dictation` turns speech into text for a field beside it. Pass `transcribe` to
+send the recording to your own server, and append what `ontext` receives. It
+never submits anything, so the reader edits the text first.
+
+```svelte
+<script lang="ts">
+  import { Dictation, Textarea } from '@lyeve-labs/ui-kit';
+
+  let message = $state('');
+
+  async function transcribe(audio: Blob, mediaType: string, signal: AbortSignal) {
+    const res = await fetch('/transcribe', {
+      method: 'POST',
+      headers: { 'Content-Type': mediaType },
+      body: audio,
+      signal,
+    });
+    if (!res.ok) throw new Error('Refused');
+    return res.text();
+  }
+</script>
+
+<Textarea label="Message" bind:value={message} />
+<Dictation {transcribe} ontext={(text) => (message = message ? `${message} ${text}` : text)} />
+```
+
+A click starts and stops a take, holding Ctrl+Shift+Space records for as long
+as the keys are down, and Escape cancels. Where `transcribe` is left out or
+rejects, the control uses the browser's own recognition, only when it runs on
+the reader's device and the language is already installed. A browser reports an
+installed language only to a site that has called `SpeechRecognition.install()`
+for it, and the control never downloads one. Until `transcribe` has worked
+once, the device listens along with the recording, so a refusal loses no words.
+
+The page has to be served over HTTPS, and its `Permissions-Policy` header has
+to allow `microphone=(self)`.
 
 ### A popover of your own
 

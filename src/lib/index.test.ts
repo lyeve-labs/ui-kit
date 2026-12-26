@@ -65,6 +65,7 @@ const COMPONENTS = [
   'Radio',
   'RadioGroup',
   'Toggle',
+  'Dictation',
   // Navigation
   'Breadcrumb',
   'Tabs',
