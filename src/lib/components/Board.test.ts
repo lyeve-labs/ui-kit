@@ -375,6 +375,30 @@ describe('Board', () => {
       expect(document.activeElement).toBe(view.getByRole('heading', { name: 'In review' }));
     });
 
+    it('is on the heading of the column a refused card came from once the card is gone', async () => {
+      const view = setup({ onmove: () => Promise.reject('Not yet.') });
+      await fromKeys(view);
+      await settled();
+      expect(document.activeElement).toBe(view.handle('Shoes'));
+      await view.rerender({ columns: reloaded('gone') });
+      expect(document.activeElement).toBe(view.getByRole('heading', { name: 'Draft' }));
+    });
+
+    it('is not put on that heading again, nor the heading scrolled to, by a later redraw', async () => {
+      const view = setup();
+      await fromKeys(view);
+      await settled();
+      await view.rerender({ columns: reloaded('gone') });
+      const heading = view.getByRole('heading', { name: 'In review' });
+      expect(document.activeElement).toBe(heading);
+      const focus = vi.spyOn(heading, 'focus');
+      const scroll = (heading.scrollIntoView = vi.fn());
+      await view.rerender({ columns: reloaded('gone') });
+      expect(document.activeElement).toBe(heading);
+      expect(focus).not.toHaveBeenCalled();
+      expect(scroll).not.toHaveBeenCalled();
+    });
+
     it('stays where the reader put it when a redraw comes later', async () => {
       const view = setup();
       await fromKeys(view);
@@ -406,6 +430,19 @@ describe('Board', () => {
       const view = setup({ targets });
       await fireEvent.click(view.handle('Shoes'));
       expect(items(view)).toEqual(['Move up', 'Move down', 'Move to Published']);
+    });
+
+    it('asks once for each card on a redraw, and once for the menu', async () => {
+      const asked = vi.fn(targets);
+      const view = setup({ targets: asked, reorder: false });
+      expect(asked).toHaveBeenCalledTimes(5);
+      asked.mockClear();
+      await view.rerender({ columns: COLUMNS() });
+      expect(asked).toHaveBeenCalledTimes(5);
+      asked.mockClear();
+      await fireEvent.click(view.handle('Shoes'));
+      expect(items(view)).toEqual(['Move to Published']);
+      expect(asked).toHaveBeenCalledTimes(1);
     });
 
     it('goes past a withheld column on Alt+ArrowRight', async () => {
@@ -466,6 +503,30 @@ describe('Board', () => {
     // The key is the browser's again.
     expect(await fireEvent.keyDown(link, alt('ArrowRight'))).toBe(true);
     expect(onmove).not.toHaveBeenCalled();
+  });
+
+  it('takes the focus itself when read-only, so a key can scroll it', () => {
+    const board = () => setup({ readonly: true }).getByRole('group', { name: 'Pages by status' });
+    expect(board().getAttribute('tabindex')).toBe('0');
+    cleanup();
+    const editable = setup().getByRole('group', { name: 'Pages by status' });
+    expect(editable.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('holds touch scrolling back only on a board whose cards can be lifted', () => {
+    const listen = vi.spyOn(EventTarget.prototype, 'addEventListener');
+    const blocking = () =>
+      listen.mock.calls.filter(
+        ([type, , options]) =>
+          type === 'touchmove' && typeof options === 'object' && options?.passive === false,
+      ).length;
+    setup();
+    expect(blocking()).toBe(1);
+    cleanup();
+    listen.mockClear();
+    setup({ readonly: true });
+    expect(blocking()).toBe(0);
+    listen.mockRestore();
   });
 
   it('marks a column beside its heading and in its name', () => {

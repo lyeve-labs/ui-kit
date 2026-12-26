@@ -190,10 +190,11 @@
   }
 
   /**
-   * The focus a moved card is owed: the card, the column it went to and what
-   * held the focus in it. A move draws the card anew, and so does the caller's
-   * reload, which can also put the focus on the page itself. Any of them can
-   * come after the answer, so the debt stands until the reader goes elsewhere.
+   * The focus a moved card is owed: the card, the column it went to, or came
+   * from once the move is refused, and what held the focus in it. A move draws
+   * the card anew, and so does the caller's reload, which can also put the
+   * focus on the page itself. Any of them can come after the answer, so the
+   * debt stands until the reader goes elsewhere.
    */
   let owed: { card: string; column: string; element: Element } | null = null;
 
@@ -212,20 +213,22 @@
     if (node?.contains(document.activeElement)) return;
     const home = node?.contains(owed.element) ? owed.element : handleOf(owed.card);
     const target = node ? home : headingOf(owed.column);
+    // The heading keeps a focus it has, or each redraw would scroll back to it.
+    if (target === document.activeElement) return;
     if (target instanceof HTMLElement) target.focus();
     // A focus alone leaves a card in the next column half off the screen.
     (node ?? target)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   });
 
-  /** Whether a card may leave one column for another. */
-  function allowed(item: C, from: string, to: string): boolean {
-    return !targets || targets(item, from).includes(to);
+  /** The other columns a card may move to. */
+  function reach(item: C, from: BoardColumn<C>): BoardColumn<C>[] {
+    const ids = targets?.(item, from.id);
+    return shown.filter((c) => c.id !== from.id && (!ids || ids.includes(c.id)));
   }
 
   /** Whether nothing the reader can ask for would move a card. */
   function fixed(item: C, from: BoardColumn<C>): boolean {
-    if (reorder && from.cards.length > 1) return false;
-    return !shown.some((c) => c.id !== from.id && allowed(item, from.id, c.id));
+    return !(reorder && from.cards.length > 1) && reach(item, from).length === 0;
   }
 
   /** Lays a move over the columns and asks the caller to make it. */
@@ -257,6 +260,7 @@
     } catch (reason) {
       const text = refusalText(reason);
       refusals = [...refusals, { id, label: moved.label, text }];
+      if (owed?.card === id) owed.column = from.id;
       answer(move, false);
       await tick();
       // The alert says all that is known when no answer came. The card is drawn
@@ -308,13 +312,14 @@
   function across(id: string, by: 1 | -1) {
     const at = locate(shown, id);
     if (!at) return;
-    const { id: from, cards } = shown[at.column];
-    const moved = cards[at.index];
+    const from = shown[at.column];
+    const moved = from.cards[at.index];
     let next = at.column + by;
     if (!shown[next]) {
       return say(`${moved.label} is already in the ${by < 0 ? 'first' : 'last'} column.`);
     }
-    while (shown[next] && !allowed(moved, from, shown[next].id)) next += by;
+    const open = reach(moved, from);
+    while (shown[next] && !open.includes(shown[next])) next += by;
     if (!shown[next]) return say(`${moved.label} cannot move to a column on that side.`);
     enter(id, shown[next]);
   }
@@ -363,9 +368,6 @@
     if (!at) return [];
     const from = shown[at.column];
     const moved = from.cards[at.index];
-    if (fixed(moved, from)) {
-      return [{ label: 'This card cannot be moved', disabled: true, onclick: () => {} }];
-    }
     const places = [
       { label: 'Move up', disabled: at.index === 0, onclick: () => along(id, -1) },
       {
@@ -374,12 +376,16 @@
         onclick: () => along(id, 1),
       },
     ];
-    return [
+    const rows = [
       ...(reorder ? places : []),
-      ...shown
-        .filter((column) => column.id !== from.id && allowed(moved, from.id, column.id))
-        .map((column) => ({ label: `Move to ${column.label}`, onclick: () => enter(id, column) })),
+      ...reach(moved, from).map((column) => ({
+        label: `Move to ${column.label}`,
+        disabled: false,
+        onclick: () => enter(id, column),
+      })),
     ];
+    if (rows.some((row) => !row.disabled)) return rows;
+    return [{ label: 'This card cannot be moved', disabled: true, onclick: () => {} }];
   }
 
   const lift = createLift({
@@ -447,7 +453,7 @@
     if (!over) return;
     const home = shown[at.column];
     let index = at.index;
-    if (over !== home && !allowed(home.cards[at.index], home.id, over.id)) {
+    if (over !== home && !reach(home.cards[at.index], home).includes(over)) {
       // Dropped on a column that does not take it, the card goes back.
       over = home;
     } else if (reorder) {
@@ -600,7 +606,7 @@
     <div
       bind:this={scroller}
       use:fades.track
-      {@attach lift.still}
+      {@attach !readonly && lift.still}
       role="group"
       aria-label={label}
       tabindex={!readonly && shown.some((column) => column.cards.length > 0) ? undefined : 0}
