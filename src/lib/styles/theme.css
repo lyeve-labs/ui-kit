@@ -1088,6 +1088,12 @@ html[data-theme='light'] {
    * no movement left it only holds staggered content invisible for the whole
    * delay before it appears at once.
    *
+   * An element that declares no transition runs none. Its property list is
+   * `all` by default, so the 1ms alone made every property of every element
+   * move. A page styled before its stylesheet arrived drew one frame in the
+   * browser's own sizes and jumped. The list carries no `!important`, so a
+   * transition a component declares still runs and ends.
+   *
    * The View Transitions API animates pseudo-elements on the root, and `*`
    * matches none of them, so a page transition still cross-faded. They take a
    * rule of their own because a browser that does not know a pseudo-element
@@ -1101,6 +1107,7 @@ html[data-theme='light'] {
       animation-duration: 1ms !important;
       animation-delay: 0s !important;
       animation-iteration-count: 1 !important;
+      transition-property: none;
       transition-duration: 1ms !important;
       transition-delay: 0s !important;
       scroll-behavior: auto !important;

@@ -95,6 +95,59 @@ test.describe('Board by pointer', () => {
     );
   });
 
+  test('puts a card back when it is dropped on a column that does not take it', async ({
+    mount,
+    page,
+  }) => {
+    const story = await mount(BoardStory, { props: { oneWay: true } });
+    await styleWithKit(page, 'dark', SOURCES);
+    const home = await boxOf(column(story, 'Draft').locator('li').first());
+    await liftWithMouse(page, story, 'Spring sale');
+    const review = await middle(column(story, 'In review'));
+    await page.mouse.move(review.x, review.y, { steps: 6 });
+    await expect(column(story, 'In review')).not.toHaveClass(/border-line-strong/);
+    await page.mouse.up();
+    await expect(lifted(story)).toHaveCount(0);
+    expect(await boxOf(column(story, 'Draft').locator('li > div').first())).toMatchObject({
+      x: home.x,
+      y: home.y,
+    });
+    await expect(story.getByTestId('asked')).toHaveText('');
+    await liftWithMouse(page, story, 'Spring sale');
+    const live = await middle(column(story, 'Published'));
+    await page.mouse.move(live.x, live.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(story.getByTestId('order')).toHaveText(/Published: Spring sale$/);
+  });
+
+  test("chooses the column alone when the order is not the reader's", async ({ mount, page }) => {
+    const story = await mount(BoardStory, { props: { reorder: false } });
+    await styleWithKit(page, 'dark', SOURCES);
+    await liftWithMouse(page, story, 'Spring sale');
+    const last = await boxOf(column(story, 'Draft').locator('li').nth(2));
+    await page.mouse.move(last.x + 30, last.y + last.height - 4, { steps: 6 });
+    await expect(
+      story.locator('[class*="before:bg-brand"], [class*="after:bg-brand"]'),
+    ).toHaveCount(0);
+    const below = await boxOf(column(story, 'In review').locator('li').nth(1));
+    await page.mouse.move(below.x + 40, below.y + below.height - 4, { steps: 6 });
+    await expect(column(story, 'In review')).toHaveClass(/border-brand/);
+    await expect(
+      story.locator('[class*="before:bg-brand"], [class*="after:bg-brand"]'),
+    ).toHaveCount(0);
+    await page.mouse.up();
+    await expect(story.getByTestId('asked')).toHaveText('Spring sale: draft to in-review at 0');
+    await expect(said(story)).toHaveText('Spring sale moved to In review.');
+  });
+
+  test('does not lift a card that has nowhere to go', async ({ mount, page }) => {
+    const story = await mount(BoardStory, { props: { oneWay: true, reorder: false } });
+    await styleWithKit(page, 'dark', SOURCES);
+    await liftWithMouse(page, story, 'Winter coats');
+    await expect(lifted(story)).toHaveCount(0);
+    await page.mouse.up();
+  });
+
   test('puts a refused card back and says why', async ({ mount, page }) => {
     const refuse = 'Only an editor can start a review.';
     const story = await mount(BoardStory, { props: { refuse, wait: true } });
@@ -184,6 +237,27 @@ test.describe('Board by keys', () => {
     await expect(handle(story, 'Trail shoes')).toBeFocused();
     await expect(story.getByRole('menu')).toHaveCount(0);
   });
+
+  for (const by of ['menu', 'keys']) {
+    test(`keeps the focus on a card moved by ${by} through the page's reload`, async ({
+      mount,
+      page,
+    }) => {
+      const story = await mount(BoardStory, { props: { reload: true } });
+      await styleWithKit(page, 'dark', SOURCES);
+      await tabTo(page, handle(story, 'Trail shoes'));
+      if (by === 'keys') {
+        await page.keyboard.press('Alt+ArrowRight');
+      } else {
+        await page.keyboard.press('Enter');
+        await expect(story.getByRole('menuitem', { name: 'Move up' })).toBeFocused();
+        for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+      }
+      await expect(said(story)).toHaveText('Trail shoes moved to position 3 of 3 in In review.');
+      await expect(handle(story, 'Trail shoes')).toBeFocused();
+    });
+  }
 
   test('moves the card whose link holds the focus', async ({ mount, page }) => {
     const story = await mount(BoardStory, { props: {} });
