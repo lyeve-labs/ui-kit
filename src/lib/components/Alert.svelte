@@ -33,6 +33,15 @@
      * and is read out by nobody, so a page load says nothing.
      */
     announce?: boolean;
+    /**
+     * Opens and closes the row the alert holds in the page, so the content
+     * below moves with it. Set it to false beside a box whose size must change
+     * in one step, such as a preview an app sizes to the space left over. The
+     * row then takes its full height as the alert arrives and gives it back
+     * once the alert has faded out, and the alert still fades and rises in
+     * and out.
+     */
+    collapse?: boolean;
     ondismiss?: () => void;
     class?: string;
     children?: Snippet;
@@ -44,6 +53,7 @@
     dismissible = false,
     autoDismiss = false,
     announce = false,
+    collapse = true,
     ondismiss = undefined,
     class: klass = '',
     children,
@@ -72,8 +82,9 @@
 
 {#if !notice.closed}
   <!-- The row opens and closes around the alert, so the content below moves
-       with it. A class places the alert in the page, so it sits on the row. -->
-  <div class="grid {klass}" transition:motion.collapse|global>
+       with it. With collapse off it takes its height in one step instead. A
+       class places the alert in the page, so it sits on the row. -->
+  <div class="grid {klass}" transition:motion.collapse|global={{ travel: collapse }}>
     <div class="min-h-0">
       <div
         transition:motion.toast|global

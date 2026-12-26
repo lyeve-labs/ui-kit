@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Board` takes `reorder`, true by default. Set to false, the menu, the keys and a drag choose a column and never a place within one, for a list whose order comes from somewhere else.
 - `Board` takes `readonly`, which draws the cards without handles, menus or drags. A link in a card still opens it.
 - A `Board` column takes `mark`, a word or two drawn in a badge beside its heading and read out in its name, such as "Removed option".
+- `Alert` and `Banner` take `collapse`, true by default. Set to false, the row the notice holds in the page takes its full height as the notice arrives and gives it back in one step once the notice has faded out, while the notice still fades and rises in and out. Use it beside a box whose size must change in one step, such as a preview an app sizes to the space left over, which the opening row resized through every height in between. `motion.collapse` takes `travel: false` for the same row in a component of your own.
 
 ### Changed
 
