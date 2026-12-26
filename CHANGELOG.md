@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Board` takes `readonly`, which draws the cards without handles, menus or drags. A link in a card still opens it.
 - A `Board` column takes `mark`, a word or two drawn in a badge beside its heading and read out in its name, such as "Removed option".
 
+### Changed
+
+- The `ThemeToggle` button's accessible name and tooltip now read "Color scheme" and name each option as the account menu does, such as "Color scheme: System. Switch to Light.", where they read "Theme: system. Switch to light.". An app test that matches the old name needs the new one.
+
 ### Fixed
 
 - The focus stays on a card moved in a `Board` when the page reloads its data. A reload that drew the card again, or put the focus on the page as SvelteKit does after a form's answer, left a keyboard reader at the top of the page. The focus now goes back to the card's handle, and to the heading of the column it went to when the card is no longer on the board. It stays where the reader put it when they have gone elsewhere since.
