@@ -96,17 +96,21 @@
     | { failure: string; pack?: LanguagePack }
     | { notice: string; pack?: LanguagePack };
 
-  let status = $state<'idle' | 'listening' | 'transcribing' | 'downloading' | 'failed' | 'notice'>(
-    'idle',
-  );
-  /** The sentence beside the button while downloading, after a failure and in a notice. */
+  let status = $state<'idle' | 'listening' | 'transcribing' | 'failed' | 'notice'>('idle');
+  /** The sentence a failed take or a notice ends on. */
   let message = $state('');
   let elapsed = $state(0);
   let take: Take | undefined;
 
   /** The download on offer, beside a notice or a failure. */
   let pack = $state.raw<LanguagePack>();
+  /**
+   * The download the reader asked for. The app can transcribe takes beside
+   * it, so it keeps a line of its own, which waits while a take is heard.
+   */
+  let download = $state.raw<{ state: 'running' | 'done' | 'failed'; text: string }>();
   let root = $state<HTMLElement>();
+  let destroyed = false;
 
   /**
    * What the last take showed about `transcribe`. Until it has worked once,
@@ -115,13 +119,18 @@
    */
   let transport: 'untried' | 'works' | 'refused' = 'untried';
 
+  const hearing = $derived(status === 'listening' || status === 'transcribing');
+
+  /** During the download only the app can answer a take, and only one the browser can record. */
+  const blocked = $derived(download?.state === 'running' && !(transcribe && recordingType()));
+
   const closing = $derived(status === 'listening' && elapsed >= maxSeconds - WARN_SECONDS);
 
   const announcement = $derived.by(() => {
     if (closing) return `Listening, ${Math.min(WARN_SECONDS, maxSeconds)} seconds left`;
     if (status === 'listening') return 'Listening';
     if (status === 'transcribing') return 'Transcribing';
-    return status === 'idle' ? '' : message;
+    return [status === 'idle' ? '' : message, download?.text].filter(Boolean).join(' ');
   });
 
   function clock(seconds: number): string {
@@ -142,6 +151,7 @@
     const mine: Take = { held, dropped: false, controller, end };
     take = mine;
     withdraw();
+    if (download?.state !== 'running') download = undefined;
     status = 'idle';
     elapsed = 0;
 
@@ -154,7 +164,7 @@
       ontext(outcome.text);
       return;
     }
-    if (!('text' in outcome)) pack = outcome.pack;
+    if (!('text' in outcome) && outcome.pack) pack = outcome.pack;
     if ('notice' in outcome) {
       message = outcome.notice;
       status = 'notice';
@@ -171,23 +181,26 @@
     pack = undefined;
   }
 
-  async function download() {
+  async function install() {
     if (disabled || !pack) return;
-    const { name, install } = pack;
+    const offered = pack;
     // First, because the browser wants the reader's press to be the one asking.
-    const installing = install().catch(() => false);
+    const installing = offered.install().catch(() => false);
     withdraw();
-    message = `Downloading dictation for ${name}`;
-    status = 'downloading';
-    if (await installing) {
-      // The app refused the take that led here, so the device answers the next one.
-      if (transcribe) transport = 'refused';
-      message = DOWNLOADED;
-      status = 'notice';
-    } else {
-      message = `Could not download dictation for ${name}. Try again.`;
-      status = 'failed';
+    status = 'idle';
+    download = { state: 'running', text: `Downloading dictation for ${offered.name}` };
+    const installed = await installing;
+    if (destroyed) return;
+    if (!installed) {
+      pack = { ...offered, begun: false };
+      const text = `Could not download dictation for ${offered.name}. Try again.`;
+      download = { state: 'failed', text };
+      return;
     }
+    // The app refused the take that led here, so the device answers the next
+    // one, unless the app has answered since or is about to.
+    if (transcribe && !take && transport !== 'works') transport = 'refused';
+    download = { state: 'done', text: DOWNLOADED };
   }
 
   async function listen(mine: Take, ended: Promise<void>): Promise<Outcome> {
@@ -198,6 +211,8 @@
 
     const send = transport === 'refused' ? undefined : transcribe;
     const mediaType = send && recordingType();
+    // A take beside a running download has nothing more to offer.
+    const offering = offerDownload && download?.state !== 'running';
     const lang = language ?? (document.documentElement.lang || navigator.language);
     const finding: Promise<LocalSpeech> =
       onDevice && transport !== 'works' ? localSpeech(lang) : Promise.resolve({});
@@ -207,7 +222,7 @@
         // The device stood in for a refusal and no longer can, so the next take asks the app.
         const stoodIn = transport === 'refused';
         if (stoodIn) transport = 'untried';
-        if (offerDownload && found.pack) return { notice: NEEDS_DOWNLOAD, pack: found.pack };
+        if (offering && found.pack) return { notice: NEEDS_DOWNLOAD, pack: found.pack };
         if (send) return { failure: NO_RECORDER };
         return { failure: stoodIn ? NOT_STARTED : UNAVAILABLE };
       }
@@ -282,7 +297,7 @@
         // The device failed too, so the next take asks `transcribe` again.
         transport = 'untried';
         const found = await finding;
-        return offerDownload && found.pack
+        return offering && found.pack
           ? { failure: RETRY_OR_DOWNLOAD, pack: found.pack }
           : { failure: NOT_TRANSCRIBED };
       }
@@ -302,7 +317,7 @@
 
   /** Starts a take, or takes up a dropped one while the browser's prompt is still open. */
   function start(held: boolean) {
-    if (disabled || status === 'downloading') return;
+    if (disabled || blocked) return;
     if (take?.dropped) Object.assign(take, { held, dropped: false });
     else if (!take) void begin(held);
   }
@@ -329,6 +344,12 @@
   let spaceDown = false;
 
   function keydown(e: KeyboardEvent) {
+    if (e.key === 'Enter' && e.repeat && root?.contains(e.target as Node)) {
+      // A held Enter clicks again and again, and the offer hands its focus to
+      // Dictate, so the next click would open the microphone unasked.
+      e.preventDefault();
+      return;
+    }
     if (e.key === 'Escape' && take && !e.isComposing) {
       // Escape ends the take and leaves the panel or dialog around it open.
       e.preventDefault();
@@ -369,10 +390,34 @@
     return () => clearInterval(timer);
   });
 
-  $effect(() => () => take?.controller.abort());
+  $effect(() => () => {
+    destroyed = true;
+    take?.controller.abort();
+  });
 </script>
 
 <svelte:window onkeydowncapture={keydown} onkeyupcapture={keyup} onblur={blur} />
+
+{#snippet waiting(text: string)}
+  <span class="inline-flex items-center gap-1.5 text-xs text-muted" aria-hidden="true">
+    <Spinner size={12} />
+    {text}
+  </span>
+{/snippet}
+
+{#snippet failure(text: string)}
+  <span class="inline-flex min-w-0 items-start gap-1.5 text-xs text-danger" aria-hidden="true">
+    <TriangleAlert size={12} class="mt-0.5 shrink-0" />
+    {text}
+  </span>
+{/snippet}
+
+{#snippet notice(text: string)}
+  <span class="inline-flex min-w-0 items-start gap-1.5 text-xs text-fg" aria-hidden="true">
+    <Mic size={12} class="mt-0.5 shrink-0" />
+    {text}
+  </span>
+{/snippet}
 
 <!--
   The words on screen are hidden from a screen reader and the live region says
@@ -390,9 +435,7 @@
   <Button
     size="sm"
     variant="secondary"
-    aria-disabled={status === 'transcribing' ||
-    status === 'downloading' ||
-    (disabled && status !== 'listening')
+    aria-disabled={status === 'transcribing' || blocked || (disabled && status !== 'listening')
       ? 'true'
       : undefined}
     aria-keyshortcuts="Control+Shift+Space"
@@ -413,34 +456,41 @@
       <Mic size={12} class="shrink-0 text-brand" />
       Listening {clock(elapsed)}{closing ? `, stops at ${clock(maxSeconds)}` : ''}
     </span>
-  {:else if status === 'transcribing' || status === 'downloading'}
-    <span class="inline-flex items-center gap-1.5 text-xs text-muted" aria-hidden="true">
-      <Spinner size={12} />
-      {status === 'transcribing' ? 'Transcribing' : message}
-    </span>
+  {:else if status === 'transcribing'}
+    {@render waiting('Transcribing')}
   {:else if status === 'failed'}
-    <span class="inline-flex min-w-0 items-start gap-1.5 text-xs text-danger" aria-hidden="true">
-      <TriangleAlert size={12} class="mt-0.5 shrink-0" />
-      {message}
-    </span>
+    {@render failure(message)}
   {:else if status === 'notice'}
-    <span class="inline-flex min-w-0 items-start gap-1.5 text-xs text-fg" aria-hidden="true">
-      <Mic size={12} class="mt-0.5 shrink-0" />
-      {message}
-    </span>
+    {@render notice(message)}
   {/if}
 
-  {#if pack}
-    <Button
-      size="sm"
-      variant="secondary"
-      class="max-w-full text-start whitespace-normal!"
-      aria-disabled={disabled ? 'true' : undefined}
-      onclick={download}
-    >
-      <Download size={14} class="shrink-0" aria-hidden="true" />
-      Download dictation for {pack.name}
-    </Button>
+  {#if download && !hearing}
+    {#if download.state === 'running'}
+      {@render waiting(download.text)}
+    {:else if download.state === 'failed'}
+      {@render failure(download.text)}
+    {:else}
+      {@render notice(download.text)}
+    {/if}
+  {/if}
+
+  {#if pack && !hearing}
+    <!-- The box caps a full button at the row, so a long name truncates and a
+         short one keeps its width. -->
+    <div class="max-w-full min-w-0">
+      <Button
+        full
+        size="sm"
+        variant="secondary"
+        aria-disabled={disabled ? 'true' : undefined}
+        onclick={install}
+      >
+        <Download size={14} class="shrink-0" aria-hidden="true" />
+        <span class="truncate">
+          {`${pack.begun ? 'Finish downloading' : 'Download'} ${pack.name}`}
+        </span>
+      </Button>
+    </div>
   {/if}
 
   <div class="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>

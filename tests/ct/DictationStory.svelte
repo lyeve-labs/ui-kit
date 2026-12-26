@@ -9,8 +9,10 @@
     delay?: number;
     /** Disables the control as soon as a recording is handed over, as a busy panel does. */
     busy?: boolean;
-    /** Leaves dictation to the browser's own recognition. */
+    /** Allows the browser's own recognition. */
     device?: boolean;
+    /** Passes no `transcribe`, so the browser is the only way to dictate. */
+    serverless?: boolean;
   }
 
   let {
@@ -19,6 +21,7 @@
     delay = 0,
     busy = false,
     device = false,
+    serverless = false,
   }: Props = $props();
 
   let message = $state('');
@@ -35,7 +38,7 @@
 <div class="flex max-w-md flex-col gap-2 bg-surface p-4 text-fg">
   <Textarea label="Message" rows={3} bind:value={message} />
   <Dictation
-    transcribe={device ? undefined : transcribe}
+    transcribe={serverless ? undefined : transcribe}
     onDevice={device}
     {maxSeconds}
     disabled={busy && sent !== ''}

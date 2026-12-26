@@ -108,12 +108,12 @@ test('a download asked for from the keyboard keeps the focus on the control', as
   mount,
   page,
 }) => {
-  await mount(DictationStory, { props: { device: true } });
+  await mount(DictationStory, { props: { device: true, serverless: true } });
   const end = await downloadable(page);
   const dictate = page.getByRole('button', { name: 'Dictate' });
   await dictate.focus();
   await page.keyboard.press('Enter');
-  const offer = page.getByRole('button', { name: 'Download dictation for English' });
+  const offer = page.getByRole('button', { name: 'Download English' });
   await expect(offer).toBeVisible();
   await expect(dictate).toBeFocused();
   await page.keyboard.press('Tab');
@@ -126,9 +126,46 @@ test('a download asked for from the keyboard keeps the focus on the control', as
   await expect(dictate).toBeFocused();
 });
 
+test('Enter held on the offer opens no microphone for the button that takes its focus', async ({
+  mount,
+  page,
+}) => {
+  await mount(DictationStory, { props: { device: true, refuse: true } });
+  await downloadable(page);
+  const dictate = page.getByRole('button', { name: 'Dictate' });
+  await dictate.click();
+  await page.getByRole('button', { name: 'Stop dictation' }).click();
+  await page.getByRole('button', { name: /^Download/ }).focus();
+  // A second press with no release between is the key repeating.
+  for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(dictate).toBeFocused();
+  await expect(page.getByText(/^Downloading dictation/).first()).toBeVisible();
+  await expect(page.getByText(/Listening/)).toHaveCount(0);
+  // The app still transcribes while the download runs.
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/Listening 0:0/)).toBeVisible();
+});
+
+test('a long language name stays inside a 320px page', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await mount(DictationStory, { props: { device: true, serverless: true } });
+  await downloadable(page);
+  await page.evaluate(() => (document.documentElement.lang = 'yue-Hant-HK'));
+  await styleWithKit(page, 'light', SOURCES);
+  await page.getByRole('button', { name: 'Dictate' }).click();
+  const offer = page.getByRole('button', {
+    name: 'Download Cantonese (Traditional, Hong Kong)',
+  });
+  await expect(offer).toBeVisible();
+  expect((await offer.boundingBox())!.height).toBe(34);
+  const overflow = () => document.documentElement.scrollWidth - window.innerWidth;
+  expect(await page.evaluate(overflow)).toBe(0);
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test(`the download clears axe in the ${theme} theme`, async ({ mount, page }) => {
-    await mount(DictationStory, { props: { device: true } });
+    await mount(DictationStory, { props: { device: true, serverless: true } });
     const end = await downloadable(page);
     await styleWithKit(page, theme, SOURCES);
     const clean = async () => {

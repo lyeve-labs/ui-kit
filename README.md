@@ -667,9 +667,9 @@ loses no words.
 A browser reports an installed language only to a site that has called
 `SpeechRecognition.install()` for it. When the device is the only way left to
 dictate and the browser can download the language, the control shows a button
-for that download. Nothing downloads until the reader presses it. A browser
-that cannot download a language never shows the button, and
-`offerDownload={false}` turns it off.
+for that download. Nothing downloads until the reader presses it, and
+`transcribe` still answers takes while it runs. A browser that cannot download
+a language never shows the button, and `offerDownload={false}` turns it off.
 
 The page has to be served over HTTPS, and its `Permissions-Policy` header has
 to allow `microphone=(self)`.

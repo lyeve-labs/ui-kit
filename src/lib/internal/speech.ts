@@ -67,6 +67,8 @@ interface LanguageOptions {
 export interface LanguagePack {
   /** The language in words, such as "American English". */
   name: string;
+  /** The browser is downloading it already, as it is after a reload in the middle. */
+  begun: boolean;
   /**
    * Downloads it, and answers whether that worked. A browser refuses unless
    * this runs inside the reader's own press, before anything is awaited.
@@ -95,10 +97,12 @@ export async function localSpeech(language: string): Promise<LocalSpeech> {
     const status = await found.available(options);
     if (status === 'available') return { Recognizer: found };
     // A download begun before the page was reloaded is joined by a second install.
-    const missing = status === 'downloadable' || status === 'downloading';
-    if (!missing || typeof found.install !== 'function') return {};
+    const begun = status === 'downloading';
+    if ((!begun && status !== 'downloadable') || typeof found.install !== 'function') return {};
     const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(language) ?? language;
-    return { pack: { name, install: async () => (await found.install?.(options)) === true } };
+    return {
+      pack: { name, begun, install: async () => (await found.install?.(options)) === true },
+    };
   } catch {
     // A language tag the browser cannot read.
     return {};
