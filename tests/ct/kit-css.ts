@@ -121,5 +121,11 @@ export async function styleWithKit(
   await page.evaluate((t) => {
     if (t === 'dark') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = t;
+    // The styles arrive after the story, so a part they shut, such as a hint
+    // that is not open, fades out from the look it had without them. A case
+    // that reads what is visible in that time would find it.
+    for (const move of document.getAnimations()) {
+      if (move instanceof CSSTransition) move.finish();
+    }
   }, theme);
 }

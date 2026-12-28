@@ -1,12 +1,22 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Tooltip from './Tooltip.svelte';
 
 const text = (s: string) => createRawSnippet(() => ({ render: () => `<span>${s}</span>` }));
 
 /** A focusable trigger, which is what the tooltip has to attach its name to. */
 const trigger = createRawSnippet(() => ({ render: () => '<button type="button">?</button>' }));
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+/** Moves the pointer onto the trigger and lets it rest there until the hint opens. */
+async function rest(wrapper: HTMLElement) {
+  await fireEvent.mouseEnter(wrapper);
+  vi.advanceTimersByTime(300);
+  await tick();
+}
 
 describe('Tooltip', () => {
   it('renders the trigger children', () => {
@@ -25,16 +35,72 @@ describe('Tooltip', () => {
     expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
   });
 
-  it('shows the tooltip text on mouse enter and hides on leave', async () => {
+  it('shows the tooltip text once the pointer rests and hides on leave', async () => {
     const { container, getByRole } = render(Tooltip, {
       props: { text: 'More info', children: text('?') },
     });
     const wrap = container.firstElementChild as HTMLElement;
-    await fireEvent.mouseEnter(wrap);
+    await rest(wrap);
     expect(getByRole('tooltip').textContent).toContain('More info');
     expect(getByRole('tooltip').classList.contains('invisible')).toBe(false);
     await fireEvent.mouseLeave(wrap);
     expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
+  });
+
+  it('stays shut for a pointer that only crosses the trigger', async () => {
+    // It is on its way to a control the hint would cover, and an open hint
+    // under the pointer takes the press.
+    const { container, getByRole } = render(Tooltip, {
+      props: { text: 'More info', children: text('?') },
+    });
+    const wrap = container.firstElementChild as HTMLElement;
+    const shut = () => getByRole('tooltip', { hidden: true }).classList.contains('invisible');
+    await fireEvent.mouseEnter(wrap);
+    vi.advanceTimersByTime(299);
+    await tick();
+    expect(shut()).toBe(true);
+    await fireEvent.mouseLeave(wrap);
+    vi.advanceTimersByTime(1000);
+    await tick();
+    expect(shut()).toBe(true);
+    await rest(wrap);
+    expect(shut()).toBe(false);
+  });
+
+  it('stays shut when the trigger is pressed before the hint opens', async () => {
+    const { container, getByRole } = render(Tooltip, {
+      props: { text: 'More info', children: trigger },
+    });
+    await fireEvent.mouseEnter(container.firstElementChild as HTMLElement);
+    await fireEvent.click(getByRole('button'));
+    vi.advanceTimersByTime(1000);
+    await tick();
+    expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
+  });
+
+  it('stays shut when focus leaves the trigger before the hint opens', async () => {
+    // A key that opens a menu moves focus into it, and a hint over the menu
+    // takes its first Escape.
+    const { container, getByRole } = render(Tooltip, {
+      props: { text: 'More info', children: trigger },
+    });
+    const button = getByRole('button');
+    button.focus();
+    await fireEvent.keyDown(button, { key: 'Escape' });
+    await fireEvent.mouseEnter(container.firstElementChild as HTMLElement);
+    button.blur();
+    vi.advanceTimersByTime(1000);
+    await tick();
+    expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
+  });
+
+  it('opens at once for a finger, which crosses no control on its way', async () => {
+    const { container, getByRole } = render(Tooltip, {
+      props: { text: 'More info', children: trigger },
+    });
+    await fireEvent.pointerOver(getByRole('button'), { pointerType: 'touch' });
+    await fireEvent.mouseEnter(container.firstElementChild as HTMLElement);
+    expect(getByRole('tooltip').classList.contains('invisible')).toBe(false);
   });
 
   it('opens on keyboard focus reaching the trigger', async () => {
@@ -91,7 +157,7 @@ describe('Tooltip', () => {
       props: { text: 'More info', children: trigger },
     });
     const wrap = container.firstElementChild as HTMLElement;
-    await fireEvent.mouseEnter(wrap);
+    await rest(wrap);
     expect(getByRole('tooltip').classList.contains('invisible')).toBe(false);
     await fireEvent.keyDown(wrap, { key: 'Escape' });
     expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
@@ -108,7 +174,7 @@ describe('Tooltip', () => {
       const heard: string[] = [];
       elsewhere.addEventListener('keydown', (e) => heard.push(e.key));
       elsewhere.focus();
-      await fireEvent.mouseEnter(container.firstElementChild as HTMLElement);
+      await rest(container.firstElementChild as HTMLElement);
       expect(getByRole('tooltip').classList.contains('invisible')).toBe(false);
       await fireEvent.keyDown(elsewhere, { key: 'Escape' });
       expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
@@ -132,12 +198,12 @@ describe('Tooltip', () => {
     button.addEventListener('pointerdown', (e) => e.stopPropagation());
     button.addEventListener('click', (e) => e.stopPropagation());
 
-    await fireEvent.mouseEnter(wrapper);
+    await rest(wrapper);
     expect(shut()).toBe(false);
     await fireEvent.pointerDown(button);
     expect(shut()).toBe(true);
 
-    await fireEvent.mouseEnter(wrapper);
+    await rest(wrapper);
     expect(shut()).toBe(false);
     await fireEvent.click(button);
     expect(shut()).toBe(true);
@@ -168,7 +234,7 @@ describe('Tooltip placement', () => {
     wrapper.getBoundingClientRect = () =>
       ({ top: 100, bottom: 130, left: 400, right: 430, width: 30, height: 30 }) as DOMRect;
 
-    await fireEvent.mouseEnter(wrapper);
+    await rest(wrapper);
 
     const tip = container.querySelector<HTMLElement>('[role="tooltip"]')!;
     expect(tip.className).toContain('fixed');
@@ -180,7 +246,7 @@ describe('Tooltip placement', () => {
   it('closes when anything scrolls, since a fixed box cannot follow its trigger', async () => {
     const { container } = render(Tooltip, { props: { text: 'Delete', children: trigger } });
     const wrapper = container.firstElementChild as HTMLElement;
-    await fireEvent.mouseEnter(wrapper);
+    await rest(wrapper);
     const tip = container.querySelector<HTMLElement>('[role="tooltip"]')!;
     expect(tip.classList.contains('invisible')).toBe(false);
 
@@ -222,7 +288,7 @@ describe('Tooltip stays inside the window', () => {
     const tip = container.querySelector<HTMLElement>('[role="tooltip"]')!;
     Object.defineProperty(tip, 'offsetWidth', { value: 120, configurable: true });
     Object.defineProperty(tip, 'offsetHeight', { value: 30, configurable: true });
-    await fireEvent.mouseEnter(wrapper);
+    await rest(wrapper);
     return tip;
   }
 
@@ -280,7 +346,7 @@ describe('Tooltip crossing to its hint', () => {
     wrapper.getBoundingClientRect = () => at as DOMRect;
     const tip = container.querySelector<HTMLElement>('[role="tooltip"]')!;
     tip.getBoundingClientRect = () => box as DOMRect;
-    await fireEvent.mouseEnter(wrapper);
+    await rest(wrapper);
     return { wrapper, tip, shut: () => tip.classList.contains('invisible') };
   }
 
