@@ -79,6 +79,11 @@
     hint?: string;
     required?: boolean;
     disabled?: boolean;
+    /**
+     * Locks the value and leaves the control reachable: it keeps its place in
+     * the Tab order, is announced as read-only and still submits its value.
+     */
+    readonly?: boolean;
     error?: string;
     /**
      * Ids of other elements that describe the control, separated by spaces,
@@ -144,6 +149,7 @@
     hint,
     required = false,
     disabled = false,
+    readonly = false,
     error,
     describedBy: callerIds,
     class: cls = '',
@@ -198,6 +204,12 @@
    * page took one id, and both labels named the first control.
    */
   const uid = $props.id();
+  /**
+   * The trigger of a read-only select. It hides the chevron drawn after it,
+   * which promises a list this control does not open.
+   */
+  const LOCKED = 'cursor-default [&+*]:hidden';
+
   const fieldId = $derived(id ?? uid);
 
   let triggerEl = $state<HTMLButtonElement | undefined>();
@@ -279,7 +291,7 @@
   });
 
   async function choose(option: SelectOption): Promise<void> {
-    if (option.disabled === true || loading) return;
+    if (option.disabled === true || loading || readonly) return;
     held = option;
     value = option.value;
     // The factory leaves the list open, because a multi-value control collects
@@ -312,7 +324,10 @@
   }
 
   $effect(() => {
-    if (box.open && searchEl !== undefined) searchEl.focus();
+    if (!box.open) return;
+    // A list still open when the control locks would offer picks it refuses.
+    if (readonly) box.close('outside');
+    else searchEl?.focus();
   });
 </script>
 
@@ -427,18 +442,20 @@
       aria-expanded={box.open}
       id={fieldId}
       {disabled}
-      onclick={() => box.toggle()}
+      onclick={() => {
+        if (!readonly) box.toggle();
+      }}
       onkeydown={(event) => {
-        box.onkeydown(event);
+        if (!readonly) box.onkeydown(event);
       }}
       aria-invalid={error ? 'true' : undefined}
       aria-required={required ? 'true' : undefined}
+      aria-readonly={readonly ? 'true' : undefined}
       aria-describedby={joinIds(describedBy(fieldId, error, hint), callerIds)}
       {...box.triggerAttrs}
-      class="{CONTROL_BASE} {controlBorder(
-        !!error,
-        assist.suggested,
-      )} flex cursor-pointer items-center gap-2 pe-8
+      class="{CONTROL_BASE} {controlBorder(!!error, assist.suggested)} flex {readonly
+        ? LOCKED
+        : 'cursor-pointer'} items-center gap-2 pe-8
           text-start"
     >
       {#if trigger}

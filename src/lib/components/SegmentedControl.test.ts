@@ -793,3 +793,43 @@ describe('SegmentedControl marks', () => {
     expect(getByRole('radiogroup').getAttribute('aria-describedby')).toBe('own');
   });
 });
+
+describe('SegmentedControl read-only', () => {
+  it('refuses a click and a key, and keeps one tab stop', async () => {
+    const onchange = vi.fn();
+    const { container, getByRole } = render(SegmentedControl, {
+      props: { label: 'Theme', options, value: 'light', readonly: true, onchange },
+    });
+    expect(getByRole('radiogroup').getAttribute('aria-readonly')).toBe('true');
+    expect(segments(container).some((s) => s.disabled)).toBe(false);
+
+    await fireEvent.click(segments(container)[1]);
+    await fireEvent.keyDown(segments(container)[0], { key: 'ArrowRight' });
+
+    expect(onchange).not.toHaveBeenCalled();
+    expect(checked(container)).toEqual(['true', 'false', 'false']);
+    // The arrow moved the focus, so every segment can still be read.
+    expect(document.activeElement).toBe(segments(container)[1]);
+    expect(tabbable(container)).toEqual([segments(container)[1]]);
+  });
+
+  it('drops the hrefs of a row of links and keeps each one focusable', () => {
+    const { getAllByRole, getByRole } = render(SegmentedControl, {
+      props: {
+        label: 'Range',
+        value: 'week',
+        readonly: true,
+        options: [
+          { value: 'week', label: 'Week', href: '?range=week' },
+          { value: 'month', label: 'Month', href: '?range=month' },
+        ],
+      },
+    });
+    const links = getAllByRole('link');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([null, null]);
+    expect(links.map((a) => a.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+    expect(links.map((a) => a.tabIndex)).toEqual([0, -1]);
+    // ARIA allows aria-readonly on a radiogroup and not on a group.
+    expect(getByRole('group').hasAttribute('aria-readonly')).toBe(false);
+  });
+});

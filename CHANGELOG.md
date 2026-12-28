@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Select`, `ColorField`, `SegmentedControl` and `Checkbox` take `readonly`, as `Textarea` and `PasswordInput` do. A read-only control keeps its place in the Tab order, is announced as read-only, refuses every click, key and paste, and still submits its value. It is drawn at full strength, where a disabled one is dimmed. The arrows still move the focus through a read-only `SegmentedControl` and the swatches of a `ColorField`, so every choice can be read. A read-only `SegmentedControl` of links announces each one as unavailable, because ARIA has no read-only state for a link. Use it in place of `disabled` where a person may read a value and not change it.
+
 ### Changed
 
 - A `Tooltip` opens once the pointer has stayed on its control for 300 ms, and so do the hints of `Button`, `CopyButton`, `SegmentedControl` and every other control that names itself with one. It opened at once, so a pointer that only crossed a control on its way to the button behind the hint landed on the hint, and the click did nothing. Keyboard focus and a tap still open it at once, and an open hint behaves as before. An app test that hovers a control and reads its hint has to wait for it.

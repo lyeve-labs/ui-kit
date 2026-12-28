@@ -38,6 +38,11 @@
     variant?: ChoiceVariant;
     required?: boolean;
     disabled?: boolean;
+    /**
+     * Locks the value and leaves the control reachable: it keeps its place in
+     * the Tab order, is announced as read-only and still submits its value.
+     */
+    readonly?: boolean;
     id?: string;
     name?: string;
     value?: string;
@@ -63,6 +68,7 @@
     variant = 'inline',
     required = false,
     disabled = false,
+    readonly = false,
     id = undefined,
     name = undefined,
     value = undefined,
@@ -140,7 +146,19 @@
   // and a stray click far from the box toggles the value.
   const rootClass = $derived(variant === 'card' ? FIELD_WRAP : `${FIELD_WRAP} items-start`);
 
+  /**
+   * What bind:checked writes: a tick made before the page hydrated, a form
+   * reset or a change. A read-only box takes none of them and puts the input
+   * back. Its default moves too, because a reset the reader clicks reaches
+   * here before the browser puts every input back to its default.
+   */
+  function take(next: boolean) {
+    if (!readonly) checked = next;
+    else if (inputEl) inputEl.defaultChecked = inputEl.checked = checked;
+  }
+
   function handleChange(e: Event & { currentTarget: HTMLInputElement }) {
+    if (readonly) return;
     // Disabled is enforced here as well as on the input. The native attribute
     // is what stops a real click, and it is the only thing that does, so a
     // change arriving any other way (a synthetic event, a script driving the
@@ -160,7 +178,11 @@
   }
 </script>
 
-<!-- bind:checked and not {checked}: a visitor can tick the box before the
+<!-- A required box nobody can tick would block its form for good, so a
+     read-only one drops the constraint, as the browser does for a read-only
+     text field.
+
+     bind:checked and not {checked}: a visitor can tick the box before the
      page hydrates. A one-way prop is written over the input when the page
      hydrates and clears that tick. The binding reads the input's live state
      instead, the same way the browser kept it. -->
@@ -171,21 +193,29 @@
     id={fieldId}
     {name}
     {value}
-    {required}
+    required={required && !readonly}
     {disabled}
-    bind:checked
+    bind:checked={() => checked, take}
     {indeterminate}
     aria-checked={indeterminate ? 'mixed' : undefined}
+    aria-readonly={readonly ? 'true' : undefined}
     aria-invalid={error ? 'true' : undefined}
     aria-labelledby={label ? `${fieldId}-label` : undefined}
     aria-describedby={messageId}
+    onclick={(e) => {
+      // The browser ignores a readonly attribute on a checkbox. A canceled
+      // click leaves it as it was, and Space arrives as a click too.
+      if (readonly) e.preventDefault();
+    }}
     onchange={handleChange}
-    class={CHOICE_INPUT}
+    class="{CHOICE_INPUT}{readonly ? ' aria-readonly:cursor-default' : ''}"
   />
 {/snippet}
 
 {#snippet mark()}
-  <span class="{choiceBox('checkbox', size, checked, indeterminate, assist.suggested)} mt-0.5">
+  <span
+    class="{choiceBox('checkbox', size, checked, indeterminate, assist.suggested, readonly)} mt-0.5"
+  >
     <!-- Both marks are stroked paths on one 10 by 8 grid. A Unicode check
          lands at whatever weight the reader's font gives it, visibly lighter
          than every other icon in the kit, and the mixed bar has no glyph that
@@ -265,13 +295,13 @@
          inside a ring on the card reads as two separate things to focus. -->
     <label class="relative block">
       {@render control()}
-      <span class="{choiceWrap('card', on, disabled)} {CHOICE_FOCUS}">
+      <span class="{choiceWrap('card', on, disabled, readonly)} {CHOICE_FOCUS}">
         {@render mark()}
         {@render body()}
       </span>
     </label>
   {:else}
-    <label class={choiceWrap('inline', on, disabled)}>
+    <label class={choiceWrap('inline', on, disabled, readonly)}>
       <span class="relative flex shrink-0 items-center justify-center">
         {@render control()}
         {@render mark()}
