@@ -21,6 +21,7 @@ import NoticeStory from './NoticeStory.svelte';
 import ReadOnlyStory from './ReadOnlyStory.svelte';
 import SortableListStory from './SortableListStory.svelte';
 import SplitPaneStory from './SplitPaneStory.svelte';
+import TabsPanelStory from './TabsPanelStory.svelte';
 import { styleWithKit } from './kit-css.js';
 
 const INK = { dark: 'rgb(11, 20, 34)', light: 'rgb(246, 247, 249)' };
@@ -301,6 +302,17 @@ for (const theme of ['dark', 'light'] as const) {
           .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
         expect(found, `${width}px`).toEqual([]);
         await shell.unmount();
+      }
+    });
+
+    test('Tabs over panels, on each tab', async ({ mount, page }) => {
+      await mount(TabsPanelStory);
+      await styled(page);
+      for (const name of ['Definition', 'History']) {
+        await page.getByRole('tab', { name }).click();
+        await expect(page.getByRole('tabpanel', { name })).toBeVisible();
+        await atRest(page);
+        expect(await blocking(page), name).toEqual([]);
       }
     });
 

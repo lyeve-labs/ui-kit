@@ -121,6 +121,8 @@ export type { FilterFn, FilterInput, FilterContext } from './internal/filter.js'
 // Navigation
 export { default as Breadcrumb } from './components/Breadcrumb.svelte';
 export { default as Tabs } from './components/Tabs.svelte';
+// The attributes that join an app's own panel to its tab in a Tabs strip.
+export { tabPanel } from './internal/tab-panel.js';
 export { default as Pagination } from './components/Pagination.svelte';
 export { default as StepIndicator } from './components/StepIndicator.svelte';
 export { default as Dropdown } from './components/Dropdown.svelte';
