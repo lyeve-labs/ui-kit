@@ -53,8 +53,19 @@ const WRAP_CARD = 'flex select-none items-start gap-2.5 rounded-lg border p-3 tr
  * carrying both resolves by stylesheet order and not by the order written here,
  * which is how a disabled option kept offering a pointer.
  */
-export function choiceWrap(variant: ChoiceVariant, checked: boolean, disabled: boolean): string {
-  const cursor = disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer';
+export function choiceWrap(
+  variant: ChoiceVariant,
+  checked: boolean,
+  disabled: boolean,
+  readonly = false,
+): string {
+  // A read-only option keeps its full strength, because its value is there to
+  // be read, and only stops answering the pointer.
+  const cursor = disabled
+    ? 'cursor-not-allowed opacity-50'
+    : readonly
+      ? 'cursor-default'
+      : 'cursor-pointer';
   if (variant === 'card') {
     // A card rests on the soft line a Card draws and firms under the pointer.
     // A selected card is tinted with no brand edge: the filled box or dot
@@ -65,7 +76,7 @@ export function choiceWrap(variant: ChoiceVariant, checked: boolean, disabled: b
     // behind body text drops the contrast below AA. The input covers the
     // card, so the pointer is over the input and the hover is a peer's.
     const paint = checked ? 'border-line bg-brand/8' : 'border-line bg-surface-2';
-    const hover = disabled ? '' : ' peer-hover:border-line-strong';
+    const hover = disabled || readonly ? '' : ' peer-hover:border-line-strong';
     return `${WRAP_CARD} ${paint}${hover} ${cursor}`;
   }
   return `${WRAP_INLINE} ${cursor}`;
@@ -107,6 +118,7 @@ export function choiceBox(
   checked: boolean,
   mixed: boolean,
   suggested = false,
+  readonly = false,
 ): string {
   const on = checked || mixed;
   const shape = kind === 'radio' ? 'rounded-full border-2' : 'rounded-xs border';
@@ -120,9 +132,14 @@ export function choiceBox(
       : suggested
         ? 'border-violet bg-violet text-ink'
         : 'border-brand bg-brand text-ink'
-    : CHOICE_EDGE;
+    : readonly
+      ? CHOICE_EDGE_STILL
+      : CHOICE_EDGE;
   return `${BOX_BASE} ${CHOICE_SQUARE[size]} ${shape} ${paint} ${CHOICE_FOCUS}`;
 }
+
+/** The edge of an empty box nobody can change, which does not answer the pointer. */
+const CHOICE_EDGE_STILL = 'border-line-choice bg-surface-2';
 
 /** The edge of an empty box or ring, which firms under the pointer unless the input is disabled. */
 export const CHOICE_EDGE =

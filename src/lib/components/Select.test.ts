@@ -623,3 +623,39 @@ describe('Select: a server search', () => {
     expect(trigger(container).textContent?.trim()).toBe('Xenon renamed');
   });
 });
+
+describe('Select read-only', () => {
+  it('opens for neither a click nor a key, and still posts its value', async () => {
+    const onvaluechange = vi.fn();
+    const { container } = render(Select, {
+      props: {
+        label: 'Plan',
+        name: 'plan',
+        options: PLANS,
+        value: 'beta',
+        readonly: true,
+        onvaluechange,
+      },
+    });
+    const button = trigger(container);
+    expect(button.getAttribute('aria-readonly')).toBe('true');
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toContain('Second');
+
+    await fireEvent.click(button);
+    for (const key of ['ArrowDown', 'Enter', ' ', 'F']) await fireEvent.keyDown(button, { key });
+
+    expect(rows(container)).toEqual([]);
+    expect(onvaluechange).not.toHaveBeenCalled();
+    const hidden = container.querySelector('input[type="hidden"]') as HTMLInputElement;
+    expect([hidden.value, hidden.disabled]).toEqual(['beta', false]);
+  });
+
+  it('closes an open list when it turns read-only', async () => {
+    const { container, rerender } = render(Select, { props: { label: 'Plan', options: PLANS } });
+    await fireEvent.click(trigger(container));
+    expect(trigger(container).getAttribute('aria-expanded')).toBe('true');
+    await rerender({ readonly: true });
+    expect(trigger(container).getAttribute('aria-expanded')).toBe('false');
+  });
+});

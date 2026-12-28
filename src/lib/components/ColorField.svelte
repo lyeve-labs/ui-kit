@@ -70,6 +70,11 @@
     /** Offers these colors as a radio group in place of the text field. */
     swatches?: ColorSwatch[];
     disabled?: boolean;
+    /**
+     * Locks the value and leaves the control reachable: it keeps its place in
+     * the Tab order, is announced as read-only and still submits its value.
+     */
+    readonly?: boolean;
     required?: boolean;
     id?: string;
     name?: string;
@@ -89,6 +94,7 @@
     describedBy: callerIds = undefined,
     swatches = undefined,
     disabled = false,
+    readonly = false,
     required = false,
     id = undefined,
     name = undefined,
@@ -163,6 +169,27 @@
     }
   }
 
+  let groupEl = $state<HTMLFieldSetElement | undefined>();
+  /**
+   * What the swatches bind to. The binding writes a pick made before the page
+   * hydrated, a form reset and a change. A read-only group takes none of them
+   * and puts its radios back. Their defaults move too, because a reset the
+   * reader clicks reaches here before the browser puts every input back to
+   * its default.
+   */
+  const picked = {
+    get value() {
+      return value;
+    },
+    set value(next: string) {
+      if (!readonly) value = next;
+      else
+        groupEl?.querySelectorAll<HTMLInputElement>('input[type="radio"]').forEach((radio) => {
+          radio.defaultChecked = radio.checked = radio.value === value;
+        });
+    },
+  };
+
   /** A stored value that no swatch offers any longer. */
   const missing = $derived(
     swatches !== undefined && value !== '' && !swatches.some((s) => s.value === value),
@@ -173,6 +200,7 @@
   <!-- role="radiogroup" over the fieldset's implicit "group", as RadioGroup
        does, so the group can carry its own validity. -->
   <fieldset
+    bind:this={groupEl}
     data-field
     data-no-ai={noAI ? '' : undefined}
     {id}
@@ -182,6 +210,7 @@
     aria-labelledby={assist.pending && label ? `${uid}-name` : undefined}
     aria-invalid={error ? 'true' : undefined}
     aria-required={required ? 'true' : undefined}
+    aria-readonly={readonly ? 'true' : undefined}
     aria-describedby={joinIds(describedBy(fieldId, error, missing ? value : hint), callerIds)}
   >
     {#if label}
@@ -205,14 +234,22 @@
             name={name ?? uid}
             value={swatch.value}
             aria-label={swatch.label}
-            bind:group={value}
+            bind:group={picked.value}
+            onclick={(e) => {
+              // The browser ignores a readonly attribute on a radio. A
+              // canceled click leaves the pick as it was, and an arrow key
+              // arrives as a click on the next radio.
+              if (readonly) e.preventDefault();
+            }}
           />
           <!-- The ring keeps a swatch the color of the page in sight, and a
                checked one draws a thicker ring in the text color, so the pick
                never rests on the swatch's own color. -->
           <span
             aria-hidden="true"
-            class="block size-7 cursor-pointer rounded-full ring-1 ring-line-strong peer-checked:ring-2 peer-checked:ring-fg peer-disabled:cursor-not-allowed peer-disabled:opacity-50 {TOUCH_GROW} {CHOICE_FOCUS}"
+            class="block size-7 {readonly
+              ? 'cursor-default'
+              : 'cursor-pointer'} rounded-full ring-1 ring-line-strong peer-checked:ring-2 peer-checked:ring-fg peer-disabled:cursor-not-allowed peer-disabled:opacity-50 {TOUCH_GROW} {CHOICE_FOCUS}"
             style:background-color={swatch.color}
           ></span>
         </label>
@@ -255,6 +292,7 @@
         type="text"
         {name}
         {disabled}
+        {readonly}
         {required}
         value={text}
         placeholder="#2F6FEB"

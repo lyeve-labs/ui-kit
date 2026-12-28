@@ -91,6 +91,14 @@
     name?: string;
     size?: Size;
     disabled?: boolean;
+    /**
+     * Locks the value and leaves the row reachable: it keeps its place in the
+     * Tab order, the arrows still read the other segments, and the value is
+     * still submitted. A row of links stops being followed, and each segment
+     * is announced as an unavailable link, because ARIA has no read-only
+     * state for a link.
+     */
+    readonly?: boolean;
     class?: string;
     /**
      * Draws a segment that carries an icon as the icon alone, for a row in a
@@ -121,6 +129,7 @@
     name = undefined,
     size = 'md',
     disabled = false,
+    readonly = false,
     class: klass = '',
     iconOnly = false,
     onchange = undefined,
@@ -262,7 +271,8 @@
 
   /*
    * In link mode the arrows move focus without moving the choice, since the
-   * choice is the URL and only following a link changes it. The tab stop
+   * choice is the URL and only following a link changes it. A read-only row
+   * does the same, since its choice cannot move. The tab stop
    * travels with focus while it is inside the group, and returns to the chosen
    * segment when focus leaves, so Tab re-enters on the one that is current.
    */
@@ -307,7 +317,7 @@
     // is what stops a real press, and it is the only thing that does, so a
     // change arriving any other way would still move the bound value with
     // nothing on screen to say so.
-    if (disabled) return;
+    if (disabled || readonly) return;
     const next = options[index];
     if (!next) return;
     if (next.value !== value) {
@@ -350,7 +360,7 @@
     // The arrows scroll the page, and Home and End jump it to the ends.
     e.preventDefault();
     if (disabled) return;
-    if (linked) roving = next;
+    if (linked || readonly) roving = next;
     else choose(next);
     revealSegment(next);
   }
@@ -395,8 +405,9 @@
     aria-label={labeledBy ? undefined : label}
     aria-labelledby={labeledBy}
     aria-invalid={error && !linked ? 'true' : undefined}
+    aria-readonly={readonly && !linked ? 'true' : undefined}
     aria-describedby={describedByIds}
-    onfocusout={linked ? onGroupFocusOut : undefined}
+    onfocusout={onGroupFocusOut}
     class="{stacked
       ? 'flex max-w-full flex-col'
       : 'inline-flex'} items-stretch rounded-lg border {error
@@ -410,12 +421,14 @@
       {@const Icon = option.icon}
       {@const bare = iconOnly && Icon !== undefined}
       {@const segment =
-        `${HIT_AREA} inline-flex coarse:min-w-control items-center justify-center whitespace-nowrap rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus disabled:cursor-not-allowed ` +
+        `${HIT_AREA} inline-flex coarse:min-w-control items-center justify-center whitespace-nowrap rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus disabled:cursor-not-allowed ${readonly ? 'cursor-default ' : ''}` +
         (bare ? `${SIZES[size].bare} flex-1` : SIZES[size].segment) +
         (stacked ? ` ${SIZES[size].stack}` : '') +
         (selected
           ? ' bg-brand/12 text-brand'
-          : ' text-muted not-disabled:not-aria-disabled:hover:text-fg not-disabled:not-aria-disabled:active:bg-surface not-disabled:not-aria-disabled:active:text-fg')}
+          : readonly
+            ? ' text-muted'
+            : ' text-muted not-disabled:not-aria-disabled:hover:text-fg not-disabled:not-aria-disabled:active:bg-surface not-disabled:not-aria-disabled:active:text-fg')}
       {#snippet content()}
         {#if Icon}
           <!-- With no label to set in bold, the chosen icon draws its lines
@@ -448,13 +461,16 @@
           <!--
           A plain anchor with no click handler, so the choice is a navigation
           the browser performs on its own. A disabled row drops the hrefs: an
-          anchor with no href is not a link, and aria-disabled says why.
+          anchor with no href is not a link, and aria-disabled says why. A
+          read-only row drops them too and keeps the link role, so a reader who
+          tabs to a segment hears what it is.
         -->
           <a
             data-segment
-            href={disabled ? undefined : safeHref(option.href)}
+            href={disabled || readonly ? undefined : safeHref(option.href)}
+            role={readonly ? 'link' : undefined}
             aria-current={selected ? 'page' : undefined}
-            aria-disabled={disabled ? 'true' : undefined}
+            aria-disabled={disabled || readonly ? 'true' : undefined}
             tabindex={disabled ? -1 : i === tabStop ? 0 : -1}
             onkeydown={(e) => onSegmentKeydown(e, i)}
             class="{segment} {disabled ? 'cursor-not-allowed' : ''}"

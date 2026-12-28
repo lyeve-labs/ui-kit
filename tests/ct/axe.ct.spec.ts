@@ -18,6 +18,7 @@ import Select from '../../src/lib/components/Select.svelte';
 import ListToolbarStory from './ListToolbarStory.svelte';
 import LowContrastStory from './LowContrastStory.svelte';
 import NoticeStory from './NoticeStory.svelte';
+import ReadOnlyStory from './ReadOnlyStory.svelte';
 import SortableListStory from './SortableListStory.svelte';
 import SplitPaneStory from './SplitPaneStory.svelte';
 import { styleWithKit } from './kit-css.js';
@@ -153,6 +154,13 @@ for (const theme of ['dark', 'light'] as const) {
     test('Board, read-only', async ({ mount, page }) => {
       await mount(BoardStory, { props: { readonly: true } });
       await styled(page);
+      expect(await blocking(page)).toEqual([]);
+    });
+
+    test('form controls, read-only', async ({ mount, page }) => {
+      await mount(ReadOnlyStory);
+      await styled(page);
+      await atRest(page);
       expect(await blocking(page)).toEqual([]);
     });
 

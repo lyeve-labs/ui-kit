@@ -150,3 +150,39 @@ describe('ColorField, from swatches', () => {
     form.remove();
   });
 });
+
+describe('ColorField read-only', () => {
+  it('locks the typed field through the native attribute', () => {
+    const { getByLabelText } = render(ColorField, {
+      props: { label: 'Brand', value: '#2F6FEB', readonly: true },
+    });
+    const input = getByLabelText('Brand') as HTMLInputElement;
+    expect(input.readOnly).toBe(true);
+    expect(input.disabled).toBe(false);
+  });
+
+  it('keeps the picked swatch through a click and a change', async () => {
+    const { getByRole } = render(ColorField, {
+      props: {
+        label: 'Brand',
+        value: 'brand',
+        readonly: true,
+        swatches: [
+          { value: 'brand', label: 'Brand', color: '#2F6FEB' },
+          { value: 'accent', label: 'Accent', color: '#F59E0B' },
+        ],
+      },
+    });
+    const picked = getByRole('radio', { name: 'Brand' }) as HTMLInputElement;
+    const other = getByRole('radio', { name: 'Accent' }) as HTMLInputElement;
+    expect(getByRole('radiogroup').getAttribute('aria-readonly')).toBe('true');
+    expect(picked.disabled).toBe(false);
+
+    await fireEvent.click(other);
+    expect([picked.checked, other.checked]).toEqual([true, false]);
+
+    other.checked = true;
+    await fireEvent.change(other);
+    expect([picked.checked, other.checked]).toEqual([true, false]);
+  });
+});
