@@ -216,6 +216,8 @@ test('keeps a status written as plain text on one line', async ({ mount, page })
   const line = (await crowded(page)).noteHeight;
   for (const width of [1024, 800, 680, 640]) {
     await page.setViewportSize({ width, height: 720 });
-    expect((await crowded(page)).noteHeight, `note at ${width}px`).toBe(line);
+    const bar = await crowded(page);
+    expect(bar.noteHeight, `note at ${width}px`).toBe(line);
+    expect(bar.reached, `navigation button at ${width}px`).toBe(true);
   }
 });

@@ -316,8 +316,8 @@ export const APP_HEADER =
  *
  * When the bar is short of room the account name in the actions gives way
  * first, because its menu says it again. Then the section name truncates. The
- * navigation button and every other action keep their boxes, so nothing in
- * the bar is ever drawn over the button.
+ * navigation button and every other action keep their boxes, so short actions
+ * are never drawn over the button.
  */
 export const APP_HEADER_ROW =
   'mx-auto grid min-w-0 max-w-page-wide flex-1 items-center gap-2 px-page-x ' +
@@ -326,6 +326,11 @@ export const APP_HEADER_ROW =
 /**
  * The header's end. Only an account menu, bare or in a wrapper of its own,
  * shrinks. A status an app writes as plain text would otherwise wrap.
+ *
+ * The slot is for short controls. The row makes room for the longest word of
+ * a sentence and not for the line it is drawn on, so a long message put here
+ * still runs over the navigation button. A field that is meant to shrink does
+ * so to its smallest size at once.
  */
 export const APP_HEADER_ACTIONS =
   'col-start-2 flex items-center justify-end gap-1 [&>:not(details,:has(>details))]:shrink-0';
