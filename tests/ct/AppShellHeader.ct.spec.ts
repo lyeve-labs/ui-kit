@@ -156,3 +156,68 @@ for (const { width } of WIDTHS) {
     expect(widths[1]).toBe(widths[0]);
   });
 }
+
+/** What each part of a crowded header got, and what a press on the navigation button reaches. */
+const crowded = (page: Page) =>
+  page.evaluate(() => {
+    const box = (el: Element | null) => el?.getBoundingClientRect() ?? null;
+    const nav = document.querySelector('header button[aria-label*="navigation"]')!;
+    const trigger = document.querySelector('[data-palette-trigger]')!;
+    const section = document.querySelector<HTMLElement>('[data-testid="app-crumb"]')!;
+    const account = document.querySelector<HTMLElement>('header summary span.truncate');
+    const at = box(nav)!;
+    const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+    const root = document.documentElement;
+    return {
+      reached: !!hit && nav.contains(hit),
+      gap: box(trigger)!.left - at.right,
+      sectionCut: section.scrollWidth > section.clientWidth,
+      accountWidth: box(account)?.width ?? 0,
+      accountCut: !!account && account.scrollWidth > account.clientWidth,
+      noteHeight: box(document.querySelector('[data-testid="note"]'))?.height ?? 0,
+      overflow: root.scrollWidth - root.clientWidth,
+    };
+  });
+
+for (const width of [1100, 1024, 800, 768, 680, 640]) {
+  test(`leaves the navigation button to the pointer at ${width}px beside a labeled status`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await mount(AppShellHeaderStory, { props: { pill: true, collapsible: true } });
+    await styleWithKit(page, 'dark', SOURCES);
+    const bar = await crowded(page);
+    expect(bar.reached).toBe(true);
+    expect(bar.gap).toBeGreaterThanOrEqual(0);
+    expect(bar.overflow).toBe(0);
+  });
+}
+
+test('gives up the account name before it cuts the section name', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await mount(AppShellHeaderStory, { props: { pill: true, collapsible: true } });
+  await styleWithKit(page, 'dark', SOURCES);
+  const seen: string[] = [];
+  for (let width = 1440; width >= 640; width -= 16) {
+    await page.setViewportSize({ width, height: 720 });
+    const bar = await crowded(page);
+    if (bar.sectionCut) expect(bar.accountWidth, `account name at ${width}px`).toBe(0);
+    seen.push(bar.sectionCut ? 'section' : bar.accountCut ? 'account' : 'whole');
+  }
+  // Each of the three was drawn on the way down, in that order.
+  expect(seen.filter((state, i) => state !== seen[i - 1])).toEqual(['whole', 'account', 'section']);
+});
+
+test('keeps a status written as plain text on one line', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await mount(AppShellHeaderStory, { props: { note: 'Saved 10:42', collapsible: true } });
+  await styleWithKit(page, 'dark', SOURCES);
+  const line = (await crowded(page)).noteHeight;
+  for (const width of [1024, 800, 680, 640]) {
+    await page.setViewportSize({ width, height: 720 });
+    const bar = await crowded(page);
+    expect(bar.noteHeight, `note at ${width}px`).toBe(line);
+    expect(bar.reached, `navigation button at ${width}px`).toBe(true);
+  }
+});
