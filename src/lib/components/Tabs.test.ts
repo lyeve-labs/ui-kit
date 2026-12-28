@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { tick, type ComponentProps } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tabPanel } from '../index.js';
 import Tabs from './Tabs.svelte';
 
 const items = [
@@ -637,5 +638,54 @@ describe('Tabs props', () => {
       props: { items, active: 'overview', label: 'Sections', onchange: vi.fn() },
     });
     expect(getByRole('tablist', { name: 'Sections' })).toBeTruthy();
+  });
+});
+
+describe('Tabs that name their panels', () => {
+  const props = { id: 'editor', items, active: 'overview', onchange: vi.fn() };
+
+  it('gives each tab an id and the id of the panel it opens', () => {
+    const { getAllByRole } = render(Tabs, { props });
+    const wired = getAllByRole('tab').map((tab) => [tab.id, tab.getAttribute('aria-controls')]);
+    expect(wired).toEqual([
+      ['editor-tab-overview', 'editor-panel-overview'],
+      ['editor-tab-activity', 'editor-panel-activity'],
+    ]);
+  });
+
+  it('hands the panel the attributes that point back at its tab', () => {
+    const { getByRole } = render(Tabs, { props });
+    const panel = document.createElement('div');
+    for (const [name, value] of Object.entries(tabPanel('editor', 'activity'))) {
+      panel.setAttribute(name, value);
+    }
+    document.body.append(panel);
+
+    const tab = getByRole('tab', { name: /Activity/ });
+    expect(getByRole('tabpanel', { name: /Activity/ })).toBe(panel);
+    expect(document.getElementById(tab.getAttribute('aria-controls') ?? '')).toBe(panel);
+    panel.remove();
+  });
+
+  it('puts the id on the tablist, so a page can find the strip by it', () => {
+    const { getByRole } = render(Tabs, { props });
+    expect(getByRole('tablist').id).toBe('editor');
+  });
+
+  it('points at no panel when the strip has no id', () => {
+    const { getAllByRole, getByRole } = render(Tabs, { props: { ...props, id: undefined } });
+    expect(getByRole('tablist').hasAttribute('id')).toBe(false);
+    for (const tab of getAllByRole('tab')) {
+      expect(tab.hasAttribute('id')).toBe(false);
+      expect(tab.hasAttribute('aria-controls')).toBe(false);
+    }
+  });
+
+  it('refuses an id on a strip of links, which open pages and not panels', () => {
+    const links = { items: [{ id: 'a', label: 'A', href: '/a' }], active: 'a', label: 'Pages' };
+    // @ts-expect-error A link opens a page, so there is no panel to name.
+    const named: ComponentProps<typeof Tabs> = { ...links, id: 'editor' };
+    const { getByRole } = render(Tabs, { props: named });
+    expect(getByRole('link').hasAttribute('aria-controls')).toBe(false);
   });
 });

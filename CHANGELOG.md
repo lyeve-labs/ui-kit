@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `Select`, `ColorField`, `SegmentedControl` and `Checkbox` take `readonly`, as `Textarea` and `PasswordInput` do. A read-only control keeps its place in the Tab order, is announced as read-only, refuses every click, key and paste, and still submits its value. It is drawn at full strength, where a disabled one is dimmed. The arrows still move the focus through a read-only `SegmentedControl` and the swatches of a `ColorField`, so every choice can be read. A read-only `SegmentedControl` of links announces each one as unavailable, because ARIA has no read-only state for a link. Use it in place of `disabled` where a person may read a value and not change it.
+- `Tabs` takes `id`, which the tablist carries. Each tab then has an id of its own and points at the panel it opens. The selected tab's panel has to be on the page. Spread `tabPanel(id, tab)`, exported beside it, on each panel, and a screen reader names the panel by its tab. A strip without `id` renders as before, and a strip of links takes none, because a link opens a page.
 
 ### Changed
 

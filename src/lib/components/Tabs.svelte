@@ -3,6 +3,7 @@
   import { formatCount } from '../internal/number.js';
   import { createScrollFades } from '../internal/scroll-fades.svelte.js';
   import ScrollFades from '../internal/ScrollFades.svelte';
+  import { panelId, tabId } from '../internal/tab-panel.js';
   import { TOUCH_GROW } from '../internal/touch.js';
 
   type Tab = { id: string; label: string; count?: number };
@@ -31,6 +32,8 @@
     items: (Tab & { href: string })[];
     /** Names the strip's nav among the other navs on the page. */
     label: string;
+    /** A link opens a page, so it has no panel to name. */
+    id?: undefined;
     /** Not called: following a link reports nothing. The page it opens does. */
     onchange?: (id: string) => void;
   };
@@ -40,6 +43,13 @@
     items: (Tab & { href?: undefined })[];
     /** Names the tablist, for a page with more than one strip. */
     label?: string;
+    /**
+     * The tablist's id, which also points each tab at the panel it opens.
+     * Spread `tabPanel(id, tab)` on each panel. The other panels may be left
+     * undrawn, but the selected tab's panel has to be on the page, so a strip
+     * whose panel folds away passes an id only while it is open.
+     */
+    id?: string;
     onchange: (id: string) => void;
   };
 
@@ -49,6 +59,7 @@
     class: cls = '',
     inHeader = false,
     label = undefined,
+    id = undefined,
     onchange = undefined,
   }: Links | Buttons = $props();
 
@@ -276,6 +287,7 @@
     bind:this={scroller}
     use:fades.track
     onfocusout={onStripFocusOut}
+    {id}
     role={linked ? undefined : 'tablist'}
     aria-label={linked ? undefined : label}
     class="relative flex gap-0.5 overflow-x-auto {inHeader
@@ -305,6 +317,8 @@
         <button
           type="button"
           role="tab"
+          id={id === undefined ? undefined : tabId(id, tab.id)}
+          aria-controls={id === undefined ? undefined : panelId(id, tab.id)}
           data-tab={tab.id}
           aria-selected={active === tab.id}
           tabindex={i === tabStop ? 0 : -1}
