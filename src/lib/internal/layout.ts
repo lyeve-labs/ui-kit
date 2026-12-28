@@ -313,9 +313,29 @@ export const APP_HEADER =
  * page is, so from 2xl the section name starts above the page's start edge
  * and the actions end above its end edge. The bar's surface and rule still
  * span the window.
+ *
+ * When the bar is short of room the account name in the actions gives way
+ * first, because its menu says it again. Then the section name truncates. The
+ * navigation button and every other action keep their boxes, so nothing in
+ * the bar is ever drawn over the button.
  */
 export const APP_HEADER_ROW =
-  'mx-auto flex min-w-0 max-w-page-wide flex-1 items-center gap-2 px-page-x';
+  'mx-auto grid min-w-0 max-w-page-wide flex-1 items-center gap-2 px-page-x ' +
+  'grid-cols-[minmax(min-content,max-content)_minmax(min-content,1fr)]';
+
+/**
+ * The header's end. Only an account menu, bare or in a wrapper of its own,
+ * shrinks. A status an app writes as plain text would otherwise wrap.
+ */
+export const APP_HEADER_ACTIONS =
+  'col-start-2 flex items-center justify-end gap-1 [&>:not(details,:has(>details))]:shrink-0';
+
+/**
+ * A line of text that truncates and asks its row for no width. Truncated text
+ * alone still counts at its full length in the row's smallest size, which
+ * then never gets below it.
+ */
+export const YIELDING_TEXT = 'grid grid-cols-[minmax(0,max-content)]';
 
 /**
  * An empty box at the header's end as wide as the page's scroll bar gutter.

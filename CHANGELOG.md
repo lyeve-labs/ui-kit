@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The navigation button in the `AppShell` header can always be pressed. Where the header's actions needed more room than a window left them, at 1024 pixels and below 800 for a console with a labeled status, they were drawn over the button and a click on it opened the palette. The account name now gives way first, because its menu shows it again, and then the section name is cut short. The button and every other action keep their size, and the header no longer makes the page scroll sideways at those widths.
+
 ## [0.75.0] - 2026-12-26
 
 ### Added

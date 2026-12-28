@@ -70,6 +70,7 @@
     APP_BRAND,
     APP_BRAND_RAIL,
     APP_HEADER,
+    APP_HEADER_ACTIONS,
     APP_HEADER_GUTTER,
     APP_HEADER_ROW,
     APP_PALETTE_KEYS,
@@ -79,6 +80,7 @@
     APP_SIDEBAR_EDGE,
     APP_SIDEBAR_RAIL,
     APP_SIDEBAR_WIDE,
+    YIELDING_TEXT,
   } from '../internal/layout.js';
 
   interface Props {
@@ -583,7 +585,7 @@
       >
         <header data-print="hide" class={APP_HEADER}>
           <div class={APP_HEADER_ROW}>
-            <div class="flex min-w-0 flex-1 items-center gap-2">
+            <div class="flex items-center gap-2">
               {#if isMobile}
                 <!-- 44px square, the smallest tap target SC 2.5.5 accepts. The -ms-2
                      pulls it back to the header's own gutter so the row it starts
@@ -611,14 +613,16 @@
                 </button>
               {/if}
               {#if crumb}
-                <span data-testid="app-crumb" class="truncate text-sm font-semibold text-fg">
-                  <span class="max-sm:hidden">{crumb.trail}</span>{crumb.current}
+                <span class={YIELDING_TEXT}>
+                  <span data-testid="app-crumb" class="truncate text-sm font-semibold text-fg">
+                    <span class="max-sm:hidden">{crumb.trail}</span>{crumb.current}
+                  </span>
                 </span>
               {/if}
             </div>
 
             {#if headerActions || commands}
-              <div class="flex shrink-0 items-center gap-1">
+              <div class={APP_HEADER_ACTIONS}>
                 {#if commands}
                   <!-- The keys are named on screen from md: up, where a reader
                        has a keyboard, and to a screen reader by
