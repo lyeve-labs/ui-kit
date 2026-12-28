@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A `Tooltip` opens once the pointer has stayed on its control for 300 ms, and so do the hints of `Button`, `CopyButton`, `SegmentedControl` and every other control that names itself with one. It opened at once, so a pointer that only crossed a control on its way to the button behind the hint landed on the hint, and the click did nothing. Keyboard focus and a tap still open it at once, and an open hint behaves as before. An app test that hovers a control and reads its hint has to wait for it.
+
 ### Fixed
 
 - The `AppShell` header no longer draws its actions over the navigation button. Where the actions needed more room than a window left them, at 1024 pixels and below 800 for a console with a labeled status, a click on the button opened the palette. The account name now gives way first, because its menu shows it again, and then the section name is cut short. The button and every other action keep their size, and the page no longer scrolls sideways at those widths. Keep what you put in `headerActions` short, because a sentence there still runs over the button.

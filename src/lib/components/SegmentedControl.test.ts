@@ -1,6 +1,6 @@
 import Moon from '@lucide/svelte/icons/moon';
 import Sun from '@lucide/svelte/icons/sun';
-import { fireEvent, render } from '@testing-library/svelte';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tick } from 'svelte';
@@ -724,7 +724,7 @@ describe('SegmentedControl drawn as icons', () => {
     dark.blur();
     await tick();
     await fireEvent.mouseEnter(dark.parentElement as HTMLElement);
-    expect(hint.className).not.toContain('invisible');
+    await waitFor(() => expect(hint.className).not.toContain('invisible'));
   });
 
   it('draws the chosen icon heavier, so the choice shows in more than color', () => {

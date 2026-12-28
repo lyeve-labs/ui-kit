@@ -128,21 +128,54 @@
    */
   let overBox = false;
 
+  /** Whether the pointer is a finger, which lands on a control and crosses none. */
+  let touch = false;
+
   function close() {
     grace = null;
     visible = false;
   }
 
+  /**
+   * How long the pointer stays on the trigger before the hint opens. A pointer
+   * that only crosses a trigger on its way to the control behind the hint
+   * would land on the hint, which holds itself open under it and takes the
+   * press. Modeled crossings of a 28 to 44 px trigger last up to 150 ms for a
+   * typical mouse hand, up to 225 for a slow one and up to 335 for a very slow
+   * one.
+   */
+  const WAIT = 300;
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+
   function show() {
+    clearTimeout(waiting);
     if (crossing !== close) crossing?.();
     grace = null;
     place();
     visible = true;
   }
 
+  // The pointer enters again on the way back from the gap, or on reaching the
+  // hint, and an open hint stays open.
+  function enter() {
+    if (visible || touch) return show();
+    clearTimeout(waiting);
+    waiting = setTimeout(show, WAIT);
+  }
+
+  // Ends the wait too. A key that moves focus into a menu would otherwise have
+  // the hint open over it and take its first Escape.
+  function shut() {
+    clearTimeout(waiting);
+    visible = false;
+  }
+
+  $effect(() => () => clearTimeout(waiting));
+
   // A pointer that left the window enters nothing and sends no more moves,
   // so its hint closes at once rather than waiting for it to come back.
   function leave(e: MouseEvent) {
+    clearTimeout(waiting);
     const box = document.getElementById(id);
     if (!visible || !wrapper || !box || !e.relatedTarget) return close();
     grace = graceArea(
@@ -245,14 +278,16 @@
 <span
   bind:this={wrapper}
   class="relative [:where(&)]:inline-flex {cls}"
-  onmouseenter={show}
+  onmouseenter={enter}
   onmouseleave={leave}
-  onpointerovercapture={(e) =>
-    (overBox = !!document.getElementById(id)?.contains(e.target as Node))}
+  onpointerovercapture={(e) => {
+    overBox = !!document.getElementById(id)?.contains(e.target as Node);
+    touch = e.pointerType === 'touch';
+  }}
   onfocusin={showOnFocus}
-  onfocusout={() => (visible = false)}
-  onpointerdowncapture={() => (visible = false)}
-  onclickcapture={() => (visible = false)}
+  onfocusout={shut}
+  onpointerdowncapture={shut}
+  onclickcapture={shut}
 >
   {@render children()}
   <!-- Always rendered, and shut with visibility rather than removed:
