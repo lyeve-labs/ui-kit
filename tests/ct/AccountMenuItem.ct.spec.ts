@@ -49,10 +49,12 @@ const paint = (item: Locator) =>
     return `${s.backgroundColor} ${s.color}`;
   });
 
-// Reduced motion leaves a 1ms transition, so a read waits for it to end.
-const settled = async (item: Locator, state: ':hover' | ':active') => {
-  await expect.poll(() => item.evaluate((el, s) => el.matches(s), state)).toBe(true);
-  await item.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+// Reduced motion leaves a 1ms transition, so a read waits until none runs. The
+// next change of paint cancels a running one, which rejects its `finished`.
+const settled = async (item: Locator, state: ':hover' | ':active' | '*' = '*') => {
+  await expect
+    .poll(() => item.evaluate((el, s) => el.matches(s) && el.getAnimations().length === 0, state))
+    .toBe(true);
   return paint(item);
 };
 
@@ -94,7 +96,7 @@ test.describe('on a touch device', () => {
     expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(false);
     for (const state of ['idle', 'loading'] as const) {
       const item = page.getByTestId(state).getByRole('button');
-      const rest = await paint(item);
+      const rest = await settled(item);
       const { x, y } = await center(item);
       await page.mouse.move(x, y);
       await page.mouse.down();
@@ -120,11 +122,11 @@ test('a loading item draws in GrayText in forced colors, as a disabled one does'
   await styleWithKit(page, 'dark');
   const disabled = page.getByTestId('disabled').getByRole('button');
   await disabled.evaluate((el) => ((el as HTMLButtonElement).disabled = true));
-  const ink = (id: string) =>
-    page
-      .getByTestId(id)
-      .getByRole('button')
-      .evaluate((el) => getComputedStyle(el).color);
+  const ink = async (id: string) => {
+    const item = page.getByTestId(id).getByRole('button');
+    await settled(item);
+    return item.evaluate((el) => getComputedStyle(el).color);
+  };
   const gray = await ink('disabled');
   expect(await ink('idle'), 'idle').not.toBe(gray);
   expect(await ink('loading'), 'loading').toBe(gray);

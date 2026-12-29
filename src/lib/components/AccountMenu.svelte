@@ -83,6 +83,9 @@
    */
   function closeAndReturn(): void {
     open = false;
+    // The browser tells of an opening in a later task. Until then `open` still
+    // reads false, and setting it closes nothing.
+    if (root) root.open = false;
     root?.querySelector('summary')?.focus();
   }
 
