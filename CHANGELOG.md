@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The `AppShell` header no longer draws its actions over the navigation button. Where the actions needed more room than a window left them, at 1024 pixels and below 800 for a console with a labeled status, a click on the button opened the palette. The account name now gives way first, because its menu shows it again, and then the section name is cut short. The button and every other action keep their size, and the page no longer scrolls sideways at those widths. Keep what you put in `headerActions` short, because a sentence there still runs over the button.
+- `AccountMenu` closes on a pick made right after it opens. The browser tells the page of an opening a moment later, and a pick before that left the menu open.
 
 ## [0.75.0] - 2026-12-26
 

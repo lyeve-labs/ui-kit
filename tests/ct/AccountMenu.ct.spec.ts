@@ -29,6 +29,19 @@ test('closes once a row is picked and gives focus back to the trigger', async ({
   await expect(page.getByTestId('sent')).toHaveText('1');
 });
 
+// The browser tells the page of an opening in a later task, so a pick in the
+// same one finds the menu open and the component still holding it shut.
+test('closes on a pick made before the opening is told', async ({ mount, page }) => {
+  await mount(AccountMenuStory);
+  const details = page.locator('details');
+  await details.evaluate((el) => {
+    el.querySelector('summary')!.click();
+    el.querySelector<HTMLElement>('a[href]')!.click();
+  });
+  await expect(details).toHaveJSProperty('open', false);
+  await expect(page.locator('summary')).toBeFocused();
+});
+
 // Chromium hides a shut panel without dropping its style, so an entrance set
 // at all times played once while the panel was hidden and at no opening.
 test('plays its entrance at each opening', async ({ mount, page }) => {
