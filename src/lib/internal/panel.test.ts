@@ -338,6 +338,74 @@ describe('placePanel', () => {
     action.destroy();
   });
 
+  it('flips above when its container runs past the bottom of the window', () => {
+    // A list taller than the window: the container has room below the row and
+    // the window has none, so the menu opened out of sight.
+    const f = mount({ anchor: [594, 622], clip: [100, 1000], natural: 118, viewport: 720 });
+    const action = placePanel(f.surface);
+    expect(hasAll(f.surface.className, PANEL_ABOVE)).toBe(true);
+    // 594 - 100 - 8
+    expect(f.list.style.maxHeight).toBe('min(var(--spacing-panel-max), 486px)');
+    action.destroy();
+  });
+
+  it('keeps to the part of its container an outer scroller shows, and follows its scroll', () => {
+    const f = mount({ anchor: [70, 98], clip: [-400, 1000], natural: 118, viewport: 720 });
+    const outer = document.createElement('div');
+    outer.style.overflowY = 'auto';
+    outer.getBoundingClientRect = () => rect(56, 300);
+    Object.defineProperty(outer, 'clientHeight', { value: 244 });
+    Object.defineProperty(outer, 'clientWidth', { value: 0 });
+    f.clip.replaceWith(outer);
+    outer.append(f.clip);
+    const action = placePanel(f.surface);
+    expect(hasAll(f.surface.className, PANEL_BELOW)).toBe(true);
+    // 300 - 98 - 8
+    expect(f.list.style.maxHeight).toBe('min(var(--spacing-panel-max), 194px)');
+    f.anchor.getBoundingClientRect = () => rect(200, 228);
+    outer.dispatchEvent(new Event('scroll'));
+    expect(hasAll(f.surface.className, PANEL_ABOVE)).toBe(true);
+    // 200 - 56 - 8
+    expect(f.list.style.maxHeight).toBe('min(var(--spacing-panel-max), 136px)');
+    action.destroy();
+  });
+
+  it('keeps the place in its list when a container scrolls', () => {
+    const f = mount({ anchor: [300, 340], clip: [100, 700], natural: 440 });
+    const action = placePanel(f.surface);
+    f.list.scrollTop = 120;
+    // A browser clamps the place while the list stands at its full height.
+    const style = f.list.style;
+    let height = style.maxHeight;
+    Object.defineProperty(style, 'maxHeight', {
+      configurable: true,
+      get: () => height,
+      set: (next: string) => {
+        height = next;
+        if (next === '') f.list.scrollTop = 40;
+      },
+    });
+    f.clip.dispatchEvent(new Event('scroll'));
+    expect(f.list.scrollTop).toBe(120);
+    action.destroy();
+  });
+
+  it('ignores the scrollers around a fixed overlay, which do not clip it', () => {
+    const f = mount({ anchor: [400, 440], clip: [100, 700], natural: 200 });
+    const outer = document.createElement('div');
+    outer.style.overflowY = 'auto';
+    outer.getBoundingClientRect = () => rect(0, 450);
+    Object.defineProperty(outer, 'clientHeight', { value: 450 });
+    const overlay = document.createElement('div');
+    overlay.style.position = 'fixed';
+    f.clip.replaceWith(outer);
+    outer.append(overlay);
+    overlay.append(f.clip);
+    const action = placePanel(f.surface);
+    expect(hasAll(f.surface.className, PANEL_BELOW)).toBe(true);
+    action.destroy();
+  });
+
   it('caps an uncapped region by the room alone', () => {
     // A calendar is a fixed grid taller than the token cap sized for a list of
     // rows. Under the token every month would scroll. Under the room alone it
@@ -568,6 +636,118 @@ describe('placePanel', () => {
       expect(f.anchor.style.marginBottom).toBe('291px');
       expect(f.list.style.maxHeight).toBe('');
       action.destroy();
+    });
+
+    it('makes no room for a list that a scroll carries to where neither side holds it', () => {
+      // An open menu whose row the reader scrolls to the window's edge. Making
+      // room then pushed the rows under it down and moved the reader's scroll.
+      const f = mount({ anchor: [300, 340], clip: [280, 700], natural: 118 });
+      const action = placePanel(f.surface);
+      const cap = f.list.style.maxHeight;
+      const scroll = vi.fn();
+      f.clip.scrollBy = scroll;
+      Object.defineProperty(f.list, 'scrollHeight', { get: () => 118 });
+      f.anchor.getBoundingClientRect = () => rect(740, 780);
+      f.clip.getBoundingClientRect = () => rect(720, 1140);
+      f.clip.dispatchEvent(new Event('scroll'));
+      expect(f.anchor.style.marginBottom).toBe('');
+      expect(f.list.style.maxHeight).toBe(cap);
+      expect(hasAll(f.surface.className, PANEL_BELOW)).toBe(true);
+      expect(scroll).not.toHaveBeenCalled();
+      // A phone's address bar folds away as the page scrolls, which resizes the window.
+      window.dispatchEvent(new Event('resize'));
+      expect(f.anchor.style.marginBottom).toBe('');
+      expect(scroll).not.toHaveBeenCalled();
+      // Back where a side holds it, and then in a window that holds it no longer.
+      f.anchor.getBoundingClientRect = () => rect(300, 340);
+      f.clip.getBoundingClientRect = () => rect(280, 700);
+      f.clip.dispatchEvent(new Event('scroll'));
+      f.clip.getBoundingClientRect = () => rect(280, 360);
+      window.dispatchEvent(new Event('resize'));
+      expect(f.anchor.style.marginBottom).not.toBe('');
+      action.destroy();
+    });
+
+    it('keeps a panel above its anchor on such a scroll', () => {
+      const f = mount({ anchor: [700, 740], natural: 118 });
+      Object.defineProperty(f.list, 'scrollHeight', { get: () => 118 });
+      const action = placePanel(f.surface);
+      expect(hasAll(f.surface.className, PANEL_ABOVE)).toBe(true);
+      // A window of 160px holds neither side of an anchor in its middle.
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 160 });
+      f.anchor.getBoundingClientRect = () => rect(60, 100);
+      window.dispatchEvent(new Event('scroll'));
+      expect(hasAll(f.surface.className, PANEL_ABOVE)).toBe(true);
+      expect(f.anchor.style.marginBottom).toBe('');
+      action.destroy();
+    });
+
+    it('still fits sideways when the window narrows after such a scroll', () => {
+      const width = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+      try {
+        const wide = (top: number, bottom: number): DOMRect =>
+          ({ ...rect(top, bottom), left: 200, right: 300, width: 100 }) as DOMRect;
+        const f = mount({ anchor: [300, 340], clip: [280, 700], natural: 118 });
+        f.clip.getBoundingClientRect = () => ({ ...rect(280, 700), right: 1280 }) as DOMRect;
+        f.anchor.getBoundingClientRect = () => wide(300, 340);
+        Object.defineProperty(f.list, 'scrollHeight', { get: () => 118 });
+        Object.defineProperty(f.surface, 'offsetWidth', { value: 144 });
+        const action = placePanel(f.surface);
+        expect(f.surface.style.translate).toBe('');
+        f.anchor.getBoundingClientRect = () => wide(740, 780);
+        f.clip.getBoundingClientRect = () => ({ ...rect(720, 1140), right: 1280 }) as DOMRect;
+        f.clip.dispatchEvent(new Event('scroll'));
+        expect(f.surface.style.translate).toBe('');
+        f.clip.getBoundingClientRect = () => ({ ...rect(720, 1140), right: 320 }) as DOMRect;
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
+        window.dispatchEvent(new Event('resize'));
+        // It ends with its anchor at 300, where it ran on to 344.
+        expect(f.surface.style.translate).toBe('-44px');
+        expect(f.anchor.style.marginBottom).toBe('');
+        action.destroy();
+      } finally {
+        if (width) Object.defineProperty(window, 'innerWidth', width);
+      }
+    });
+
+    it('scrolls each container around it until the panel is in view', () => {
+      const f = short({ natural: 98, rows: 2 });
+      const outer = document.createElement('div');
+      outer.style.overflowY = 'auto';
+      outer.getBoundingClientRect = () => rect(90, 190);
+      Object.defineProperty(outer, 'clientHeight', { value: 100 });
+      f.clip.replaceWith(outer);
+      outer.append(f.clip);
+      let top = 178;
+      f.surface.getBoundingClientRect = () => rect(top, top + 98);
+      const inner = vi.fn((_x: number, by: number) => void (top -= by));
+      const around = vi.fn((_x: number, by: number) => void (top -= by));
+      f.clip.scrollBy = inner as unknown as typeof f.clip.scrollBy;
+      outer.scrollBy = around as unknown as typeof outer.scrollBy;
+      const action = placePanel(f.surface);
+      // To the top of the first at 100, then on to the top of the second at 90.
+      expect(inner).toHaveBeenCalledWith(0, 78);
+      expect(around).toHaveBeenCalledWith(0, 10);
+      action.destroy();
+    });
+
+    it('scrolls the window for a panel in the page and never for one in a fixed overlay', () => {
+      for (const position of ['static', 'fixed']) {
+        const f = short({ natural: 287, uncapped: true });
+        f.surface.getBoundingClientRect = () => rect(778, 1065);
+        const overlay = document.createElement('div');
+        overlay.style.position = position;
+        f.clip.replaceWith(overlay);
+        overlay.append(f.clip);
+        const page = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+        const action = placePanel(f.surface);
+        // 778 + 287 + 8 - 800
+        if (position === 'static') expect(page).toHaveBeenCalledWith(0, 273);
+        else expect(page).not.toHaveBeenCalled();
+        action.destroy();
+        page.mockRestore();
+      }
     });
 
     it('still caps a list to a side that holds a few of its rows', () => {
