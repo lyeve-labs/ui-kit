@@ -668,6 +668,20 @@ describe('placePanel', () => {
       action.destroy();
     });
 
+    it('keeps a panel above its anchor on such a scroll', () => {
+      const f = mount({ anchor: [700, 740], natural: 118 });
+      Object.defineProperty(f.list, 'scrollHeight', { get: () => 118 });
+      const action = placePanel(f.surface);
+      expect(hasAll(f.surface.className, PANEL_ABOVE)).toBe(true);
+      // A window of 160px holds neither side of an anchor in its middle.
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 160 });
+      f.anchor.getBoundingClientRect = () => rect(60, 100);
+      window.dispatchEvent(new Event('scroll'));
+      expect(hasAll(f.surface.className, PANEL_ABOVE)).toBe(true);
+      expect(f.anchor.style.marginBottom).toBe('');
+      action.destroy();
+    });
+
     it('still fits sideways when the window narrows after such a scroll', () => {
       const width = Object.getOwnPropertyDescriptor(window, 'innerWidth');
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
@@ -682,8 +696,10 @@ describe('placePanel', () => {
         const action = placePanel(f.surface);
         expect(f.surface.style.translate).toBe('');
         f.anchor.getBoundingClientRect = () => wide(740, 780);
-        f.clip.getBoundingClientRect = () => ({ ...rect(720, 1140), right: 320 }) as DOMRect;
+        f.clip.getBoundingClientRect = () => ({ ...rect(720, 1140), right: 1280 }) as DOMRect;
         f.clip.dispatchEvent(new Event('scroll'));
+        expect(f.surface.style.translate).toBe('');
+        f.clip.getBoundingClientRect = () => ({ ...rect(720, 1140), right: 320 }) as DOMRect;
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
         window.dispatchEvent(new Event('resize'));
         // It ends with its anchor at 300, where it ran on to 344.
