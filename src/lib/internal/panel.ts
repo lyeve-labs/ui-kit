@@ -220,23 +220,29 @@ function leastHeight(list: HTMLElement, capped: boolean): number {
 }
 
 /**
- * The nearest ancestor that clips or scrolls its content.
+ * The ancestors that clip or scroll their content, the nearest first.
  *
  * A modal body, a drawer body and a scrolling card all crop what floats past
- * them, so the room a panel has is the room inside that ancestor and not the
- * room in the window. The walk stops short of body and html: an open overlay
- * sets overflow hidden on the body to lock the page, and the body's rect is
- * the document's, not the viewport's. A DOM that computes no style reports an
- * empty string, and an overflow nobody stated is visible.
+ * them, so the room a panel has is the room inside them and not the room in
+ * the window. Each one counts: a table's own scroller is as tall as its rows
+ * and runs on past the region of the page that scrolls it. The walk ends at a
+ * fixed element, which no scroller around it clips, and stops short of body
+ * and html: an open overlay sets overflow hidden on the body to lock the page,
+ * and the body's rect is the document's, not the viewport's. A DOM that
+ * computes no style reports an empty string, and an overflow nobody stated is
+ * visible.
  */
-function clippingAncestor(node: HTMLElement): HTMLElement | null {
-  let cursor = node.parentElement;
-  while (cursor !== null && cursor !== document.body && cursor !== document.documentElement) {
-    const overflow = getComputedStyle(cursor).overflowY;
-    if (overflow !== '' && overflow !== 'visible') return cursor;
-    cursor = cursor.parentElement;
+function clippingAncestors(node: HTMLElement): HTMLElement[] {
+  const found: HTMLElement[] = [];
+  let cursor = node;
+  while (getComputedStyle(cursor).position !== 'fixed') {
+    const parent = cursor.parentElement;
+    if (parent === null || parent === document.body || parent === document.documentElement) break;
+    const overflow = getComputedStyle(parent).overflowY;
+    if (overflow !== '' && overflow !== 'visible') found.push(parent);
+    cursor = parent;
   }
-  return null;
+  return found;
 }
 
 /**
@@ -305,24 +311,24 @@ function swap(node: HTMLElement, remove: string, add: string): void {
  * is brought into view. The room is kept until the panel closes, because the
  * container it lengthened would otherwise read as room to spare.
  *
- * The room is what the reader can see: the clipping ancestor's box inside its
- * borders and scrollbars, within the viewport. A panel that would run past
+ * The room is what the reader can see: the box of every clipping ancestor
+ * inside its borders and scrollbars, within the viewport. A panel that would run past
  * the left or the right edge of it first aligns with its anchor's other edge,
  * so a calendar under a field at the end of a row ends where the field ends.
  * When that does not fit either, it slides back inside the room and keeps
  * PANEL_EDGE_GAP from the edge it meets, and one wider than the room shrinks
  * to it.
  *
- * Measured on mount, on resize and on scroll of the clipping ancestor, since
- * each moves the anchor relative to the edge. Scroll does not bubble, so the
- * list's own scrolling never re-measures. A server render has no window and
+ * Measured on mount, on resize and on scroll of the window or a clipping
+ * ancestor, since each moves the anchor relative to the edge. Scroll does not
+ * bubble, so the list's own scrolling never re-measures. A server render has no window and
  * does nothing.
  */
 export function placePanel(node: HTMLElement): { destroy(): void } {
   if (typeof window === 'undefined') return { destroy() {} };
 
   const anchor = node.offsetParent instanceof HTMLElement ? node.offsetParent : node.parentElement;
-  const clip = anchor === null ? null : clippingAncestor(anchor);
+  const clips = anchor === null ? [] : clippingAncestors(anchor);
   const list = node.querySelector<HTMLElement>(`[${PANEL_LIST_ATTR}]`);
   const capped = list?.getAttribute(PANEL_LIST_ATTR) !== PANEL_LIST_UNCAPPED;
   let reserved = false;
@@ -336,11 +342,12 @@ export function placePanel(node: HTMLElement): { destroy(): void } {
     if (list !== null) list.style.maxHeight = '';
 
     const rect = anchor.getBoundingClientRect();
-    const clipBox = clip === null ? null : innerBox(clip);
-    const clipTop = clipBox?.top ?? 0;
-    const clipBottom = clipBox?.bottom ?? window.innerHeight;
-    const below = clipBottom - rect.bottom - PANEL_EDGE_GAP;
-    const above = rect.top - clipTop - PANEL_EDGE_GAP;
+    const boxes = clips.map(innerBox);
+    const below =
+      Math.min(window.innerHeight, ...boxes.map((box) => box.bottom)) -
+      rect.bottom -
+      PANEL_EDGE_GAP;
+    const above = rect.top - Math.max(0, ...boxes.map((box) => box.top)) - PANEL_EDGE_GAP;
 
     const natural = node.scrollHeight;
     // What the surface adds around the list, a search field for instance, is
@@ -353,7 +360,7 @@ export function placePanel(node: HTMLElement): { destroy(): void } {
     else swap(node, PANEL_ABOVE, PANEL_BELOW);
 
     // A panel past the room beside its anchor comes back inside what the
-    // reader can see, which is the clip and the viewport both: the calendar
+    // reader can see, which is every clip and the viewport: the calendar
     // under a finger is as wide as a 320px phone, and its field starts at the
     // page gutter or inside a modal body's padding. It first tries its
     // anchor's other edge, then slides, keeping the gap when the room holds
@@ -367,8 +374,8 @@ export function placePanel(node: HTMLElement): { destroy(): void } {
     // capped.
     node.style.maxWidth = '';
     const viewport = document.documentElement.clientWidth || window.innerWidth;
-    const lo = Math.max(0, clipBox?.left ?? 0);
-    const hi = Math.min(viewport, clipBox?.right ?? viewport);
+    const lo = Math.max(0, ...boxes.map((box) => box.left));
+    const hi = Math.min(viewport, ...boxes.map((box) => box.right));
     const span = hi - lo;
     if (node.offsetWidth > span) node.style.maxWidth = `${span}px`;
     const width = node.offsetWidth;
@@ -399,31 +406,35 @@ export function placePanel(node: HTMLElement): { destroy(): void } {
   }
 
   /**
-   * Scrolls the container down until the panel's bottom is in view, or its
-   * top when it is taller than the container. Down only: scrollIntoView also
-   * scrolls sideways, and a modal body on a 320px phone took a 20px sideways
-   * scroll from the room the panel's slide back had already made up.
+   * Scrolls each container down, and then the window, until the panel's bottom
+   * is in view, or its top when it is taller than the container. Down only:
+   * scrollIntoView also scrolls sideways, and a modal body on a 320px phone
+   * took a 20px sideways scroll from the room the panel's slide back had
+   * already made up.
    */
   function reveal(): void {
-    const target = clip ?? window;
-    if (typeof target.scrollBy !== 'function') return;
-    const top = node.getBoundingClientRect().top;
-    const clipTop = clip === null ? 0 : clip.getBoundingClientRect().top;
-    const clipBottom = clip === null ? window.innerHeight : clip.getBoundingClientRect().bottom;
-    const by = Math.min(top + node.offsetHeight + PANEL_EDGE_GAP - clipBottom, top - clipTop);
-    if (by > 0) target.scrollBy(0, by);
+    for (const target of [...clips, window]) {
+      if (typeof target.scrollBy !== 'function') continue;
+      const top = node.getBoundingClientRect().top;
+      const edge =
+        'innerHeight' in target
+          ? { top: 0, bottom: window.innerHeight }
+          : target.getBoundingClientRect();
+      const by = Math.min(top + node.offsetHeight + PANEL_EDGE_GAP - edge.bottom, top - edge.top);
+      if (by > 0) target.scrollBy(0, by);
+    }
   }
 
   measure();
 
-  const scroller: EventTarget = clip ?? window;
+  const scrollers: EventTarget[] = [window, ...clips];
   window.addEventListener('resize', measure, { passive: true });
-  scroller.addEventListener('scroll', measure, { passive: true });
+  for (const s of scrollers) s.addEventListener('scroll', measure, { passive: true });
 
   return {
     destroy() {
       window.removeEventListener('resize', measure);
-      scroller.removeEventListener('scroll', measure);
+      for (const s of scrollers) s.removeEventListener('scroll', measure);
       if (reserved && anchor !== null) anchor.style.marginBottom = '';
     },
   };

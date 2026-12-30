@@ -338,6 +338,54 @@ describe('placePanel', () => {
     action.destroy();
   });
 
+  it('flips above when its container runs past the bottom of the window', () => {
+    // A list taller than the window: the container has room below the row and
+    // the window has none, so the menu opened out of sight.
+    const f = mount({ anchor: [594, 622], clip: [100, 1000], natural: 118, viewport: 720 });
+    const action = placePanel(f.surface);
+    expect(hasAll(f.surface.className, PANEL_ABOVE)).toBe(true);
+    // 594 - 100 - 8
+    expect(f.list.style.maxHeight).toBe('min(var(--spacing-panel-max), 486px)');
+    action.destroy();
+  });
+
+  it('keeps to the part of its container an outer scroller shows, and follows its scroll', () => {
+    const f = mount({ anchor: [70, 98], clip: [-400, 1000], natural: 118, viewport: 720 });
+    const outer = document.createElement('div');
+    outer.style.overflowY = 'auto';
+    outer.getBoundingClientRect = () => rect(56, 300);
+    Object.defineProperty(outer, 'clientHeight', { value: 244 });
+    Object.defineProperty(outer, 'clientWidth', { value: 0 });
+    f.clip.replaceWith(outer);
+    outer.append(f.clip);
+    const action = placePanel(f.surface);
+    expect(hasAll(f.surface.className, PANEL_BELOW)).toBe(true);
+    // 300 - 98 - 8
+    expect(f.list.style.maxHeight).toBe('min(var(--spacing-panel-max), 194px)');
+    f.anchor.getBoundingClientRect = () => rect(200, 228);
+    outer.dispatchEvent(new Event('scroll'));
+    expect(hasAll(f.surface.className, PANEL_ABOVE)).toBe(true);
+    // 200 - 56 - 8
+    expect(f.list.style.maxHeight).toBe('min(var(--spacing-panel-max), 136px)');
+    action.destroy();
+  });
+
+  it('ignores the scrollers around a fixed overlay, which do not clip it', () => {
+    const f = mount({ anchor: [400, 440], clip: [100, 700], natural: 200 });
+    const outer = document.createElement('div');
+    outer.style.overflowY = 'auto';
+    outer.getBoundingClientRect = () => rect(0, 450);
+    Object.defineProperty(outer, 'clientHeight', { value: 450 });
+    const overlay = document.createElement('div');
+    overlay.style.position = 'fixed';
+    f.clip.replaceWith(outer);
+    outer.append(overlay);
+    overlay.append(f.clip);
+    const action = placePanel(f.surface);
+    expect(hasAll(f.surface.className, PANEL_BELOW)).toBe(true);
+    action.destroy();
+  });
+
   it('caps an uncapped region by the room alone', () => {
     // A calendar is a fixed grid taller than the token cap sized for a list of
     // rows. Under the token every month would scroll. Under the room alone it
