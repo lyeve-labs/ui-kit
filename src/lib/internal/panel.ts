@@ -336,6 +336,7 @@ export function placePanel(node: HTMLElement): { destroy(): void } {
   const list = node.querySelector<HTMLElement>(`[${PANEL_LIST_ATTR}]`);
   const capped = list?.getAttribute(PANEL_LIST_ATTR) !== PANEL_LIST_UNCAPPED;
   let reserved = false;
+  let declined = false;
 
   function measure(event?: Event): void {
     // Measuring opens the list to its full height, where a browser clamps the
@@ -369,12 +370,15 @@ export function placePanel(node: HTMLElement): { destroy(): void } {
     const reserve =
       reserved || (list !== null && chrome + leastHeight(list, capped) > Math.max(above, below));
     // Room is made for a panel as it opens. The reader who scrolls an open
-    // one to an edge is moving the page, and it stays as it was until there
-    // is room again.
-    if (list !== null && scrolled && reserve && !reserved) {
+    // one to an edge is moving the page, so it stays as it was until a side
+    // holds it again. A resize on the way makes none either: a phone's address
+    // bar folds away as the page scrolls.
+    if (list !== null && (scrolled || declined) && reserve && !reserved) {
+      declined = true;
       list.style.maxHeight = cap;
       return;
     }
+    declined = false;
     const flip = !reserve && natural > below && above > below;
     if (flip) swap(node, PANEL_BELOW, PANEL_ABOVE);
     else swap(node, PANEL_ABOVE, PANEL_BELOW);

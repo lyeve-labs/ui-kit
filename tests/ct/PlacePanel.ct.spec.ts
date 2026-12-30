@@ -189,6 +189,30 @@ test.describe('the row menus of a list longer than the window', () => {
     });
   }
 
+  test('scroll the region to a menu opened from a row with no room on either side', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(PlacePanelRowsStory, { props: { count: 5, around: 900 } });
+    await styleWithKit(page, 'light', SOURCES);
+    const at = await page.evaluate(async () => {
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      const region = document.getElementById('region')!;
+      const trigger = region.querySelector<HTMLElement>('tbody button')!;
+      const bottom = region.getBoundingClientRect().bottom;
+      region.scrollTop += trigger.getBoundingClientRect().bottom - (bottom - 80);
+      await frame();
+      trigger.click();
+      await frame();
+      const items = [...region.querySelectorAll('[role="menuitem"]')];
+      return { bottom, items: items.map((item) => item.getBoundingClientRect().bottom) };
+    });
+    expect(at.items).toHaveLength(3);
+    for (const item of at.items) expect(item).toBeLessThanOrEqual(at.bottom);
+  });
+
   test('stay with their row while the reader scrolls it to the edge', async ({ mount, page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await mount(PlacePanelRowsStory, { props: { count: 5, around: 900 } });
@@ -228,7 +252,8 @@ test('a calendar in a short dialog leaves the page behind it where it was', asyn
   mount,
   page,
 }) => {
-  await page.setViewportSize({ width: 844, height: 390 });
+  // Short enough that the calendar ends below the window even once the dialog has scrolled.
+  await page.setViewportSize({ width: 667, height: 300 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await mount(PlacePanelModalStory);
   await styleWithKit(page, 'light', SOURCES);

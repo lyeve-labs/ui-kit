@@ -654,6 +654,17 @@ describe('placePanel', () => {
       expect(f.list.style.maxHeight).toBe(cap);
       expect(hasAll(f.surface.className, PANEL_BELOW)).toBe(true);
       expect(scroll).not.toHaveBeenCalled();
+      // A phone's address bar folds away as the page scrolls, which resizes the window.
+      window.dispatchEvent(new Event('resize'));
+      expect(f.anchor.style.marginBottom).toBe('');
+      expect(scroll).not.toHaveBeenCalled();
+      // Back where a side holds it, and then in a window that holds it no longer.
+      f.anchor.getBoundingClientRect = () => rect(300, 340);
+      f.clip.getBoundingClientRect = () => rect(280, 700);
+      f.clip.dispatchEvent(new Event('scroll'));
+      f.clip.getBoundingClientRect = () => rect(280, 360);
+      window.dispatchEvent(new Event('resize'));
+      expect(f.anchor.style.marginBottom).not.toBe('');
       action.destroy();
     });
 
