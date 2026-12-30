@@ -370,18 +370,13 @@ export function placePanel(node: HTMLElement): { destroy(): void } {
     const reserve =
       reserved || (list !== null && chrome + leastHeight(list, capped) > Math.max(above, below));
     // Room is made for a panel as it opens. The reader who scrolls an open
-    // one to an edge is moving the page, so it stays as it was until a side
-    // holds it again. A resize on the way makes none either: a phone's address
-    // bar folds away as the page scrolls.
-    if (list !== null && (scrolled || declined) && reserve && !reserved) {
-      declined = true;
-      list.style.maxHeight = cap;
-      return;
-    }
-    declined = false;
+    // one to an edge is moving the page, so its side and its height stay as they
+    // were until a side holds it again. A resize on the way makes none either:
+    // a phone's address bar folds away as the page scrolls.
+    declined = (scrolled || declined) && reserve && !reserved;
     const flip = !reserve && natural > below && above > below;
     if (flip) swap(node, PANEL_BELOW, PANEL_ABOVE);
-    else swap(node, PANEL_ABOVE, PANEL_BELOW);
+    else if (!declined) swap(node, PANEL_ABOVE, PANEL_BELOW);
 
     // A panel past the room beside its anchor comes back inside what the
     // reader can see, which is every clip and the viewport: the calendar
@@ -419,6 +414,10 @@ export function placePanel(node: HTMLElement): { destroy(): void } {
     node.style.translate = shift === 0 ? '' : `${shift}px 0`;
 
     if (list === null || anchor === null) return;
+    if (declined) {
+      list.style.maxHeight = cap;
+      return;
+    }
     if (reserve) {
       anchor.style.marginBottom = `${node.offsetHeight + PANEL_OFFSET}px`;
       if (!reserved) reveal();

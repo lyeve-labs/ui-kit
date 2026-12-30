@@ -668,6 +668,54 @@ describe('placePanel', () => {
       action.destroy();
     });
 
+    it('still fits sideways when the window narrows after such a scroll', () => {
+      const width = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+      try {
+        const wide = (top: number, bottom: number): DOMRect =>
+          ({ ...rect(top, bottom), left: 200, right: 300, width: 100 }) as DOMRect;
+        const f = mount({ anchor: [300, 340], clip: [280, 700], natural: 118 });
+        f.clip.getBoundingClientRect = () => ({ ...rect(280, 700), right: 1280 }) as DOMRect;
+        f.anchor.getBoundingClientRect = () => wide(300, 340);
+        Object.defineProperty(f.list, 'scrollHeight', { get: () => 118 });
+        Object.defineProperty(f.surface, 'offsetWidth', { value: 144 });
+        const action = placePanel(f.surface);
+        expect(f.surface.style.translate).toBe('');
+        f.anchor.getBoundingClientRect = () => wide(740, 780);
+        f.clip.getBoundingClientRect = () => ({ ...rect(720, 1140), right: 320 }) as DOMRect;
+        f.clip.dispatchEvent(new Event('scroll'));
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
+        window.dispatchEvent(new Event('resize'));
+        // It ends with its anchor at 300, where it ran on to 344.
+        expect(f.surface.style.translate).toBe('-44px');
+        expect(f.anchor.style.marginBottom).toBe('');
+        action.destroy();
+      } finally {
+        if (width) Object.defineProperty(window, 'innerWidth', width);
+      }
+    });
+
+    it('scrolls each container around it until the panel is in view', () => {
+      const f = short({ natural: 98, rows: 2 });
+      const outer = document.createElement('div');
+      outer.style.overflowY = 'auto';
+      outer.getBoundingClientRect = () => rect(90, 190);
+      Object.defineProperty(outer, 'clientHeight', { value: 100 });
+      f.clip.replaceWith(outer);
+      outer.append(f.clip);
+      let top = 178;
+      f.surface.getBoundingClientRect = () => rect(top, top + 98);
+      const inner = vi.fn((_x: number, by: number) => void (top -= by));
+      const around = vi.fn((_x: number, by: number) => void (top -= by));
+      f.clip.scrollBy = inner as unknown as typeof f.clip.scrollBy;
+      outer.scrollBy = around as unknown as typeof outer.scrollBy;
+      const action = placePanel(f.surface);
+      // To the top of the first at 100, then on to the top of the second at 90.
+      expect(inner).toHaveBeenCalledWith(0, 78);
+      expect(around).toHaveBeenCalledWith(0, 10);
+      action.destroy();
+    });
+
     it('scrolls the window for a panel in the page and never for one in a fixed overlay', () => {
       for (const position of ['static', 'fixed']) {
         const f = short({ natural: 287, uncapped: true });
