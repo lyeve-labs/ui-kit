@@ -220,7 +220,8 @@ function leastHeight(list: HTMLElement, capped: boolean): number {
 }
 
 /**
- * The ancestors that clip or scroll their content, the nearest first.
+ * The ancestors that clip or scroll their content, the nearest first, and
+ * whether they stand in a fixed element.
  *
  * A modal body, a drawer body and a scrolling card all crop what floats past
  * them, so the room a panel has is the room inside them and not the room in
@@ -232,17 +233,19 @@ function leastHeight(list: HTMLElement, capped: boolean): number {
  * computes no style reports an empty string, and an overflow nobody stated is
  * visible.
  */
-function clippingAncestors(node: HTMLElement): HTMLElement[] {
-  const found: HTMLElement[] = [];
+function clippingAncestors(node: HTMLElement): { clips: HTMLElement[]; fixed: boolean } {
+  const clips: HTMLElement[] = [];
   let cursor = node;
   while (getComputedStyle(cursor).position !== 'fixed') {
     const parent = cursor.parentElement;
-    if (parent === null || parent === document.body || parent === document.documentElement) break;
+    if (parent === null || parent === document.body || parent === document.documentElement) {
+      return { clips, fixed: false };
+    }
     const overflow = getComputedStyle(parent).overflowY;
-    if (overflow !== '' && overflow !== 'visible') found.push(parent);
+    if (overflow !== '' && overflow !== 'visible') clips.push(parent);
     cursor = parent;
   }
-  return found;
+  return { clips, fixed: true };
 }
 
 /**
@@ -312,33 +315,43 @@ function swap(node: HTMLElement, remove: string, add: string): void {
  * container it lengthened would otherwise read as room to spare.
  *
  * The room is what the reader can see: the box of every clipping ancestor
- * inside its borders and scrollbars, within the viewport. A panel that would run past
- * the left or the right edge of it first aligns with its anchor's other edge,
- * so a calendar under a field at the end of a row ends where the field ends.
- * When that does not fit either, it slides back inside the room and keeps
- * PANEL_EDGE_GAP from the edge it meets, and one wider than the room shrinks
- * to it.
+ * inside its borders and scrollbars, within the viewport. A panel that would
+ * run past the left or the right edge of it first aligns with its anchor's
+ * other edge, so a calendar under a field at the end of a row ends where the
+ * field ends. When that does not fit either, it slides back inside the room and
+ * keeps PANEL_EDGE_GAP from the edge it meets, and one wider than the room
+ * shrinks to it.
  *
  * Measured on mount, on resize and on scroll of the window or a clipping
  * ancestor, since each moves the anchor relative to the edge. Scroll does not
- * bubble, so the list's own scrolling never re-measures. A server render has no window and
- * does nothing.
+ * bubble, so the list's own scrolling never re-measures. A server render has no
+ * window and does nothing.
  */
 export function placePanel(node: HTMLElement): { destroy(): void } {
   if (typeof window === 'undefined') return { destroy() {} };
 
   const anchor = node.offsetParent instanceof HTMLElement ? node.offsetParent : node.parentElement;
-  const clips = anchor === null ? [] : clippingAncestors(anchor);
+  const { clips, fixed } =
+    anchor === null ? { clips: [], fixed: false } : clippingAncestors(anchor);
   const list = node.querySelector<HTMLElement>(`[${PANEL_LIST_ATTR}]`);
   const capped = list?.getAttribute(PANEL_LIST_ATTR) !== PANEL_LIST_UNCAPPED;
   let reserved = false;
 
-  function measure(): void {
+  function measure(event?: Event): void {
+    // Measuring opens the list to its full height, where a browser clamps the
+    // place the reader had scrolled it to.
+    const place = list?.scrollTop ?? 0;
+    fit(event?.type === 'scroll');
+    if (list !== null && list.scrollTop !== place) list.scrollTop = place;
+  }
+
+  function fit(scrolled: boolean): void {
     if (anchor === null) return;
 
     // The list is read at its class-capped height, not at whatever an earlier
     // measurement pinned it to, or a panel shrunk to fit a small room would
     // read as fitting anywhere.
+    const cap = list?.style.maxHeight ?? '';
     if (list !== null) list.style.maxHeight = '';
 
     const rect = anchor.getBoundingClientRect();
@@ -355,6 +368,13 @@ export function placePanel(node: HTMLElement): { destroy(): void } {
     const chrome = list === null ? 0 : Math.max(0, node.offsetHeight - list.offsetHeight);
     const reserve =
       reserved || (list !== null && chrome + leastHeight(list, capped) > Math.max(above, below));
+    // Room is made for a panel as it opens. The reader who scrolls an open
+    // one to an edge is moving the page, and it stays as it was until there
+    // is room again.
+    if (list !== null && scrolled && reserve && !reserved) {
+      list.style.maxHeight = cap;
+      return;
+    }
     const flip = !reserve && natural > below && above > below;
     if (flip) swap(node, PANEL_BELOW, PANEL_ABOVE);
     else swap(node, PANEL_ABOVE, PANEL_BELOW);
@@ -407,13 +427,14 @@ export function placePanel(node: HTMLElement): { destroy(): void } {
 
   /**
    * Scrolls each container down, and then the window, until the panel's bottom
-   * is in view, or its top when it is taller than the container. Down only:
+   * is in view, or its top when it is taller than the container. The window
+   * only moves the page behind a fixed overlay, so it stays there. Down only:
    * scrollIntoView also scrolls sideways, and a modal body on a 320px phone
    * took a 20px sideways scroll from the room the panel's slide back had
    * already made up.
    */
   function reveal(): void {
-    for (const target of [...clips, window]) {
+    for (const target of fixed ? clips : [...clips, window]) {
       if (typeof target.scrollBy !== 'function') continue;
       const top = node.getBoundingClientRect().top;
       const edge =

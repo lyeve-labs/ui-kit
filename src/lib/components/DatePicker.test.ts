@@ -171,6 +171,7 @@ describe('DatePicker: calendar placement', () => {
     const clip = document.createElement('div');
     clip.style.overflowY = 'auto';
     clip.getBoundingClientRect = () => rect(clipRect[0], clipRect[1]);
+    Object.defineProperty(clip, 'clientHeight', { value: clipRect[1] - clipRect[0] });
     document.body.append(clip);
     const rendered = render(DatePicker, { target: clip, props: { value: '2024-06-15' } });
     const trigger = rendered.getByRole('combobox') as HTMLButtonElement;

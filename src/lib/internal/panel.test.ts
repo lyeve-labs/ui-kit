@@ -370,6 +370,26 @@ describe('placePanel', () => {
     action.destroy();
   });
 
+  it('keeps the place in its list when a container scrolls', () => {
+    const f = mount({ anchor: [300, 340], clip: [100, 700], natural: 440 });
+    const action = placePanel(f.surface);
+    f.list.scrollTop = 120;
+    // A browser clamps the place while the list stands at its full height.
+    const style = f.list.style;
+    let height = style.maxHeight;
+    Object.defineProperty(style, 'maxHeight', {
+      configurable: true,
+      get: () => height,
+      set: (next: string) => {
+        height = next;
+        if (next === '') f.list.scrollTop = 40;
+      },
+    });
+    f.clip.dispatchEvent(new Event('scroll'));
+    expect(f.list.scrollTop).toBe(120);
+    action.destroy();
+  });
+
   it('ignores the scrollers around a fixed overlay, which do not clip it', () => {
     const f = mount({ anchor: [400, 440], clip: [100, 700], natural: 200 });
     const outer = document.createElement('div');
@@ -616,6 +636,43 @@ describe('placePanel', () => {
       expect(f.anchor.style.marginBottom).toBe('291px');
       expect(f.list.style.maxHeight).toBe('');
       action.destroy();
+    });
+
+    it('makes no room for a list that a scroll carries to where neither side holds it', () => {
+      // An open menu whose row the reader scrolls to the window's edge. Making
+      // room then pushed the rows under it down and moved the reader's scroll.
+      const f = mount({ anchor: [300, 340], clip: [280, 700], natural: 118 });
+      const action = placePanel(f.surface);
+      const cap = f.list.style.maxHeight;
+      const scroll = vi.fn();
+      f.clip.scrollBy = scroll;
+      Object.defineProperty(f.list, 'scrollHeight', { get: () => 118 });
+      f.anchor.getBoundingClientRect = () => rect(740, 780);
+      f.clip.getBoundingClientRect = () => rect(720, 1140);
+      f.clip.dispatchEvent(new Event('scroll'));
+      expect(f.anchor.style.marginBottom).toBe('');
+      expect(f.list.style.maxHeight).toBe(cap);
+      expect(hasAll(f.surface.className, PANEL_BELOW)).toBe(true);
+      expect(scroll).not.toHaveBeenCalled();
+      action.destroy();
+    });
+
+    it('scrolls the window for a panel in the page and never for one in a fixed overlay', () => {
+      for (const position of ['static', 'fixed']) {
+        const f = short({ natural: 287, uncapped: true });
+        f.surface.getBoundingClientRect = () => rect(778, 1065);
+        const overlay = document.createElement('div');
+        overlay.style.position = position;
+        f.clip.replaceWith(overlay);
+        overlay.append(f.clip);
+        const page = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+        const action = placePanel(f.surface);
+        // 778 + 287 + 8 - 800
+        if (position === 'static') expect(page).toHaveBeenCalledWith(0, 273);
+        else expect(page).not.toHaveBeenCalled();
+        action.destroy();
+        page.mockRestore();
+      }
     });
 
     it('still caps a list to a side that holds a few of its rows', () => {
