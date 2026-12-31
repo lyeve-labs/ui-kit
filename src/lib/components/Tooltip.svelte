@@ -156,11 +156,8 @@
     visible = true;
   }
 
-  $effect(() => {
-    if (!visible) return;
-    return () => {
-      if (closeShown === close) closeShown = undefined;
-    };
+  $effect(() => () => {
+    if (closeShown === close) closeShown = undefined;
   });
 
   // The pointer enters again on the way back from the gap, or on reaching the
