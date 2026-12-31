@@ -73,6 +73,14 @@ describe('ConfirmDialog', () => {
     expect((confirmBtn as HTMLElement).className).toContain('bg-danger');
   });
 
+  it('draws no danger and no warning when nothing is lost', () => {
+    const entry = makeEntry({ meta: { confirmTitle: 'Restore?', confirmTone: 'primary' } });
+    const { container, getByRole } = render(ConfirmDialog, { props: { entry } });
+    expect(getByRole('button', { name: 'Confirm' }).className).toContain('bg-brand');
+    expect(container.innerHTML).not.toMatch(/\b(?:bg|text)-(?:danger|warn)\b/);
+    expect(container.querySelector('svg')).toBeTruthy();
+  });
+
   it('sets an identifier apart from the sentence, in monospace', () => {
     const entry = makeEntry({
       meta: { confirmTitle: 'T', confirmMessage: 'Gone for good.', confirmDetail: 'abc-123' },
@@ -115,6 +123,19 @@ describe('ConfirmDialog', () => {
       await Promise.resolve();
       await fireEvent.click(getByRole('button', { name: 'Cancel' }));
       await expect(declined).resolves.toBe(false);
+    });
+
+    it('asks in the tone its caller names', async () => {
+      const { getByRole } = render(DialogContainer);
+      const answer = confirm('Restore this version?', 'Nothing is lost.', {
+        confirmLabel: 'Restore',
+        tone: 'primary',
+      });
+      await Promise.resolve();
+      const button = getByRole('button', { name: 'Restore' });
+      expect(button.className).not.toContain('bg-danger');
+      await fireEvent.click(button);
+      await expect(answer).resolves.toBe(true);
     });
   });
 });
