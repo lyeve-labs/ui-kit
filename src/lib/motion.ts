@@ -376,12 +376,23 @@ function neighbor(node: Element, step: 'nextElementSibling' | 'previousElementSi
   return false;
 }
 
+/**
+ * Chromium lays the whole page out to answer `marginBottom` and answers the
+ * shorthand from style alone. Firefox leaves `auto` and percentages in the
+ * shorthand, so a margin with either is read side by side.
+ */
+function blockMargins(style: CSSStyleDeclaration): [string, string] {
+  const [top, , bottom = top] = style.margin.split(' ');
+  if (top.endsWith('px') && bottom.endsWith('px')) return [top, bottom];
+  return [style.marginTop, style.marginBottom];
+}
+
 /** The node's own block margins, and the one row gap its parent column leaves for it. */
 function spacing(node: Element): Spacing {
-  const own = getComputedStyle(node);
+  const [top, bottom] = blockMargins(getComputedStyle(node));
   const space: Spacing = {
-    top: { margin: px(own.marginTop), gap: 0 },
-    bottom: { margin: px(own.marginBottom), gap: 0 },
+    top: { margin: px(top), gap: 0 },
+    bottom: { margin: px(bottom), gap: 0 },
   };
   const parent = node.parentElement;
   if (!parent) return space;

@@ -464,4 +464,35 @@ describe('Tooltip crossing to its hint', () => {
     expect(first.shut()).toBe(true);
     expect(second.shut()).toBe(false);
   });
+
+  it('closes a hint the keyboard opened when the pointer opens another', async () => {
+    const { container } = render(Tooltip, { props: { text: 'Delete', children: trigger } });
+    const tip = container.querySelector('[role="tooltip"]')!;
+    await fireEvent.keyDown(document.body, { key: 'Tab' });
+    container.querySelector('button')!.focus();
+    await tick();
+    expect(tip.classList.contains('invisible')).toBe(false);
+
+    const second = await hover('Archive');
+    expect(tip.classList.contains('invisible')).toBe(true);
+    expect(second.shut()).toBe(false);
+  });
+
+  it('closes a hint that stayed open while focus moved between its controls', async () => {
+    const pair = createRawSnippet(() => ({
+      render: () => '<span><button type="button">1</button><button type="button">2</button></span>',
+    }));
+    const { container } = render(Tooltip, { props: { text: 'Zoom', children: pair } });
+    const tip = container.querySelector('[role="tooltip"]')!;
+    const [one, two] = container.querySelectorAll('button');
+    await fireEvent.keyDown(document.body, { key: 'Tab' });
+    one.focus();
+    await tick();
+    two.focus();
+    await tick();
+    expect(tip.classList.contains('invisible')).toBe(false);
+
+    await hover('Archive');
+    expect(tip.classList.contains('invisible')).toBe(true);
+  });
 });

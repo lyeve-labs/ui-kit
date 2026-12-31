@@ -186,6 +186,12 @@ export interface ConfirmOptions {
    * wraps inside the sentence.
    */
   detail?: string;
+  /**
+   * What the question risks. `danger`, the default, is for an action that
+   * loses something. `primary` is for one that loses nothing, such as
+   * restoring a version, and draws no warning.
+   */
+  tone?: 'danger' | 'primary';
 }
 
 /**
@@ -214,6 +220,7 @@ export function confirm(
       ...(options?.confirmLabel !== undefined ? { confirmLabel: options.confirmLabel } : {}),
       ...(options?.cancelLabel !== undefined ? { cancelLabel: options.cancelLabel } : {}),
       ...(options?.detail !== undefined ? { confirmDetail: options.detail } : {}),
+      ...(options?.tone !== undefined ? { confirmTone: options.tone } : {}),
     },
   );
   // Canceling a dialog dismisses it, and dismissal rejects. Callers write
