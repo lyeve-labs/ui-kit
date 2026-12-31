@@ -187,6 +187,24 @@
     `[&[data-under]_tr>:last-child:not([colspan])]:before:bg-line`,
   ].join(' ');
 
+  /*
+   * A pinned cell above the rows after it while it is in use.
+   *
+   * Sticky makes each pinned cell a layer of its own, painted in row order,
+   * so a later row's cell covered a menu open under its trigger and a hint
+   * drawn below its control. The z-index of either counts only inside its
+   * cell. The cell that is hovered, holds focus or holds an open trigger
+   * rises to the pinned layer, one step, so a sticky header and every
+   * overlay still sit above it. It never clips, so a truncating table
+   * cannot cut an open menu to the width of its column.
+   */
+  const ACTIONS_RAISE = [
+    '[&_tbody_tr>td:last-child:not([colspan]):hover]:z-pinned',
+    '[&_tbody_tr>td:last-child:not([colspan]):focus-within]:z-pinned',
+    '[&_tbody_tr>td:last-child:not([colspan]):has([aria-expanded=true])]:z-pinned',
+    '[&_tbody_tr>td:last-child:not([colspan])]:overflow-visible',
+  ].join(' ');
+
   /** The hovered row's fill on its pinned cell, at the row's own pace. */
   const ACTIONS_HOVER =
     '[&_tbody_tr:has(>td):hover>td:last-child:not([colspan])]:bg-surface-2 ' +
@@ -301,6 +319,7 @@
       [&:not(:has(>tfoot))_tbody_tr:last-child>td:last-child]:rounded-ee-[calc(var(--radius-card)-1px)]
       {hoverable ? HOVER_FILL : ''}
       {actions ? ACTIONS_COLUMN : ''} {actions && striped ? ACTIONS_STRIPE : ''}
+      {actions ? ACTIONS_RAISE : ''}
       {actions && hoverable ? ACTIONS_HOVER : ''}
       {actions && !fixed ? ACTIONS_FIT : ''}"
     >

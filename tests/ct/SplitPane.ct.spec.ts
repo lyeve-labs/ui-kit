@@ -14,6 +14,7 @@ import { styleWithKit } from './kit-css.js';
 import { pauseOnStart, playing } from './motion.js';
 
 const SOURCE = fileURLToPath(new URL('../../src/lib/components/SplitPane.svelte', import.meta.url));
+const TOOLTIP = fileURLToPath(new URL('../../src/lib/components/Tooltip.svelte', import.meta.url));
 
 const stored = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem('ct-pane') ?? 'null'));
@@ -103,6 +104,38 @@ test.describe('SplitPane', () => {
     expect(await stored(page)).toEqual({ width: 260, locked: true });
     await pane.getByRole('button', { name: 'Unlock Layers width' }).click();
     await expect(pane.getByRole('separator', { name: 'Resize Layers' })).toBeVisible();
+  });
+
+  test('names the width lock on hover, and a fold control only when the keyboard lands on it', async ({
+    mount,
+    page,
+  }) => {
+    const pane = await mount(SplitPaneStory, { props: { collapsible: true } });
+    await styleWithKit(page, 'dark', [SOURCE, TOOLTIP]);
+    const hint = pane.getByText('Lock Layers width', { exact: true });
+    await expect(hint).toBeHidden();
+    await pane.getByRole('button', { name: 'Lock Layers width' }).hover();
+    await expect(hint).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(hint).toBeHidden();
+
+    // Each fold moves focus to the control that undoes it. Focus after a click
+    // opens no hint, so none stays standing.
+    const collapse = pane.getByRole('button', { name: 'Collapse Layers' });
+    const expand = pane.getByRole('button', { name: 'Expand Layers' });
+    await collapse.click();
+    await expect(expand).toBeFocused();
+    await expect(pane.getByText('Expand Layers', { exact: true })).toBeHidden();
+    await expand.click();
+    await expect(collapse).toBeFocused();
+    await page.mouse.move(0, 0);
+    await expect(pane.getByText('Collapse Layers', { exact: true })).toBeHidden();
+
+    // From the keyboard the control the fold lands on names itself.
+    await tabTo(page, collapse);
+    await page.keyboard.press('Enter');
+    await expect(expand).toBeFocused();
+    await expect(pane.getByText('Expand Layers', { exact: true })).toBeVisible();
   });
 
   test('folds to a strip and opens again from it', async ({ mount }) => {

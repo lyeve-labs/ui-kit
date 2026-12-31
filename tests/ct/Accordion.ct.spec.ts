@@ -46,15 +46,24 @@ test('fades the body in at every opening', async ({ mount, page }) => {
   await styleWithKit(page, 'dark');
   const summary = page.getByText('What is included?');
   const body = page.getByText('Every block.');
-  const entrances = () =>
-    body.evaluate((el) => el.getAnimations().filter((a) => a instanceof CSSAnimation).length);
+  // Each entrance is counted as it starts. A read of the running animations
+  // after the click found none on a busy host, where the entrance had played
+  // to its end before the read arrived.
+  await body.evaluate((el) => {
+    el.dataset.entrances = '0';
+    el.addEventListener('animationstart', () => {
+      el.dataset.entrances = String(Number(el.dataset.entrances) + 1);
+    });
+  });
   await summary.click();
-  expect(await entrances()).toBe(1);
+  await expect(body).toHaveAttribute('data-entrances', '1');
   await body.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-  expect(await entrances()).toBe(0);
+  expect(
+    await body.evaluate((el) => el.getAnimations().filter((a) => a instanceof CSSAnimation).length),
+  ).toBe(0);
   await summary.click();
   await summary.click();
-  expect(await entrances()).toBe(1);
+  await expect(body).toHaveAttribute('data-entrances', '2');
 });
 
 test('draws an item shut inside an open item', async ({ mount, page }) => {

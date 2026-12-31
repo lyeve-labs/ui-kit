@@ -57,7 +57,9 @@ describe('ThemeToggle', () => {
     setThemePreference('dark');
     await tick();
     expect(getByRole('button').getAttribute('data-theme-preference')).toBe('dark');
-    expect(getByRole('button').getAttribute('aria-label')).toBe('Theme: dark. Switch to system.');
+    expect(getByRole('button').getAttribute('aria-label')).toBe(
+      'Color scheme: Dark. Switch to System.',
+    );
     system.flip(true);
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
@@ -81,16 +83,18 @@ describe('ThemeToggle', () => {
     const { getByRole } = render(ThemeToggle);
     const btn = getByRole('button');
     expect(btn.getAttribute('data-theme-preference')).toBe('system');
-    expect(btn.getAttribute('aria-label')).toBe('Theme: system. Switch to light.');
+    expect(btn.getAttribute('aria-label')).toBe('Color scheme: System. Switch to Light.');
   });
 
   it('names the state it is in as well as the state it moves to', () => {
     // With two states the action implied the state. With three it does not:
-    // "Switch to light" is what both dark and system would say.
+    // "Switch to Light" is what both dark and system would say.
     stubSystem(false);
     localStorage.setItem(STORAGE_KEY, 'dark');
     const { getByRole } = render(ThemeToggle);
-    expect(getByRole('button').getAttribute('aria-label')).toBe('Theme: dark. Switch to system.');
+    expect(getByRole('button').getAttribute('aria-label')).toBe(
+      'Color scheme: Dark. Switch to System.',
+    );
   });
 
   it('cycles light, dark, system and back', async () => {

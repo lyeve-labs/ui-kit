@@ -42,6 +42,9 @@ function setup(
     onmove: (move: unknown) => Promise<void> | void;
     onloadmore: (column: string) => Promise<void> | void;
     level: 2 | 3;
+    targets: (card: Card, from: string) => string[];
+    reorder: boolean;
+    readonly: boolean;
   }> = {},
 ) {
   const onmove = vi.fn(props.onmove ?? (() => {}));
@@ -298,6 +301,242 @@ describe('Board', () => {
     await fireEvent.click(getByRole('menuitem', { name: 'Move to Published' }));
     await settled();
     expect(order()).toEqual(['Sale Shoes', 'Coats Returns', 'Hours']);
+  });
+
+  describe('the focus after a move the host answers', () => {
+    /** The columns a reload brings once Shoes is in another column, every object new. */
+    const reloaded = (to: 'review' | 'gone'): BoardColumn<Card>[] => [
+      { id: 'draft', label: 'Draft', count: 2, cards: cards('Sale', 'Hours') },
+      {
+        id: 'review',
+        label: 'In review',
+        count: to === 'gone' ? 2 : 3,
+        cards: to === 'gone' ? cards('Coats', 'Returns') : cards('Coats', 'Returns', 'Shoes'),
+      },
+      { id: 'live', label: 'Published', count: 0, cards: [] },
+    ];
+
+    /** Puts the focus on the page, as a framework does once it has applied a form's answer. */
+    function resetFocus() {
+      document.body.tabIndex = -1;
+      document.body.focus();
+      document.body.removeAttribute('tabindex');
+      expect(document.activeElement).toBe(document.body);
+    }
+
+    async function fromMenu(view: ReturnType<typeof setup>) {
+      await fireEvent.click(view.handle('Shoes'));
+      await fireEvent.click(view.getByRole('menuitem', { name: 'Move to In review' }));
+    }
+
+    async function fromKeys(view: ReturnType<typeof setup>) {
+      view.handle('Shoes').focus();
+      await fireEvent.keyDown(view.handle('Shoes'), alt('ArrowRight'));
+    }
+
+    it.each([
+      ['the menu', fromMenu],
+      ['Alt and an arrow', fromKeys],
+    ])('is on the handle after %s, though the reload took it to the page', async (_name, ask) => {
+      const view = setup({
+        onmove: async () => {
+          await view.rerender({ columns: reloaded('review') });
+          resetFocus();
+        },
+      });
+      await ask(view);
+      await settled();
+      expect(view.order()[1]).toBe('Coats Returns Shoes');
+      expect(document.activeElement).toBe(view.handle('Shoes'));
+    });
+
+    it.each([
+      ['the menu', fromMenu],
+      ['Alt and an arrow', fromKeys],
+    ])('is on the handle after %s and a redraw that comes later', async (_name, ask) => {
+      const view = setup();
+      await ask(view);
+      await settled();
+      await view.rerender({ columns: [] });
+      expect(document.activeElement).toBe(document.body);
+      await view.rerender({ columns: reloaded('review') });
+      expect(document.activeElement).toBe(view.handle('Shoes'));
+    });
+
+    it('is on the heading of the column the card went to once the card is gone', async () => {
+      const view = setup({
+        onmove: async () => {
+          await view.rerender({ columns: reloaded('gone') });
+          resetFocus();
+        },
+      });
+      await fromKeys(view);
+      await settled();
+      expect(document.activeElement).toBe(view.getByRole('heading', { name: 'In review' }));
+    });
+
+    it('is on the heading of the column a refused card came from once the card is gone', async () => {
+      const view = setup({ onmove: () => Promise.reject('Not yet.') });
+      await fromKeys(view);
+      await settled();
+      expect(document.activeElement).toBe(view.handle('Shoes'));
+      await view.rerender({ columns: reloaded('gone') });
+      expect(document.activeElement).toBe(view.getByRole('heading', { name: 'Draft' }));
+    });
+
+    it('is not put on that heading again, nor the heading scrolled to, by a later redraw', async () => {
+      const view = setup();
+      await fromKeys(view);
+      await settled();
+      await view.rerender({ columns: reloaded('gone') });
+      const heading = view.getByRole('heading', { name: 'In review' });
+      expect(document.activeElement).toBe(heading);
+      const focus = vi.spyOn(heading, 'focus');
+      const scroll = (heading.scrollIntoView = vi.fn());
+      await view.rerender({ columns: reloaded('gone') });
+      expect(document.activeElement).toBe(heading);
+      expect(focus).not.toHaveBeenCalled();
+      expect(scroll).not.toHaveBeenCalled();
+    });
+
+    it('stays where the reader put it when a redraw comes later', async () => {
+      const view = setup();
+      await fromKeys(view);
+      await settled();
+      view.handle('Sale').focus();
+      await view.rerender({ columns: [] });
+      await view.rerender({ columns: reloaded('review') });
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('stays off the board once the reader has pressed somewhere else', async () => {
+      const view = setup();
+      await fromKeys(view);
+      await settled();
+      await fireEvent.pointerDown(document.body);
+      resetFocus();
+      await view.rerender({ columns: reloaded('review') });
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
+  describe('with the columns each card may go to', () => {
+    const targets = (item: Card, from: string) =>
+      from === 'draft' && item.id !== 'hours' ? ['live'] : [];
+    const items = (view: ReturnType<typeof setup>) =>
+      view.getAllByRole('menuitem').map((i) => i.textContent?.trim());
+
+    it('offers only those in the menu', async () => {
+      const view = setup({ targets });
+      await fireEvent.click(view.handle('Shoes'));
+      expect(items(view)).toEqual(['Move up', 'Move down', 'Move to Published']);
+    });
+
+    it('asks once for each card on a redraw, and once for the menu', async () => {
+      const asked = vi.fn(targets);
+      const view = setup({ targets: asked, reorder: false });
+      expect(asked).toHaveBeenCalledTimes(5);
+      asked.mockClear();
+      await view.rerender({ columns: COLUMNS() });
+      expect(asked).toHaveBeenCalledTimes(5);
+      asked.mockClear();
+      await fireEvent.click(view.handle('Shoes'));
+      expect(items(view)).toEqual(['Move to Published']);
+      expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes past a withheld column on Alt+ArrowRight', async () => {
+      const { handle, order, onmove } = setup({ targets });
+      await fireEvent.keyDown(handle('Shoes'), alt('ArrowRight'));
+      await settled();
+      expect(onmove).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ from: 'draft', to: 'live' }),
+      );
+      expect(order()).toEqual(['Sale Hours', 'Coats Returns', 'Shoes']);
+    });
+
+    it('says so when no column on that side takes the card', async () => {
+      const { handle, onmove, said } = setup({ targets });
+      const passed = await fireEvent.keyDown(handle('Hours'), alt('ArrowRight'));
+      expect(passed).toBe(false);
+      expect(said()).toBe('Hours cannot move to a column on that side.');
+      expect(onmove).not.toHaveBeenCalled();
+    });
+
+    it("leaves out the places within a column when the order is not the reader's", async () => {
+      const view = setup({ targets, reorder: false });
+      await fireEvent.click(view.handle('Shoes'));
+      expect(items(view)).toEqual(['Move to Published']);
+      await fireEvent.keyDown(view.handle('Shoes'), alt('ArrowDown'));
+      expect(view.said()).toBe('Cards keep their order in Draft.');
+      expect(view.onmove).not.toHaveBeenCalled();
+      const how = document.getElementById(view.handle('Shoes').getAttribute('aria-describedby')!);
+      expect(how?.textContent?.trim()).toBe(
+        'Press Alt with the left or right arrow key to move a card, or Enter for a menu.',
+      );
+    });
+
+    it("names the column alone when the order is not the reader's", async () => {
+      const { handle, said } = setup({ reorder: false });
+      await fireEvent.keyDown(handle('Shoes'), alt('ArrowRight'));
+      await settled();
+      expect(said()).toBe('Shoes moved to In review.');
+    });
+
+    it('says a card with nowhere to go cannot be moved', async () => {
+      const view = setup({ targets, reorder: false });
+      const how = document.getElementById(view.handle('Hours').getAttribute('aria-describedby')!);
+      expect(how?.textContent?.trim()).toBe('This card cannot be moved.');
+      await fireEvent.click(view.handle('Hours'));
+      expect(items(view)).toEqual(['This card cannot be moved']);
+      expect((view.getByRole('menuitem') as HTMLButtonElement).disabled).toBe(true);
+    });
+  });
+
+  it('draws a read-only board with the cards and nothing that moves them', async () => {
+    const { container, queryAllByRole, getByRole, order, onmove } = setup({ readonly: true });
+    expect(order()).toEqual(['Sale Shoes Hours', 'Coats Returns', '']);
+    expect(queryAllByRole('button')).toEqual([]);
+    expect(container.querySelector('[data-handle]')).toBeNull();
+    expect(container.textContent).not.toContain('Press Alt');
+    const link = getByRole('link', { name: 'Sale' });
+    // The key is the browser's again.
+    expect(await fireEvent.keyDown(link, alt('ArrowRight'))).toBe(true);
+    expect(onmove).not.toHaveBeenCalled();
+  });
+
+  it('takes the focus itself when read-only, so a key can scroll it', () => {
+    const board = () => setup({ readonly: true }).getByRole('group', { name: 'Pages by status' });
+    expect(board().getAttribute('tabindex')).toBe('0');
+    cleanup();
+    const editable = setup().getByRole('group', { name: 'Pages by status' });
+    expect(editable.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('holds touch scrolling back only on a board whose cards can be lifted', () => {
+    const listen = vi.spyOn(EventTarget.prototype, 'addEventListener');
+    const blocking = () =>
+      listen.mock.calls.filter(
+        ([type, , options]) =>
+          type === 'touchmove' && typeof options === 'object' && options?.passive === false,
+      ).length;
+    setup();
+    expect(blocking()).toBe(1);
+    cleanup();
+    listen.mockClear();
+    setup({ readonly: true });
+    expect(blocking()).toBe(0);
+    listen.mockRestore();
+  });
+
+  it('marks a column beside its heading and in its name', () => {
+    const columns = COLUMNS();
+    columns[1].mark = 'Removed option';
+    const { getByRole, count } = setup({ columns });
+    const marked = getByRole('group', { name: 'In review, Removed option, 2 cards' });
+    expect(within(marked).getByText('Removed option')).toBeTruthy();
+    expect(within(marked).getByRole('heading', { name: 'In review' })).toBeTruthy();
+    expect(count('Draft')).toBe('3');
   });
 
   it('offers more cards while the count is past the ones it holds, and says how many came', async () => {

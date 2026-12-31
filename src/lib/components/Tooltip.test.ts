@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import Tooltip from './Tooltip.svelte';
 
@@ -46,11 +46,34 @@ describe('Tooltip', () => {
     const wrap = container.firstElementChild as HTMLElement;
     expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
 
-    await fireEvent.focusIn(wrap.querySelector('button') as HTMLElement);
+    const button = wrap.querySelector('button') as HTMLElement;
+    await fireEvent.keyDown(document.body, { key: 'Tab' });
+    button.focus();
+    await tick();
     expect(getByRole('tooltip').classList.contains('invisible')).toBe(false);
 
-    await fireEvent.focusOut(wrap.querySelector('button') as HTMLElement);
+    button.blur();
+    await tick();
     expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
+  });
+
+  it('stays shut on focus that follows a pointer press, and opens on focus that follows a key', async () => {
+    // After a click, focus often lands by code, as when a dialog hands it back
+    // to its opener, and a hint opened then stayed with the pointer elsewhere.
+    const { container, getByRole } = render(Tooltip, {
+      props: { text: 'More info', children: trigger },
+    });
+    const button = container.querySelector('button') as HTMLElement;
+    await fireEvent.pointerDown(document.body);
+    button.focus();
+    await tick();
+    expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
+
+    button.blur();
+    await fireEvent.keyDown(document.body, { key: 'Tab' });
+    button.focus();
+    await tick();
+    expect(getByRole('tooltip').classList.contains('invisible')).toBe(false);
   });
 
   it('points the trigger at the tooltip so it is announced', () => {
@@ -72,6 +95,52 @@ describe('Tooltip', () => {
     expect(getByRole('tooltip').classList.contains('invisible')).toBe(false);
     await fireEvent.keyDown(wrap, { key: 'Escape' });
     expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
+  });
+
+  it('dismisses on Escape while focus sits on a control outside it', async () => {
+    // A hint shown by hover has to close without moving the pointer or the
+    // focus, wherever the focus is, and only that first Escape is taken.
+    const { container, getByRole } = render(Tooltip, {
+      props: { text: 'More info', children: trigger },
+    });
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    try {
+      const heard: string[] = [];
+      elsewhere.addEventListener('keydown', (e) => heard.push(e.key));
+      elsewhere.focus();
+      await fireEvent.mouseEnter(container.firstElementChild as HTMLElement);
+      expect(getByRole('tooltip').classList.contains('invisible')).toBe(false);
+      await fireEvent.keyDown(elsewhere, { key: 'Escape' });
+      expect(getByRole('tooltip', { hidden: true }).classList.contains('invisible')).toBe(true);
+      expect(heard).toEqual([]);
+      await fireEvent.keyDown(elsewhere, { key: 'Escape' });
+      expect(heard).toEqual(['Escape']);
+    } finally {
+      elsewhere.remove();
+    }
+  });
+
+  it('closes when its trigger is pressed, even by a trigger that stops the event', async () => {
+    // What the press opens sits under the hint, and the hint would take its
+    // first Escape. A key or a tap reaches the trigger as a click.
+    const { container, getByRole } = render(Tooltip, {
+      props: { text: 'More info', children: trigger },
+    });
+    const wrapper = container.firstElementChild as HTMLElement;
+    const button = getByRole('button');
+    const shut = () => getByRole('tooltip', { hidden: true }).classList.contains('invisible');
+    button.addEventListener('pointerdown', (e) => e.stopPropagation());
+    button.addEventListener('click', (e) => e.stopPropagation());
+
+    await fireEvent.mouseEnter(wrapper);
+    expect(shut()).toBe(false);
+    await fireEvent.pointerDown(button);
+    expect(shut()).toBe(true);
+
+    await fireEvent.mouseEnter(wrapper);
+    expect(shut()).toBe(false);
+    await fireEvent.click(button);
+    expect(shut()).toBe(true);
   });
 });
 
@@ -189,5 +258,144 @@ describe('Tooltip stays inside the window', () => {
     expect(tip.style.left).toBe('1392px');
     expect(tip.style.top).toBe('415px');
     expect(tip.className).toContain('-translate-x-full');
+  });
+});
+
+/*
+ * The box sits a gap away from its trigger, and a pointer on its way there
+ * leaves both for a moment. jsdom has no layout, so the trigger and the box
+ * are placed by hand: a 30 px trigger at (400, 100) and a 120 by 30 box 8 px
+ * above it.
+ */
+describe('Tooltip crossing to its hint', () => {
+  type Edges = { top: number; bottom: number; left: number; right: number };
+
+  async function hover(
+    text = 'Delete',
+    at: Edges = { top: 100, bottom: 130, left: 400, right: 430 },
+    box: Edges = { top: 62, bottom: 92, left: 355, right: 475 },
+  ) {
+    const { container } = render(Tooltip, { props: { text, children: trigger } });
+    const wrapper = container.firstElementChild as HTMLElement;
+    wrapper.getBoundingClientRect = () => at as DOMRect;
+    const tip = container.querySelector<HTMLElement>('[role="tooltip"]')!;
+    tip.getBoundingClientRect = () => box as DOMRect;
+    await fireEvent.mouseEnter(wrapper);
+    return { wrapper, tip, shut: () => tip.classList.contains('invisible') };
+  }
+
+  it('stays open while the pointer crosses to it, and closes once the pointer turns away', async () => {
+    const { wrapper, shut } = await hover();
+    await fireEvent.mouseLeave(wrapper, {
+      clientX: 415,
+      clientY: 99,
+      relatedTarget: document.body,
+    });
+    expect(shut()).toBe(false);
+    await fireEvent.pointerMove(document.body, { clientX: 412, clientY: 95 });
+    expect(shut()).toBe(false);
+    await fireEvent.pointerMove(document.body, { clientX: 520, clientY: 95 });
+    expect(shut()).toBe(true);
+  });
+
+  it('holds a fast step out of the trigger that lands nearer a hint shifted to one side', async () => {
+    // Where the pointer comes out does not say which one it left.
+    const { wrapper, shut } = await hover(
+      'Delete',
+      { top: 100, bottom: 132, left: 100, right: 140 },
+      { top: 62, bottom: 92, left: 130, right: 260 },
+    );
+    await fireEvent.mouseLeave(wrapper, {
+      clientX: 145,
+      clientY: 96,
+      relatedTarget: document.body,
+    });
+    await fireEvent.pointerMove(document.body, { clientX: 147, clientY: 94 });
+    await fireEvent.pointerMove(document.body, { clientX: 149, clientY: 93 });
+    expect(shut()).toBe(false);
+  });
+
+  it('stays open on the way back from it to the trigger', async () => {
+    const { wrapper, tip, shut } = await hover();
+    await fireEvent.pointerOver(tip);
+    await fireEvent.mouseLeave(wrapper, {
+      clientX: 415,
+      clientY: 93,
+      relatedTarget: document.body,
+    });
+    await fireEvent.pointerMove(document.body, { clientX: 415, clientY: 99 });
+    expect(shut()).toBe(false);
+    await fireEvent.pointerMove(document.body, { clientX: 520, clientY: 95 });
+    expect(shut()).toBe(true);
+  });
+
+  it('stays open on the way back inside a layer that stops pointer over', async () => {
+    const { wrapper, tip, shut } = await hover();
+    const layer = document.createElement('div');
+    wrapper.before(layer);
+    layer.append(wrapper);
+    layer.addEventListener('pointerover', (e) => e.stopPropagation());
+    await fireEvent.pointerOver(tip);
+    await fireEvent.mouseLeave(wrapper, {
+      clientX: 415,
+      clientY: 93,
+      relatedTarget: document.body,
+    });
+    await fireEvent.pointerMove(document.body, { clientX: 415, clientY: 99 });
+    expect(shut()).toBe(false);
+  });
+
+  it('closes at once when the pointer leaves by the side away from it', async () => {
+    const { wrapper, shut } = await hover();
+    await fireEvent.mouseLeave(wrapper, {
+      clientX: 415,
+      clientY: 131,
+      relatedTarget: document.body,
+    });
+    expect(shut()).toBe(true);
+  });
+
+  it('closes at once when the pointer leaves the window, which sends no more moves', async () => {
+    const { wrapper, shut } = await hover();
+    await fireEvent.mouseLeave(wrapper, { clientX: 415, clientY: 99, relatedTarget: null });
+    expect(shut()).toBe(true);
+  });
+
+  it('closes on a press while the pointer crosses', async () => {
+    // The press lands on what lies under the gap, and what it opens would sit
+    // under the hint.
+    const { wrapper, shut } = await hover();
+    await fireEvent.mouseLeave(wrapper, {
+      clientX: 415,
+      clientY: 99,
+      relatedTarget: document.body,
+    });
+    await fireEvent.pointerDown(document.body, { clientX: 415, clientY: 96 });
+    expect(shut()).toBe(true);
+  });
+
+  it('ends the crossing once the pointer is back on the trigger', async () => {
+    const { wrapper, shut } = await hover();
+    await fireEvent.mouseLeave(wrapper, {
+      clientX: 415,
+      clientY: 99,
+      relatedTarget: document.body,
+    });
+    await fireEvent.pointerMove(wrapper.querySelector('button')!, { clientX: 415, clientY: 101 });
+    await fireEvent.pointerMove(document.body, { clientX: 520, clientY: 95 });
+    expect(shut()).toBe(false);
+  });
+
+  it('closes when another hint opens while the pointer crosses to it', async () => {
+    // The way across can pass over a neighbor's trigger.
+    const first = await hover();
+    await fireEvent.mouseLeave(first.wrapper, {
+      clientX: 415,
+      clientY: 99,
+      relatedTarget: document.body,
+    });
+    const second = await hover('Archive');
+    expect(first.shut()).toBe(true);
+    expect(second.shut()).toBe(false);
   });
 });

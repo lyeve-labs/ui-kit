@@ -23,7 +23,7 @@ type Frame = { tab: { left: number; right: number; bottom: number }; line: Line 
 type Probe = {
   clickAt: number;
   frames: Frame[];
-  long: { startTime: number; duration: number; forced: number }[];
+  long: { startTime: number; duration: number; forced: number; resize: number }[];
 };
 
 /**
@@ -31,6 +31,10 @@ type Probe = {
  * the underline is drawn in each of the first two frames after the click. A
  * task queued from a frame's animation callback runs after that frame is
  * painted, so what it reads is what the frame showed.
+ *
+ * The style and layout forced inside the click, where a read lays out the
+ * whole page, is kept apart from what the resize callbacks force once the
+ * page is laid out.
  */
 function arm(page: Page) {
   return page.evaluate(() => {
@@ -40,12 +44,35 @@ function arm(page: Page) {
       for (const e of list.getEntries() as unknown as {
         startTime: number;
         duration: number;
-        scripts: { forcedStyleAndLayoutDuration: number }[];
+        scripts: { forcedStyleAndLayoutDuration: number; invoker: string }[];
       }[]) {
-        const forced = e.scripts.reduce((sum, s) => sum + s.forcedStyleAndLayoutDuration, 0);
-        probe.long.push({ startTime: e.startTime, duration: e.duration, forced });
+        const sum = (resize: boolean) =>
+          e.scripts
+            .filter((s) => (s.invoker === 'ResizeObserverCallback') === resize)
+            .reduce((total, s) => total + s.forcedStyleAndLayoutDuration, 0);
+        probe.long.push({
+          startTime: e.startTime,
+          duration: e.duration,
+          forced: sum(false),
+          resize: sum(true),
+        });
       }
     }).observe({ type: 'long-animation-frame', buffered: false });
+
+    // The API names a script only past 5 ms, and a resize callback under that
+    // goes unreported with whatever it forced. A busy host carried the same
+    // callback past 5 ms, so the same tree passed on a quiet host and failed
+    // on a busy one. Each callback spends 6 ms, and every one is reported.
+    const Observer = window.ResizeObserver;
+    window.ResizeObserver = class extends Observer {
+      constructor(callback: ResizeObserverCallback) {
+        super((entries, observer) => {
+          const start = performance.now();
+          callback(entries, observer);
+          while (performance.now() < start + 6);
+        });
+      }
+    };
 
     const read = (): Frame => {
       const list = document.querySelector('[role="tablist"]')!;
@@ -112,31 +139,43 @@ async function open(page: Page) {
   return { probe, click: click! };
 }
 
-test('the measurement sees a box read beside the strip', async ({ mount, page }) => {
-  // The control: one read of the panel's box from an effect, the shape the
-  // strip's own reads had, has to show as forced style and layout.
-  await mount(TabsMountStory, { props: { probe: true } });
-  const { click } = await open(page);
-  test.info().annotations.push({
-    type: 'forced style and layout with a box read',
-    description: `${click.forced.toFixed(1)} ms of a ${click.duration.toFixed(0)} ms frame`,
-  });
-  expect(click.forced).toBeGreaterThan(5);
-});
+test(
+  'the measurement sees a box read beside the strip',
+  { tag: '@timing' },
+  async ({ mount, page }) => {
+    // The control: one read of the panel's box from an effect, the shape the
+    // strip's own reads had, has to show as forced style and layout.
+    await mount(TabsMountStory, { props: { probe: true } });
+    const { click } = await open(page);
+    test.info().annotations.push({
+      type: 'forced style and layout with a box read',
+      description: `${click.forced.toFixed(1)} ms of a ${click.duration.toFixed(0)} ms frame`,
+    });
+    expect(click.forced).toBeGreaterThan(5);
+  },
+);
 
 for (const [name, width] of [
   ['that fits', 640],
   ['that scrolls', 200],
 ] as const) {
-  test(`mounting a strip ${name} forces no style or layout`, async ({ mount, page }) => {
-    await mount(TabsMountStory, { props: { width } });
-    const { click } = await open(page);
-    test.info().annotations.push({
-      type: 'forced style and layout',
-      description: `${click.forced.toFixed(1)} ms of a ${click.duration.toFixed(0)} ms frame`,
-    });
-    expect(click.forced).toBeLessThan(1);
-  });
+  test(
+    `mounting a strip ${name} forces no style or layout`,
+    { tag: '@timing' },
+    async ({ mount, page }) => {
+      await mount(TabsMountStory, { props: { width } });
+      const { click } = await open(page);
+      test.info().annotations.push({
+        type: 'forced style and layout',
+        description: `${click.forced.toFixed(1)} ms in the click and ${click.resize.toFixed(1)} ms after layout, of a ${click.duration.toFixed(0)} ms frame`,
+      });
+      expect(click.forced).toBeLessThan(1);
+      // A strip that scrolls turns its fades on from the first resize callback,
+      // so the read in the strip's own callback restyles them first, 0 or 1 ms
+      // here. A read that lays out the page cost the control above over 60 ms.
+      expect(click.resize).toBeLessThan(5);
+    },
+  );
 }
 
 test('the underline is under the chosen tab in the first frame, and stays', async ({

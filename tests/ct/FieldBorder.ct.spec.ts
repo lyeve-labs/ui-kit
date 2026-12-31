@@ -23,9 +23,15 @@ type Edge = { on: string; choice: boolean; edge: number[]; ground: number[] };
 /**
  * Every bordered box in the story at rest, its edge color composited over
  * its own fill as the browser paints it, and the ground it sits on.
+ *
+ * The colors ease in once the stylesheet arrives. On a busy host no frame
+ * had started those transitions before the read, so the read started them
+ * and found each edge at its first color. The list of animations starts
+ * them, and the read waits for them to end.
  */
 const edges = (page: Page): Promise<Edge[]> =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
+    await Promise.allSettled(document.getAnimations().map((a) => a.finished));
     const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
     const paint = (...layers: string[]) => {
       ctx.clearRect(0, 0, 1, 1);

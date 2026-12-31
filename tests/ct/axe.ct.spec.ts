@@ -136,6 +136,26 @@ for (const theme of ['dark', 'light'] as const) {
       expect(await blocking(page)).toEqual([]);
     });
 
+    test('Board, with a marked column and the menu of a card with nowhere to go', async ({
+      mount,
+      page,
+    }) => {
+      const story = await mount(BoardStory, {
+        props: { oneWay: true, reorder: false, mark: 'Removed option' },
+      });
+      await story.getByRole('button', { name: 'Move Winter coats' }).click();
+      await expect(story.getByRole('menu')).toBeVisible();
+      await styled(page);
+      await atRest(page);
+      expect(await blocking(page)).toEqual([]);
+    });
+
+    test('Board, read-only', async ({ mount, page }) => {
+      await mount(BoardStory, { props: { readonly: true } });
+      await styled(page);
+      expect(await blocking(page)).toEqual([]);
+    });
+
     for (const width of [1280, 390]) {
       test(`Calendar, a day listed, at ${width}px`, async ({ mount, page }) => {
         await page.setViewportSize({ width, height: 900 });

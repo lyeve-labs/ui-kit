@@ -106,6 +106,10 @@ const RESERVED = ['--font-size-'];
  * `--default-transition-*` values are what every `transition-*` utility falls
  * back to. Tailwind reads them, so nothing in the kit has to.
  *
+ * `--brand-hover-white` is the share of white the primary Button mixes into
+ * brand-light for its hover fill, read through var() in that Button class. It
+ * is a percentage, so no utility could take it.
+ *
  * The exemption is not free: `namesEveryVarOnlyToken` below fails a token
  * listed here that nothing actually reads, which is the check the listing turns
  * off, put back one layer up.
@@ -117,6 +121,7 @@ const VAR_ONLY: string[] = [
   '--duration-progress',
   '--default-transition-duration',
   '--default-transition-timing-function',
+  '--brand-hover-white',
 ];
 
 /** The body of the `@theme` block, with comments removed. */
@@ -232,6 +237,7 @@ describe('the elevation scale', () => {
     // overlay won was decided by document order: a Dropdown opened after a
     // Modal painted over it, and the same two the other way round did not.
     expect(layers.map((l) => l.name)).toEqual([
+      'pinned',
       'dropdown',
       'overlay',
       'drawer',
@@ -257,7 +263,15 @@ describe('the elevation scale', () => {
   it('starts above the range a consuming app uses for its own chrome', () => {
     // The admin's own chrome sits at z-10 and z-20. A kit layer landing on
     // either number ties with it and resolves, again, by document order.
-    expect(Math.min(...layers.map((l) => l.value))).toBeGreaterThanOrEqual(40);
+    const floating = layers.filter((l) => l.name !== 'pinned');
+    expect(Math.min(...floating.map((l) => l.value))).toBeGreaterThanOrEqual(40);
+  });
+
+  it('keeps a pinned cell under the chrome of a consuming app', () => {
+    // The cell in use rises over the pinned cells of later rows and no
+    // further. At the app's z-10 it would tie with a sticky header there, and
+    // the tie resolves by document order, which puts the table on top.
+    expect(layers.find((l) => l.name === 'pinned')?.value).toBe(1);
   });
 });
 

@@ -373,7 +373,6 @@
         size="sm"
         aria-label="Expand {label}"
         aria-expanded={false}
-        hint={false}
         onclick={() => fold(true)}
       >
         <Expand size={14} class="rtl:-scale-x-100" />
@@ -403,13 +402,17 @@
       {:else}
         <SectionHeading level={2} variant="eyebrow" actions={meta}>{label}</SectionHeading>
       {/if}
+      <!-- Each control names itself on hover and on keyboard focus, as an
+           icon-only button does, or a padlock with no word reads as a lock on
+           the pane's content. A fold moves focus to the control that undoes
+           it, and that focus opens the control's hint only when it came from
+           the keyboard. -->
       <div bind:this={controls} class="hidden items-center {at.flex}">
         <Button
           variant="ghost"
           size="sm"
           aria-label={locked ? `Unlock ${label} width` : `Lock ${label} width`}
           aria-pressed={locked}
-          hint={false}
           onclick={toggleLock}
         >
           {#if locked}<Lock size={14} />{:else}<LockOpen size={14} />{/if}
@@ -420,7 +423,6 @@
             size="sm"
             aria-label="Collapse {label}"
             aria-expanded={true}
-            hint={false}
             onclick={() => fold(false)}
           >
             <Collapse size={14} class="rtl:-scale-x-100" />

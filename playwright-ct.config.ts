@@ -20,5 +20,20 @@ export default defineConfig({
     baseURL: `http://${CT_HOST}`,
     ctPort: CT_PORT,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, grepInvert: /@timing/ },
+    // A case tagged @timing holds the component to a time. Beside the other
+    // workers' browsers, a busy host stretched those times past their budgets
+    // on a tree that had not changed. They run after every other case, one at
+    // a time, so the only browser on the host is the one being timed. A run
+    // filtered to a timed case runs every other case first, and --no-deps
+    // skips them.
+    {
+      name: 'timing',
+      use: { ...devices['Desktop Chrome'] },
+      grep: /@timing/,
+      dependencies: ['chromium'],
+      workers: 1,
+    },
+  ],
 });

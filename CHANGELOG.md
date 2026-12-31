@@ -5,6 +5,38 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.75.0] - 2026-12-26
+
+### Added
+
+- `Dictation`, a button that turns speech into text for a field beside it. It records a take, hands the audio to the `transcribe` function an app passes, and gives the text back through `ontext`. It never submits anything. Click to start and stop, or hold Ctrl+Shift+Space for as long as you speak, and Escape cancels. A take stops at `maxSeconds`, two minutes by default, with a notice ten seconds before. Where `transcribe` is left out or refuses, it uses the browser's own recognition, only when that runs on the reader's device with the language installed. Where the device is the only way left and the browser can download the language, a button offers the download, and nothing downloads until the reader presses it. `offerDownload={false}` turns the button off. The microphone is released as soon as a take ends.
+- `Board` takes `targets`, a function that gets a card and the id of its column and returns the ids of the columns it may move to. The handle's menu, Alt with an arrow and a drag offer no other column. The arrow goes on to the next column that takes the card, and a card dropped on a column that does not take it goes back. A card with nowhere to go says that it cannot be moved. Without `targets` a card may move to every column, as before.
+- `Board` takes `reorder`, true by default. Set to false, the menu, the keys and a drag choose a column and never a place within one, for a list whose order comes from somewhere else.
+- `Board` takes `readonly`, which draws the cards without handles, menus or drags. A link in a card still opens it.
+- A `Board` column takes `mark`, a word or two drawn in a badge beside its heading and read out in its name, such as "Removed option".
+- `Alert` and `Banner` take `collapse`, true by default. Set to false, the row the notice holds in the page takes its full height as the notice arrives and gives it back in one step once the notice has faded out, while the notice still fades and rises in and out. Use it beside a box whose size must change in one step, such as a preview an app sizes to the space left over, which the opening row resized through every height in between. `motion.collapse` takes `travel: false` for the same row in a component of your own.
+
+### Changed
+
+- The `ThemeToggle` button's accessible name and tooltip now read "Color scheme" and name each option as the account menu does, such as "Color scheme: System. Switch to Light.", where they read "Theme: system. Switch to light.". An app test that matches the old name needs the new one.
+
+### Fixed
+
+- The focus stays on a card moved in a `Board` when the page reloads its data. A reload that drew the card again, or put the focus on the page as SvelteKit does after a form's answer, left a keyboard reader at the top of the page. The focus now goes back to the card's handle, and to the heading of the column it went to when the card is no longer on the board. It stays where the reader put it when they have gone elsewhere since.
+- Under reduced motion, an element that declares no transition no longer runs one. The stylesheet gave every element a 1ms transition of every property, so a page laid out before the stylesheet arrived drew one frame in the browser's own sizes and then jumped. In a test page a `Calendar` heading shifted the layout by 0.04 on each of 15 loads, and now shifts it by none. A transition a component declares still ends in 1ms.
+- The first paint draws in local fallback faces sized to Inter, so text and table columns stay nearly where they were when Inter finishes loading. The sans stack names them right after Inter: Arial, or Liberation Sans with the same widths, in its regular font up to weight 500 and its bold font from 600. Nothing extra is downloaded. A console list that shifted by about 0.1 at desktop width now shifts by 0.003.
+- `Stat` draws every value in tabular figures at both sizes, so a figure that refreshes keeps its width. `mono` now only switches to the monospaced family, for a value read character by character such as an id.
+- `PageHeader` hides its actions slot when the snippet draws no element, so a reader whose role hides every action no longer gets an empty row under the title on a phone.
+- `Table` keeps a pinned cell in use above the rows after it. An open row menu or hint in a pinned actions column was drawn under the later rows, so its items were cut short and a click on the hidden part reached another row. The pinned cell now rises above them while it is hovered, holds focus or holds an open menu, and it no longer clips the open menu to the width of its column. It stays under a sticky page header and under every overlay.
+- `Button` follows any display class an app passes at every width, so a class that hides it below a width hides it, and a button with a hint no longer leaves an empty gap in its row.
+- A heading, toolbar or `ListToolbar` slot whose content an app hides behind a role check takes no room when that content draws nothing.
+- A `ListToolbar` with no actions starts its wrapped filters at the leading edge under the search, and a `FilterChips` chip with one item reads its count in the singular.
+- The dark theme's primary button changes as visibly under the pointer as the other buttons do, and its label stays well above AA contrast.
+- `SplitPane` names the width lock in a docked pane's header on hover and on keyboard focus, as every other icon-only button does. It showed only an open padlock, which read as a lock on the pane's content.
+- A `Tooltip` opens on focus only when the reader's last press on the page was a key. After a dialog closed with the mouse, the button that opened it took the focus back and left its tooltip on screen with the pointer elsewhere. It still opens on focus for keyboard readers and on hover for everyone, and the buttons that fold and open a docked pane now show their names too.
+- Escape closes a visible `Tooltip` first, wherever the focus is, and the next press reaches the dialog or menu below it, as WCAG 2.2 asks of content shown on hover. Pressing a tooltip's control closes the tooltip, so it never stands over the menu that press opened. A tooltip that flips below its control no longer slides across the control as it appears, and a closing tooltip fades out without catching a press meant for what it covers.
+- A `Tooltip` stays open while the pointer travels a direct path from its control to it or back, as WCAG 2.2 asks of content shown on hover. The few pixels of empty page between them closed it before the pointer arrived. It still closes within a few pixels once the pointer heads elsewhere, and a hint the pointer is crossing to closes when another opens.
+
 ## [0.74.1] - 2026-12-25
 
 ### Fixed

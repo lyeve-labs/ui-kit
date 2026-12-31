@@ -107,6 +107,7 @@ export { default as CheckboxGroup } from './components/CheckboxGroup.svelte';
 export { default as Radio } from './components/Radio.svelte';
 export { default as RadioGroup } from './components/RadioGroup.svelte';
 export { default as Toggle } from './components/Toggle.svelte';
+export { default as Dictation } from './components/Dictation.svelte';
 export type { ChoiceSize, ChoiceVariant, ChoiceOrientation } from './internal/choice.js';
 export type { ChoiceOption } from './components/CheckboxGroup.svelte';
 export type { SelectOption } from './components/Select.svelte';
@@ -255,4 +256,4 @@ export type { Rung as MotionRung, Curve as MotionCurve } from './motion.js';
 // Version
 // Generated from package.json by `pnpm version:sync`. Bump package.json, never
 // this line. The build and the test suite fail when the two disagree.
-export const VERSION = '0.74.1';
+export const VERSION = '0.75.0';

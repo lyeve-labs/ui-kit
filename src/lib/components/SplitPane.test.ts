@@ -281,7 +281,7 @@ describe('SplitPane', () => {
     const { aside, getByRole, getByText, queryByRole } = setup({ header: tabs, meta: count });
     expect(queryByRole('heading', { level: 2 })).toBeNull();
     expect(aside.getAttribute('aria-label')).toBe('Things');
-    const row = getByRole('button', { name: 'Lock Things width' }).parentElement!.parentElement!;
+    const row = getByRole('button', { name: 'Lock Things width' }).closest('.h-control')!;
     expect(row.contains(getByRole('tablist'))).toBe(true);
     expect(row.contains(getByText('12'))).toBe(true);
   });

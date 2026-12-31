@@ -8,7 +8,11 @@
     from: string;
     /** The id of the column the card goes to. */
     to: string;
-    /** The card's place in the target column, among the cards loaded there. */
+    /**
+     * The card's place in the target column, among the cards loaded there.
+     * With `reorder` off it is only where the board draws the card until
+     * `columns` says otherwise.
+     */
     index: number;
   }
 </script>
@@ -23,7 +27,9 @@
    * pixels, a finger once it has rested on the handle, and Escape or a second
    * finger puts the card back. Alt with the up or down arrow moves the card
    * that holds the focus within its column, and Alt with the left or right
-   * arrow moves it to the column on that side. The focus stays on the card.
+   * arrow moves it to the next column on that side that takes it. The focus
+   * stays on the card, also when the caller's reload draws the card again, and
+   * goes to the heading of the column it went to when the card is gone.
    *
    * A move is a request. The card goes to its new place at once and shows that
    * it is waiting, and nothing says the move was made until `onmove` resolves.
@@ -72,6 +78,16 @@
     card: Snippet<[C]>;
     /** The heading level of the columns' names. 2 by default, for a board right under the page's title. */
     level?: 2 | 3;
+    /**
+     * The ids of the other columns a card may move to, given the card and the
+     * id of the column it is in. The menu, the keys and a drag offer no other.
+     * Left out, a card may move to every column.
+     */
+    targets?: (card: C, from: string) => readonly string[];
+    /** Lets a reader choose a card's place within a column. Turn it off when the order is not theirs to set. */
+    reorder?: boolean;
+    /** Draws the cards without handles, so nothing moves them. */
+    readonly?: boolean;
     class?: string;
   }
 
@@ -82,6 +98,9 @@
     onloadmore,
     card,
     level = 2,
+    targets,
+    reorder = true,
+    readonly = false,
     class: klass = '',
   }: Props = $props();
 
@@ -166,24 +185,50 @@
     return cardNode(id)?.querySelector<HTMLElement>('[data-handle]') ?? null;
   }
 
+  function headingOf(column: string): HTMLElement | null {
+    return columnNode(column)?.querySelector<HTMLElement>('h2, h3') ?? null;
+  }
+
   /**
-   * Makes a change and keeps the focus in the card. A card that changes column
-   * is drawn anew there, so the focus goes to its handle, and one that moves
-   * within its column is taken out of the document for a moment, which drops
-   * the focus too.
+   * The focus a moved card is owed: the card, the column it went to, or came
+   * from once the move is refused, and what held the focus in it. A move draws
+   * the card anew, and so does the caller's reload, which can also put the
+   * focus on the page itself. Any of them can come after the answer, so the
+   * debt stands until the reader goes elsewhere.
    */
-  async function keepFocus(id: string, change: () => void) {
-    const focused = document.activeElement;
-    const held = cardNode(id)?.contains(focused) ?? false;
-    change();
-    await tick();
-    if (!held || !(focused instanceof HTMLElement)) return;
-    const node = cardNode(id);
-    if (!node || node.contains(document.activeElement)) return;
-    if (node.contains(focused)) focused.focus();
-    else handleOf(id)?.focus();
+  let owed: { card: string; column: string; element: Element } | null = null;
+
+  function onfocusin(e: FocusEvent) {
+    const to = e.target;
+    if (!owed || !(to instanceof Element) || to === document.body) return;
+    if (cardNode(owed.card)?.contains(to)) owed.element = to;
+    else if (to !== headingOf(owed.column)) owed = null;
+  }
+
+  $effect(() => {
+    // An answer can leave the cards as they are, so `moves` is read as well.
+    void [moves, shown];
+    if (!owed) return;
+    const node = cardNode(owed.card);
+    if (node?.contains(document.activeElement)) return;
+    const home = node?.contains(owed.element) ? owed.element : handleOf(owed.card);
+    const target = node ? home : headingOf(owed.column);
+    // The heading keeps a focus it has, or each redraw would scroll back to it.
+    if (target === document.activeElement) return;
+    if (target instanceof HTMLElement) target.focus();
     // A focus alone leaves a card in the next column half off the screen.
-    node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    (node ?? target)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  });
+
+  /** The other columns a card may move to. */
+  function reach(item: C, from: BoardColumn<C>): BoardColumn<C>[] {
+    const ids = targets?.(item, from.id);
+    return shown.filter((c) => c.id !== from.id && (!ids || ids.includes(c.id)));
+  }
+
+  /** Whether nothing the reader can ask for would move a card. */
+  function fixed(item: C, from: BoardColumn<C>): boolean {
+    return !(reorder && from.cards.length > 1) && reach(item, from).length === 0;
   }
 
   /** Lays a move over the columns and asks the caller to make it. */
@@ -205,25 +250,33 @@
       done: false,
     };
     refusals = refusals.filter((r) => r.id !== id);
-    const drawn = keepFocus(id, () => (moves = [...moves, move]));
+    const focused = document.activeElement;
+    if (focused && cardNode(id)?.contains(focused)) {
+      owed = { card: id, column: to, element: focused };
+    }
+    moves = [...moves, move];
     try {
       await onmove({ card: moved, from: from.id, to, index });
     } catch (reason) {
-      await drawn;
       const text = refusalText(reason);
       refusals = [...refusals, { id, label: moved.label, text }];
-      await keepFocus(id, () => answer(move, false));
+      if (owed?.card === id) owed.column = from.id;
+      answer(move, false);
+      await tick();
       // The alert says all that is known when no answer came. The card is drawn
       // where it was, but the saved move may have put it elsewhere.
-      const where = text && standing(shown, id);
-      return sayAfterFocus(where && `${moved.label} is back at ${where}.`);
+      const where = text && whereabouts(id);
+      return sayAfterFocus(where && `${moved.label} is back ${reorder ? 'at' : 'in'} ${where}.`);
     }
-    await drawn;
-    await keepFocus(id, () => answer(move, true));
-    const where = standing(shown, id);
-    sayAfterFocus(
-      where ? `${moved.label} moved to ${where}.` : `${moved.label} moved to ${target.label}.`,
-    );
+    answer(move, true);
+    await tick();
+    sayAfterFocus(`${moved.label} moved to ${whereabouts(id) || target.label}.`);
+  }
+
+  /** Where a card is, as the live region says it: its place only when the reader can choose one. */
+  function whereabouts(id: string): string {
+    const at = locate(shown, id);
+    return at && !reorder ? shown[at.column].label : standing(shown, id);
   }
 
   /**
@@ -248,20 +301,33 @@
     const at = locate(shown, id);
     if (!at) return;
     const { id: column, label: name, cards } = shown[at.column];
+    if (!reorder) return say(`Cards keep their order in ${name}.`);
     const to = at.index + by;
     if (to < 0) return say(`${cards[at.index].label} is already first in ${name}.`);
     if (to >= cards.length) return say(`${cards[at.index].label} is already last in ${name}.`);
     void request(id, column, to);
   }
 
-  /** Moves a card to another column, at the height it has now or at the end of a shorter one. */
-  function across(id: string, column: number) {
+  /** Moves a card to the next column on one side that takes it. */
+  function across(id: string, by: 1 | -1) {
     const at = locate(shown, id);
     if (!at) return;
-    const moved = shown[at.column].cards[at.index];
-    if (column < 0) return say(`${moved.label} is already in the first column.`);
-    if (column >= shown.length) return say(`${moved.label} is already in the last column.`);
-    void request(id, shown[column].id, Math.min(at.index, shown[column].cards.length));
+    const from = shown[at.column];
+    const moved = from.cards[at.index];
+    let next = at.column + by;
+    if (!shown[next]) {
+      return say(`${moved.label} is already in the ${by < 0 ? 'first' : 'last'} column.`);
+    }
+    const open = reach(moved, from);
+    while (shown[next] && !open.includes(shown[next])) next += by;
+    if (!shown[next]) return say(`${moved.label} cannot move to a column on that side.`);
+    enter(id, shown[next]);
+  }
+
+  /** Moves a card into another column, at the height it has now or at the end of a shorter one. */
+  function enter(id: string, column: BoardColumn<C>) {
+    const at = locate(shown, id);
+    if (at) void request(id, column.id, Math.min(at.index, column.cards.length));
   }
 
   function typing(target: EventTarget | null): boolean {
@@ -277,7 +343,8 @@
    * the left arrow would otherwise leave the page.
    */
   function keyMove(e: KeyboardEvent, id: string): boolean {
-    if (e.defaultPrevented || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
+    if (readonly || e.defaultPrevented) return false;
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
     if (!/^Arrow(Up|Down|Left|Right)$/.test(e.key) || typing(e.target)) return false;
     e.preventDefault();
     const at = locate(shown, id);
@@ -286,7 +353,7 @@
     else if (e.key === 'ArrowDown') along(id, 1);
     else {
       const rtl = root !== undefined && getComputedStyle(root).direction === 'rtl';
-      across(id, at.column + ((e.key === 'ArrowRight') === rtl ? -1 : 1));
+      across(id, (e.key === 'ArrowRight') === rtl ? -1 : 1);
     }
     return true;
   }
@@ -299,19 +366,26 @@
   function menu(id: string) {
     const at = locate(shown, id);
     if (!at) return [];
-    return [
+    const from = shown[at.column];
+    const moved = from.cards[at.index];
+    const places = [
       { label: 'Move up', disabled: at.index === 0, onclick: () => along(id, -1) },
       {
         label: 'Move down',
-        disabled: at.index === shown[at.column].cards.length - 1,
+        disabled: at.index === from.cards.length - 1,
         onclick: () => along(id, 1),
       },
-      ...shown.flatMap((column, index) =>
-        index === at.column
-          ? []
-          : [{ label: `Move to ${column.label}`, onclick: () => across(id, index) }],
-      ),
     ];
+    const rows = [
+      ...(reorder ? places : []),
+      ...reach(moved, from).map((column) => ({
+        label: `Move to ${column.label}`,
+        disabled: false,
+        onclick: () => enter(id, column),
+      })),
+    ];
+    if (rows.some((row) => !row.disabled)) return rows;
+    return [{ label: 'This card cannot be moved', disabled: true, onclick: () => {} }];
   }
 
   const lift = createLift({
@@ -320,6 +394,8 @@
       const at = locate(shown, id);
       const node = cardNode(id)?.firstElementChild;
       if (!at || !node || waiting.has(id)) return false;
+      const from = shown[at.column];
+      if (fixed(from.cards[at.index], from)) return false;
       const box = node.getBoundingClientRect();
       drag = {
         id,
@@ -361,7 +437,8 @@
   /** Moves the lifted card to the pointer and works out where it would land. */
   function follow(x: number, y: number) {
     const d = drag;
-    if (!d || !locate(shown, d.id)) return;
+    const at = d && locate(shown, d.id);
+    if (!d || !at) return;
     d.x = x - d.grabX - d.originX;
     d.y = y - d.grabY - d.originY;
     // The column under the pointer, or the nearest one on either side of it.
@@ -374,13 +451,22 @@
       if (away < nearest) [over, nearest] = [column, away];
     }
     if (!over) return;
-    const nodes = cardNodes(over);
-    const rest = over.cards.filter((c) => c.id !== d.id);
-    let index = rest.findIndex((c) => {
-      const box = nodes.get(c.id)?.getBoundingClientRect();
-      return box !== undefined && y < box.top + box.height / 2;
-    });
-    if (index < 0) index = rest.length;
+    const home = shown[at.column];
+    let index = at.index;
+    if (over !== home && !reach(home.cards[at.index], home).includes(over)) {
+      // Dropped on a column that does not take it, the card goes back.
+      over = home;
+    } else if (reorder) {
+      const nodes = cardNodes(over);
+      const rest = over.cards.filter((c) => c.id !== d.id);
+      index = rest.findIndex((c) => {
+        const box = nodes.get(c.id)?.getBoundingClientRect();
+        return box !== undefined && y < box.top + box.height / 2;
+      });
+      if (index < 0) index = rest.length;
+    } else if (over !== home) {
+      index = Math.min(index, over.cards.length);
+    }
     if (d.to?.column !== over.id || d.to.index !== index) d.to = { column: over.id, index };
   }
 
@@ -463,18 +549,25 @@
     sayAfterFocus(`${formatCount(added)} more loaded in ${name}.`);
   }
 
-  /** The line that marks where the lifted card would land, and which card draws it. */
+  /**
+   * The line that marks where the lifted card would land, and which card draws
+   * it. No card does in an empty column, or when only the column is chosen.
+   */
   const line = $derived.by(() => {
     const at = drag?.to ? locate(shown, drag.id) : null;
     if (!drag?.to || !at) return null;
     const { column, index } = drag.to;
     if (shown[at.column].id === column && at.index === index) return null;
     const rest = shown.find((c) => c.id === column)?.cards.filter((c) => c.id !== drag?.id) ?? [];
-    if (rest.length === 0) return { column, card: null, edge: 'before' as const };
+    if (!reorder || rest.length === 0) return { column, card: null, edge: 'before' as const };
     return index < rest.length
       ? { column, card: rest[index].id, edge: 'before' as const }
       : { column, card: rest[rest.length - 1].id, edge: 'after' as const };
   });
+
+  const keys = $derived(
+    `Press Alt with ${reorder ? 'an arrow key' : 'the left or right arrow key'} to move a card, or Enter for a menu.`,
+  );
 
   const HEADING = 'min-w-0 text-sm font-semibold wrap-anywhere text-fg';
 
@@ -488,6 +581,8 @@
       'before:absolute before:inset-x-2 before:top-1 before:h-0.5 before:rounded-full before:bg-brand',
   } as const;
 </script>
+
+<svelte:document {onfocusin} onpointerdowncapture={() => (owed = null)} />
 
 <div bind:this={root} class={cn('relative flex min-h-0 min-w-0 flex-col gap-3', klass)}>
   {#each refusals as refusal (refusal.id)}
@@ -505,15 +600,16 @@
 
   <div class="relative isolate flex min-h-0 flex-1 flex-col">
     <!-- Every card holds a control, so the keyboard reaches a board with one.
-         A board with none takes the focus itself, or no key could scroll it. -->
+         A board with none, or one nobody may move the cards of, takes the
+         focus itself, or no key could scroll it. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
       bind:this={scroller}
       use:fades.track
-      {@attach lift.still}
+      {@attach !readonly && lift.still}
       role="group"
       aria-label={label}
-      tabindex={shown.some((column) => column.cards.length > 0) ? undefined : 0}
+      tabindex={!readonly && shown.some((column) => column.cards.length > 0) ? undefined : 0}
       class="relative flex min-h-0 flex-1 flex-col overflow-x-auto overscroll-x-contain"
     >
       <div class="flex min-h-0 w-max min-w-full flex-1 gap-3">
@@ -522,28 +618,32 @@
           <div
             data-board-column={column.id}
             role="group"
-            aria-label="{column.label}, {formatCount(column.count)} {column.count === 1
-              ? 'card'
-              : 'cards'}"
+            aria-label="{column.label}, {column.mark ? `${column.mark}, ` : ''}{formatCount(
+              column.count,
+            )} {column.count === 1 ? 'card' : 'cards'}"
             class="flex min-h-0 w-72 grow flex-col rounded-card border bg-surface-2 transition-colors {line?.column ===
             column.id
-              ? 'border-line-strong'
+              ? reorder
+                ? 'border-line-strong'
+                : 'border-brand'
               : 'border-line'}"
           >
-            <div class="flex items-center justify-between gap-2 px-3 pt-3 pb-1">
+            <div class="flex items-center gap-2 px-3 pt-3 pb-1">
               {#if level === 2}
-                <h2 class={HEADING}>{column.label}</h2>
+                <h2 tabindex="-1" class={HEADING}>{column.label}</h2>
               {:else}
-                <h3 class={HEADING}>{column.label}</h3>
+                <h3 tabindex="-1" class={HEADING}>{column.label}</h3>
               {/if}
+              {#if column.mark}<Badge class="max-w-1/2">{column.mark}</Badge>{/if}
               <!-- The column's name says the count, with what it counts. -->
-              <span aria-hidden="true" class="shrink-0">
+              <span aria-hidden="true" class="ms-auto shrink-0">
                 <Badge>{formatCount(column.count)}</Badge>
               </span>
             </div>
             <ul
-              class="relative flex min-h-48 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain p-2 {line?.column ===
-                column.id && line.card === null
+              class="relative flex min-h-48 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain p-2 {reorder &&
+              line?.column === column.id &&
+              line.card === null
                 ? LINE.empty
                 : ''}"
             >
@@ -572,41 +672,45 @@
                   }}
                 >
                   <div
-                    class="flex items-start gap-1 rounded-lg border border-line bg-surface p-1.5 pe-3 {held
+                    class="flex items-start gap-1 rounded-lg border border-line bg-surface py-1.5 pe-3 {readonly
+                      ? 'ps-3'
+                      : 'ps-1.5'} {held
                       ? 'fixed start-0 top-0 z-dropdown shadow-popover'
                       : 'shadow-raised'}"
                     style:width={held ? `${held.width}px` : undefined}
                     style:translate={held ? `${held.x}px ${held.y}px` : undefined}
                   >
-                    <Dropdown items={menu(item.id)} align="left" class="shrink-0">
-                      {#snippet trigger({ toggle, attrs })}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          {...attrs}
-                          data-handle
-                          aria-label="Move {item.label}"
-                          aria-describedby="{uid}-keys"
-                          hint={false}
-                          loading={busy}
-                          class="[-webkit-touch-callout:none] {held
-                            ? 'cursor-grabbing'
-                            : 'cursor-grab'}"
-                          onclick={(e: MouseEvent) => {
-                            if (lift.clicked(e)) toggle();
-                          }}
-                          onpointerdown={(e: PointerEvent) => {
-                            if (!busy) lift.press(e, item.id);
-                          }}
-                          onpointermove={lift.move}
-                          oncontextmenu={(e: MouseEvent) => {
-                            if (lift.held) e.preventDefault();
-                          }}
-                        >
-                          <GripVertical size={16} />
-                        </Button>
-                      {/snippet}
-                    </Dropdown>
+                    {#if !readonly}
+                      <Dropdown items={menu(item.id)} align="left" class="shrink-0">
+                        {#snippet trigger({ toggle, attrs })}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            {...attrs}
+                            data-handle
+                            aria-label="Move {item.label}"
+                            aria-describedby="{uid}-{fixed(item, column) ? 'fixed' : 'keys'}"
+                            hint={false}
+                            loading={busy}
+                            class="[-webkit-touch-callout:none] {held
+                              ? 'cursor-grabbing'
+                              : 'cursor-grab'}"
+                            onclick={(e: MouseEvent) => {
+                              if (lift.clicked(e)) toggle();
+                            }}
+                            onpointerdown={(e: PointerEvent) => {
+                              if (!busy) lift.press(e, item.id);
+                            }}
+                            onpointermove={lift.move}
+                            oncontextmenu={(e: MouseEvent) => {
+                              if (lift.held) e.preventDefault();
+                            }}
+                          >
+                            <GripVertical size={16} />
+                          </Button>
+                        {/snippet}
+                      </Dropdown>
+                    {/if}
                     <div class="min-w-0 flex-1 py-1.5 text-sm wrap-anywhere text-fg">
                       {@render card(item)}
                     </div>
@@ -641,9 +745,10 @@
     <ScrollFades before={fades.before} after={fades.after} testId="board" />
   </div>
 
-  <p id="{uid}-keys" class="sr-only">
-    Press Alt with an arrow key to move a card, or Enter for a menu.
-  </p>
+  {#if !readonly}
+    <p id="{uid}-keys" class="sr-only">{keys}</p>
+    <p id="{uid}-fixed" class="sr-only">This card cannot be moved.</p>
+  {/if}
   <!-- A div with no role, because Orca speaks nothing inserted into a status
        role. Each sentence gets a node of its own, so one that repeats is
        spoken again. -->

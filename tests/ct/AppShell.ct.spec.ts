@@ -22,12 +22,18 @@ const FRAME = 16;
 test.use({ viewport: { width: 768, height: 720 } });
 
 /** Moves the pointer one frame at a time, the way a hand does, never stopping. */
-async function glide(page: Page, from: [number, number], to: [number, number], perFrame: number) {
+async function glide(
+  page: Page,
+  from: [number, number],
+  to: [number, number],
+  perFrame: number,
+  frame = () => page.waitForTimeout(FRAME),
+) {
   const frames = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / perFrame);
   for (let i = 0; i <= frames; i++) {
     const t = i / frames;
     await page.mouse.move(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t);
-    await page.waitForTimeout(FRAME);
+    await frame();
   }
 }
 
@@ -52,7 +58,13 @@ test.describe('AppShell rail at 768px', () => {
       const target: [number, number] = [box.x + box.width / 2, box.y + box.height / 2];
       expect(box.x).toBeLessThan(224);
 
-      await glide(page, [4, target[1] + 160], target, perFrame);
+      // The page's clock stands still and moves one frame between two steps,
+      // so the rest the rail waits for sees the pace the case names. On the
+      // real clock a busy host left more than the rest between two steps, and
+      // the column opened under a pointer that never stopped.
+      await page.clock.install({ time: 0 });
+      await page.clock.pauseAt(1000);
+      await glide(page, [4, target[1] + 160], target, perFrame, () => page.clock.runFor(FRAME));
       await page.mouse.down();
       await page.mouse.up();
       await expect(page.getByTestId('created')).toHaveText('1');

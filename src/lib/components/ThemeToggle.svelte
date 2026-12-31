@@ -72,9 +72,9 @@
   const upcoming = $derived(nextThemePreference(preference, order));
 
   const LABEL: Record<ThemePreference, string> = {
-    light: 'light',
-    dark: 'dark',
-    system: 'system',
+    light: 'Light',
+    dark: 'Dark',
+    system: 'System',
   };
 
   function advance() {
@@ -92,7 +92,7 @@
   onclick={advance}
   data-print="hide"
   data-theme-preference={preference}
-  aria-label="Theme: {LABEL[preference]}. Switch to {LABEL[upcoming]}."
+  aria-label="Color scheme: {LABEL[preference]}. Switch to {LABEL[upcoming]}."
   class={klass}
 >
   <!-- The icon shows the state the control is in, not the one it moves to. It

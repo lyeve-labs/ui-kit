@@ -36,19 +36,21 @@ test('plays its entrance at each opening', async ({ mount, page }) => {
   await styleWithKit(page, 'dark');
   const summary = page.locator('summary');
   const panel = page.locator('details > div');
-  // Running, so a finished entrance a fill mode kept would not count.
-  const entrances = () =>
-    panel.evaluate(
-      (el) =>
-        el.getAnimations().filter((a) => a instanceof CSSAnimation && a.playState === 'running')
-          .length,
-    );
+  // Each entrance is counted as it starts. A read of the running animations
+  // after the click found none on a busy host, where the entrance had played
+  // to its end before the read arrived.
+  await panel.evaluate((el) => {
+    el.dataset.entrances = '0';
+    el.addEventListener('animationstart', () => {
+      el.dataset.entrances = String(Number(el.dataset.entrances) + 1);
+    });
+  });
   await summary.click();
-  expect(await entrances()).toBe(1);
+  await expect(panel).toHaveAttribute('data-entrances', '1');
   await panel.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   await summary.click();
   await summary.click();
-  expect(await entrances()).toBe(1);
+  await expect(panel).toHaveAttribute('data-entrances', '2');
 });
 
 test('draws shut inside an open group around it, and open once opened', async ({ mount, page }) => {

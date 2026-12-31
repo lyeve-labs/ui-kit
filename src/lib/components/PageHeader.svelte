@@ -102,11 +102,17 @@
 
        Below sm it takes a row of its own under the title and starts at the
        start edge, as the title does. Lines that each ended at the end edge
-       read as ragged rows a phone reader had to hunt along. -->
+       read as ragged rows a phone reader had to hunt along.
+
+       A page often guards every control in the snippet behind a role check,
+       so for some readers it draws nothing, and the empty row still took the
+       header's gap under the title. A wrapper with no element in it is
+       hidden. It reads element children rather than :empty, because two
+       checks side by side leave a white space text node between them. -->
   {#if actions}
     <div
       data-testid="page-actions"
-      class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2 max-sm:ms-0 max-sm:w-full max-sm:justify-start"
+      class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2 max-sm:ms-0 max-sm:w-full max-sm:justify-start [&:not(:has(*))]:hidden"
     >
       {@render actions()}
     </div>

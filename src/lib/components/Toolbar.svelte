@@ -167,8 +167,17 @@
 >
   {@render children()}
 
+  <!-- An app often guards every action behind a role check, so for some
+       readers the snippet draws nothing. A wrapper with no element in it is
+       hidden, or it wraps after a full row and adds the row gap. It reads
+       element children rather than :empty, because two checks side by side
+       leave a white space text node between them. -->
   {#if actions}
-    <div class="ms-auto flex items-center {tight ? 'gap-0.5' : 'flex-wrap gap-2'}">
+    <div
+      class="ms-auto flex items-center {tight
+        ? 'gap-0.5'
+        : 'flex-wrap gap-2'} [&:not(:has(*))]:hidden"
+    >
       {@render actions()}
     </div>
   {/if}

@@ -29,6 +29,15 @@
      * and is read out by nobody, so a page load says nothing.
      */
     announce?: boolean;
+    /**
+     * Opens and closes the row the banner holds in the page, so the content
+     * below moves with it. Set it to false beside a box whose size must change
+     * in one step, such as a preview an app sizes to the space left over. The
+     * row then takes its full height as the banner arrives and gives it back
+     * once the banner has faded out, and the banner still fades and rises in
+     * and out.
+     */
+    collapse?: boolean;
     ondismiss?: () => void;
     class?: string;
     children: Snippet;
@@ -41,6 +50,7 @@
     dismissible = false,
     autoDismiss = false,
     announce = false,
+    collapse = true,
     ondismiss = undefined,
     class: cls = '',
     children,
@@ -71,8 +81,9 @@
 {#if !notice.closed}
   <!-- It leaves on the toast preset, as Alert does, rather than vanishing in
        one frame, and the row around it closes so the content below moves with
-       it. A class places the banner in the page, so it sits on the row. -->
-  <div class="grid {cls}" transition:motion.collapse|global>
+       it. With collapse off the row takes its height in one step instead. A
+       class places the banner in the page, so it sits on the row. -->
+  <div class="grid {cls}" transition:motion.collapse|global={{ travel: collapse }}>
     <div class="min-h-0">
       <div
         transition:motion.toast|global

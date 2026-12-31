@@ -333,8 +333,16 @@ export const fade = surface('base', (t) => `opacity: ${t}`);
  * but the last, so a node mounted last gives its previous sibling a margin
  * that is not the node's to move, and nothing here can tell that margin from
  * one the sibling holds of its own.
+ *
+ * `travel: false` keeps the row out of the motion. It takes its full height in
+ * the frame it mounts and keeps it until it is removed, which Svelte holds
+ * back until every exit inside it has played. A box an app sizes to the space
+ * left over, such as a preview, then changes size in one step each way.
+ *
+ *     <div class="grid" transition:motion.collapse|global={{ travel: false }}>
  */
-export function collapse(node: Element): Motion {
+export function collapse(node: Element, params: { travel?: boolean } = {}): Motion {
+  if (params.travel === false) return { duration: 0 };
   let space: Spacing | undefined;
   return surface('base', (t, u) => {
     // Read once, at rest: before the entrance draws its first frame, or before

@@ -95,6 +95,59 @@ test.describe('Board by pointer', () => {
     );
   });
 
+  test('puts a card back when it is dropped on a column that does not take it', async ({
+    mount,
+    page,
+  }) => {
+    const story = await mount(BoardStory, { props: { oneWay: true } });
+    await styleWithKit(page, 'dark', SOURCES);
+    const home = await boxOf(column(story, 'Draft').locator('li').first());
+    await liftWithMouse(page, story, 'Spring sale');
+    const review = await middle(column(story, 'In review'));
+    await page.mouse.move(review.x, review.y, { steps: 6 });
+    await expect(column(story, 'In review')).not.toHaveClass(/border-line-strong/);
+    await page.mouse.up();
+    await expect(lifted(story)).toHaveCount(0);
+    expect(await boxOf(column(story, 'Draft').locator('li > div').first())).toMatchObject({
+      x: home.x,
+      y: home.y,
+    });
+    await expect(story.getByTestId('asked')).toHaveText('');
+    await liftWithMouse(page, story, 'Spring sale');
+    const live = await middle(column(story, 'Published'));
+    await page.mouse.move(live.x, live.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(story.getByTestId('order')).toHaveText(/Published: Spring sale$/);
+  });
+
+  test("chooses the column alone when the order is not the reader's", async ({ mount, page }) => {
+    const story = await mount(BoardStory, { props: { reorder: false } });
+    await styleWithKit(page, 'dark', SOURCES);
+    await liftWithMouse(page, story, 'Spring sale');
+    const last = await boxOf(column(story, 'Draft').locator('li').nth(2));
+    await page.mouse.move(last.x + 30, last.y + last.height - 4, { steps: 6 });
+    await expect(
+      story.locator('[class*="before:bg-brand"], [class*="after:bg-brand"]'),
+    ).toHaveCount(0);
+    const below = await boxOf(column(story, 'In review').locator('li').nth(1));
+    await page.mouse.move(below.x + 40, below.y + below.height - 4, { steps: 6 });
+    await expect(column(story, 'In review')).toHaveClass(/border-brand/);
+    await expect(
+      story.locator('[class*="before:bg-brand"], [class*="after:bg-brand"]'),
+    ).toHaveCount(0);
+    await page.mouse.up();
+    await expect(story.getByTestId('asked')).toHaveText('Spring sale: draft to in-review at 0');
+    await expect(said(story)).toHaveText('Spring sale moved to In review.');
+  });
+
+  test('does not lift a card that has nowhere to go', async ({ mount, page }) => {
+    const story = await mount(BoardStory, { props: { oneWay: true, reorder: false } });
+    await styleWithKit(page, 'dark', SOURCES);
+    await liftWithMouse(page, story, 'Winter coats');
+    await expect(lifted(story)).toHaveCount(0);
+    await page.mouse.up();
+  });
+
   test('puts a refused card back and says why', async ({ mount, page }) => {
     const refuse = 'Only an editor can start a review.';
     const story = await mount(BoardStory, { props: { refuse, wait: true } });
@@ -185,6 +238,27 @@ test.describe('Board by keys', () => {
     await expect(story.getByRole('menu')).toHaveCount(0);
   });
 
+  for (const by of ['menu', 'keys']) {
+    test(`keeps the focus on a card moved by ${by} through the page's reload`, async ({
+      mount,
+      page,
+    }) => {
+      const story = await mount(BoardStory, { props: { reload: true } });
+      await styleWithKit(page, 'dark', SOURCES);
+      await tabTo(page, handle(story, 'Trail shoes'));
+      if (by === 'keys') {
+        await page.keyboard.press('Alt+ArrowRight');
+      } else {
+        await page.keyboard.press('Enter');
+        await expect(story.getByRole('menuitem', { name: 'Move up' })).toBeFocused();
+        for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+      }
+      await expect(said(story)).toHaveText('Trail shoes moved to position 3 of 3 in In review.');
+      await expect(handle(story, 'Trail shoes')).toBeFocused();
+    });
+  }
+
   test('moves the card whose link holds the focus', async ({ mount, page }) => {
     const story = await mount(BoardStory, { props: {} });
     await styleWithKit(page, 'dark', SOURCES);
@@ -208,24 +282,51 @@ test.describe('Board by keys', () => {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 
-  test('moves a card out of a column of 500 within 100 ms', async ({ mount, page }) => {
-    const story = await mount(BoardStory, { props: { count: 500, wait: true } });
-    await handle(story, 'Spring sale').focus();
-    const ms = await page.evaluate(async () => {
-      const target = document.querySelectorAll('[data-board-column] ul')[1];
-      const moved = new Promise<void>((resolve) => {
-        new MutationObserver(() => resolve()).observe(target, { childList: true });
+  test(
+    'moves a card out of a column of 500 within 100 ms',
+    { tag: '@timing' },
+    async ({ mount, page }) => {
+      test.setTimeout(60_000);
+      const story = await mount(BoardStory, { props: { count: 500, wait: true } });
+      const answer = story.getByRole('button', { name: 'Answer' });
+      const order = story.getByTestId('order');
+      const start = await order.textContent();
+      // One move is one sample, and a host that stalls the page once stretches
+      // it past any budget. The card goes across and back nine times, the
+      // first move warms up the code a move runs and is not counted, and the
+      // budget holds the median of the other eight.
+      const times: number[] = [];
+      for (let i = 0; i < 9; i++) {
+        await handle(story, 'Spring sale').focus();
+        const ms = await page.evaluate(async () => {
+          const target = document.querySelectorAll('[data-board-column] ul')[1];
+          const moved = new Promise<void>((resolve) => {
+            new MutationObserver(() => resolve()).observe(target, { childList: true });
+          });
+          const start = performance.now();
+          document.activeElement!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }),
+          );
+          await moved;
+          return performance.now() - start;
+        });
+        if (i > 0) times.push(ms);
+        await answer.click();
+        await expect(order).toContainText('In review: Spring sale');
+        await handle(story, 'Spring sale').focus();
+        await page.keyboard.press('Alt+ArrowLeft');
+        await answer.click();
+        await expect(order).toHaveText(start!);
+      }
+      const sorted = times.slice().sort((a, b) => a - b);
+      const median = (sorted[3] + sorted[4]) / 2;
+      test.info().annotations.push({
+        type: 'move-ms',
+        description: `median ${median.toFixed(1)}, max ${sorted[7].toFixed(1)}`,
       });
-      const start = performance.now();
-      document.activeElement!.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }),
-      );
-      await moved;
-      return performance.now() - start;
-    });
-    test.info().annotations.push({ type: 'move-ms', description: ms.toFixed(1) });
-    expect(ms).toBeLessThanOrEqual(100);
-  });
+      expect(median).toBeLessThanOrEqual(100);
+    },
+  );
 });
 
 test.describe('Board by touch', () => {
@@ -235,12 +336,16 @@ test.describe('Board by touch', () => {
     mount,
     page,
   }) => {
-    await page.clock.install();
+    await page.clock.install({ time: 0 });
     const story = await mount(BoardStory, { props: {} });
     await styleWithKit(page, 'dark', SOURCES);
     const cdp = await page.context().newCDPSession(page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+    // The clock stands still from the moment the finger lands, so only runFor
+    // moves it. Without the pause it runs with the real clock, and on a busy host
+    // the hold ended before the check made 50 ms short of it.
+    await page.clock.pauseAt(60_000);
     await touch('touchStart', await middle(handle(story, 'Spring sale')));
     await page.clock.runFor(TOUCH_HOLD_MS - 50);
     await expect(lifted(story)).toHaveCount(0);
