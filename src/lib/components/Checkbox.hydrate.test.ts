@@ -61,4 +61,19 @@ describe('Checkbox, hydrating over a box the visitor already ticked', () => {
     expect(document.querySelector('input + span path.opacity-100')).toBeNull();
     expect(onchange).not.toHaveBeenCalled();
   });
+
+  it('puts back a tick on a read-only box', () => {
+    document.body.innerHTML = SERVER_HTML;
+    const input = document.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    input.checked = true;
+    const onchange = vi.fn();
+    app = hydrate(Checkbox, {
+      target: document.body,
+      props: { label: 'I accept the terms', name: 'terms', id: 'terms', readonly: true, onchange },
+    });
+    flushSync();
+
+    expect(input.checked).toBe(false);
+    expect(onchange).not.toHaveBeenCalled();
+  });
 });

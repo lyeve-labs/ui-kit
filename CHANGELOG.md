@@ -5,6 +5,27 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.76.0] - 2026-12-31
+
+### Added
+
+- `Select`, `ColorField`, `SegmentedControl` and `Checkbox` take `readonly`, as `Textarea` and `PasswordInput` do. A read-only control keeps its place in the Tab order, is announced as read-only, refuses every click, key and paste, and still submits its value. It is drawn at full strength, where a disabled one is dimmed. The arrows still move the focus through a read-only `SegmentedControl` and the swatches of a `ColorField`, so every choice can be read. A read-only `SegmentedControl` of links announces each one as unavailable, because ARIA has no read-only state for a link. Use it in place of `disabled` where a person may read a value and not change it.
+- `Tabs` takes `id`, which the tablist carries. Each tab then has an id of its own and points at the panel it opens. The selected tab's panel has to be on the page. Spread `tabPanel(id, tab)`, exported beside it, on each panel, and a screen reader names the panel by its tab. A strip without `id` renders as before, and a strip of links takes none, because a link opens a page.
+- `confirm` takes `tone`. `danger`, the default, draws as before. `primary` is for a question whose answer loses nothing, such as restoring a version: the confirm button is the primary one, and an information icon takes the place of the warning.
+
+### Changed
+
+- A `Tooltip` opens once the pointer has stayed on its control for 300 ms, and so do the hints of `Button`, `CopyButton`, `SegmentedControl` and every other control that names itself with one. It opened at once, so a pointer that only crossed a control on its way to the button behind the hint landed on the hint, and the click did nothing. Keyboard focus and a tap still open it at once, and an open hint behaves as before. An app test that hovers a control and reads its hint has to wait for it.
+
+### Fixed
+
+- The `AppShell` header no longer draws its actions over the navigation button. Where the actions needed more room than a window left them, at 1024 pixels and below 800 for a console with a labeled status, a click on the button opened the palette. The account name now gives way first, because its menu shows it again, and then the section name is cut short. The button and every other action keep their size, and the page no longer scrolls sideways at those widths. Keep what you put in `headerActions` short, because a sentence there still runs over the button.
+- `AccountMenu` closes on a pick made right after it opens. The browser tells the page of an opening a moment later, and a pick before that left the menu open.
+- A menu, list or calendar opened near the bottom of the window opens above its control when there is no room below, also inside a box that runs on past the window, such as a long `Table`. It measured that box alone, so the last items of a row's menu opened out of sight. It now keeps to what every scrolling or clipping box around it shows, and a popover placed with `placePanel` does too.
+- One `Tooltip` shows at a time. A hint opened by keyboard focus stayed open while the pointer opened another beside it, and the second covered the first. Opening a hint now closes the one on screen, and it comes back when the focus returns to its control.
+- A `Drawer` closes with less work in the click. It read the page's direction as it left, which made the browser restyle everything in the panel. It now reads the direction as it opens. An `Alert` or `Banner` that appears no longer makes the browser lay out the page to read the space around it.
+- The `AppShell` navigation drawer closes with less work in the tap, as `Drawer` does. It reads the page's direction as it opens, and no longer restyles the navigation as it leaves.
+
 ## [0.75.0] - 2026-12-26
 
 ### Added

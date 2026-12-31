@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/svelte';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import Button from './Button.svelte';
@@ -445,7 +445,7 @@ describe('Button hint', () => {
     expect(hint.textContent).toContain('Delete tenant');
     expect(hint.classList.contains('invisible')).toBe(true);
     await fireEvent.mouseEnter(button.parentElement!);
-    expect(hint.classList.contains('invisible')).toBe(false);
+    await waitFor(() => expect(hint.classList.contains('invisible')).toBe(false));
     await fireEvent.mouseLeave(button.parentElement!);
     expect(hint.classList.contains('invisible')).toBe(true);
   });

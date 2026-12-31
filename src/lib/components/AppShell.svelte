@@ -70,6 +70,7 @@
     APP_BRAND,
     APP_BRAND_RAIL,
     APP_HEADER,
+    APP_HEADER_ACTIONS,
     APP_HEADER_GUTTER,
     APP_HEADER_ROW,
     APP_PALETTE_KEYS,
@@ -79,6 +80,7 @@
     APP_SIDEBAR_EDGE,
     APP_SIDEBAR_RAIL,
     APP_SIDEBAR_WIDE,
+    YIELDING_TEXT,
   } from '../internal/layout.js';
 
   interface Props {
@@ -338,14 +340,23 @@
   /**
    * The edge the phone drawer slides from. It is docked at the start edge,
    * which a right-to-left page puts on the right, and a slide from the left
-   * would cross the whole screen to get there. Read when the drawer moves,
-   * so a page that changes direction is followed.
+   * would cross the whole screen to get there. The direction is read as the
+   * drawer opens and kept for its exit. Svelte marks a leaving drawer inert
+   * first, so a read then restyles the whole navigation.
    */
+  let rtl: boolean | undefined;
   function startSide(): 'left' | 'right' {
-    return shellEl !== undefined && getComputedStyle(shellEl).direction === 'rtl'
-      ? 'right'
-      : 'left';
+    rtl ??= shellEl !== undefined && getComputedStyle(shellEl).direction === 'rtl';
+    return rtl ? 'right' : 'left';
   }
+  $effect(() => {
+    if (!drawerOpen) return;
+    // A drawer reopened during its exit keeps the transition it had, so
+    // nothing else reads the direction again.
+    startSide();
+    return () => (rtl = undefined);
+  });
+
   /**
    * Collapsing is a desktop gesture. Below md: the same aside is the drawer,
    * so honoring `collapsed` there would leave the hamburger opening nothing.
@@ -583,7 +594,7 @@
       >
         <header data-print="hide" class={APP_HEADER}>
           <div class={APP_HEADER_ROW}>
-            <div class="flex min-w-0 flex-1 items-center gap-2">
+            <div class="flex items-center gap-2">
               {#if isMobile}
                 <!-- 44px square, the smallest tap target SC 2.5.5 accepts. The -ms-2
                      pulls it back to the header's own gutter so the row it starts
@@ -611,14 +622,16 @@
                 </button>
               {/if}
               {#if crumb}
-                <span data-testid="app-crumb" class="truncate text-sm font-semibold text-fg">
-                  <span class="max-sm:hidden">{crumb.trail}</span>{crumb.current}
+                <span class={YIELDING_TEXT}>
+                  <span data-testid="app-crumb" class="truncate text-sm font-semibold text-fg">
+                    <span class="max-sm:hidden">{crumb.trail}</span>{crumb.current}
+                  </span>
                 </span>
               {/if}
             </div>
 
             {#if headerActions || commands}
-              <div class="flex shrink-0 items-center gap-1">
+              <div class={APP_HEADER_ACTIONS}>
                 {#if commands}
                   <!-- The keys are named on screen from md: up, where a reader
                        has a keyboard, and to a screen reader by

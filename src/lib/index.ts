@@ -121,6 +121,8 @@ export type { FilterFn, FilterInput, FilterContext } from './internal/filter.js'
 // Navigation
 export { default as Breadcrumb } from './components/Breadcrumb.svelte';
 export { default as Tabs } from './components/Tabs.svelte';
+// The attributes that join an app's own panel to its tab in a Tabs strip.
+export { tabPanel } from './internal/tab-panel.js';
 export { default as Pagination } from './components/Pagination.svelte';
 export { default as StepIndicator } from './components/StepIndicator.svelte';
 export { default as Dropdown } from './components/Dropdown.svelte';
@@ -256,4 +258,4 @@ export type { Rung as MotionRung, Curve as MotionCurve } from './motion.js';
 // Version
 // Generated from package.json by `pnpm version:sync`. Bump package.json, never
 // this line. The build and the test suite fail when the two disagree.
-export const VERSION = '0.75.0';
+export const VERSION = '0.76.0';

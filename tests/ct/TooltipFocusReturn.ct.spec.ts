@@ -70,6 +70,19 @@ test('leaves no hint after a click that takes no focus moves focus by code', asy
   await expect(hint).toBeVisible();
 });
 
+test('shows one hint when the pointer rests beside a focused control', async ({ mount, page }) => {
+  await mount(TooltipFocusReturnStory, {});
+  await styleWithKit(page, 'dark', SOURCES);
+  const focused = page.getByText('Open settings', { exact: true });
+  const hovered = page.getByText('Show more', { exact: true });
+
+  await page.keyboard.press('Tab');
+  await expect(focused).toBeVisible();
+  await page.getByRole('button', { name: 'Show more' }).hover();
+  await expect(hovered).toBeVisible();
+  await expect(focused).toBeHidden();
+});
+
 test('closes a hovered hint on the first Escape and its dialog on the second', async ({
   mount,
   page,

@@ -22,6 +22,7 @@
    * the session where every row above it only moves within it.
    */
   import type { Snippet } from 'svelte';
+  import { YIELDING_TEXT } from '../internal/layout.js';
   import { TOUCH_GROW } from '../internal/touch.js';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import { ROW_CHIP_TONE, type AccentTone } from '../internal/tone.js';
@@ -82,6 +83,9 @@
    */
   function closeAndReturn(): void {
     open = false;
+    // The browser tells of an opening in a later task. Until then `open` still
+    // reads false, and setting it closes nothing.
+    if (root) root.open = false;
     root?.querySelector('summary')?.focus();
   }
 
@@ -136,7 +140,9 @@
     >
       {letters}
     </span>
-    <span class="hidden min-w-0 max-w-[10rem] truncate text-sm text-fg sm:block">{name}</span>
+    <span class="{YIELDING_TEXT} max-w-[10rem] text-sm text-fg max-sm:hidden">
+      <span class="truncate">{name}</span>
+    </span>
     <ChevronDown
       size={14}
       class="shrink-0 text-faint transition-transform duration-base [[open]>summary>&]:rotate-180"

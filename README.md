@@ -566,6 +566,18 @@ group keeps it for a screen reader. `FilterChips` draws no caption, and its
 />
 ```
 
+### Locking a value a person may read
+
+`Textarea`, `PasswordInput`, `Select`, `ColorField`, `SegmentedControl` and
+`Checkbox` take `readonly`. Use it in place of `disabled` when a role or a plan
+stops a person from changing a value they may still read. A disabled control
+leaves the Tab order, so a keyboard or screen reader user never reaches the
+value. A read-only one keeps its place, is announced as read-only, refuses
+every change and still posts its value with the form.
+
+The lock is only what the browser shows. The server still has to refuse the
+change.
+
 ### A choice row in a toolbar
 
 `SegmentedControl` takes `iconOnly` where a row of words does not fit, such as

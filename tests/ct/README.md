@@ -20,14 +20,20 @@ and what fails is the run. The SplitPane focus cases add the styles the same
 way, and pass the component's source as well, so a class the markup gains
 only after a fold already has its rule.
 
-Axe runs in two places. `axe.ct.spec.ts` covers eight components in both
-themes: SplitPane, RefusalNotice, GateNotice, SortableList, Board, Calendar,
-ColorField and DiffView. The first three started that file, and each of the others
-brought its own case when it was added to the kit. The "clears AA" cases in
-`site-page.ct.spec.ts` run axe over the server render of the site components,
-in the dark and light themes and under the system theme in both schemes. The
-other components have no axe case yet, so a clean axe run says nothing about
-them.
+Axe runs over the components that have a case, and a clean run says nothing
+about the others. The case names are the list, so read it from the suite:
+
+```bash
+pnpm exec playwright test --config playwright-ct.config.ts --list --grep axe
+```
+
+`axe.ct.spec.ts` holds most of them, each in both themes. Its "form controls,
+read-only" case covers Checkbox, ColorField, SegmentedControl and Select. A
+component whose cases need its own story and stubs keeps them in its own spec,
+as `Dictation` does, with "axe" in each title so that the listing finds them.
+The listing leaves out the "clears AA" cases in `site-page.ct.spec.ts`.
+They run axe over the server render of the site components, in the dark and
+light themes and under the system theme in both schemes.
 
 They live here rather than beside the components because `src/lib` is what
 `svelte-package` publishes. While they sat there, all 15 shipped to npm

@@ -183,4 +183,38 @@ describe('the drawer slides from the edge it is docked on', () => {
     expect(vi.mocked(motion.drawer)).toHaveBeenCalled();
     expect(vi.mocked(motion.drawer).mock.calls.at(-1)?.[1]).toEqual({ side: edge });
   });
+
+  // Svelte marks a leaving panel inert before it asks for the exit, so a style
+  // read there restyled everything in the panel inside the click that closed it.
+  it.each([
+    ['opened by its caller', false],
+    ['open from its first draw', true],
+  ])('leaves by the edge it read on opening, %s', async (_name, first) => {
+    page('rtl');
+    // An app plays no entrance on its first draw, so the exit is the first to ask.
+    const { rerender } = render(Drawer, {
+      props: { open: first, children: text('x') },
+      intro: false,
+    });
+    await rerender({ open: true });
+    await tick();
+    const reads = vi.mocked(window.getComputedStyle).mock.calls.length;
+    expect(reads).toBeGreaterThan(0);
+    vi.mocked(motion.drawer).mockClear();
+    await rerender({ open: false });
+    await tick();
+    expect(vi.mocked(motion.drawer).mock.calls.at(-1)?.[1]).toEqual({ side: 'left' });
+    expect(window.getComputedStyle).toHaveBeenCalledTimes(reads);
+  });
+
+  it('reads the edge again each time it opens', async () => {
+    page('ltr');
+    const { rerender } = render(Drawer, { props: { open: true, children: text('x') } });
+    await rerender({ open: false });
+    vi.restoreAllMocks();
+    page('rtl');
+    await rerender({ open: true });
+    await tick();
+    expect(vi.mocked(motion.drawer).mock.calls.at(-1)?.[1]).toEqual({ side: 'left' });
+  });
 });

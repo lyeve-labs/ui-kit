@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/svelte';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tick } from 'svelte';
@@ -399,7 +399,7 @@ describe('CopyButton title', () => {
     await tick();
     expect(tip.className).toContain('invisible');
     await fireEvent.mouseEnter(tip.parentElement as HTMLElement);
-    expect(tip.className).not.toContain('invisible');
+    await waitFor(() => expect(tip.className).not.toContain('invisible'));
   });
 
   it('does not describe the button with the words that already name it', async () => {

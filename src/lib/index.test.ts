@@ -140,6 +140,7 @@ const FUNCTIONS = [
   'ladderState',
   'copyToClipboard',
   'setDocumentTitleFormat',
+  'tabPanel',
   'assistField',
   'activeAssistForm',
   'placePanel',

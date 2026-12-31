@@ -1,5 +1,5 @@
 import { fireEvent, render, within } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppShell, { RAIL_REST_MS } from './AppShell.svelte';
 import * as motion from '../motion.js';
@@ -517,6 +517,32 @@ describe('the phone drawer slides from its own edge', () => {
     await fireEvent.click(getByLabelText('Open navigation'));
     expect(vi.mocked(motion.drawer)).toHaveBeenCalled();
     expect(vi.mocked(motion.drawer).mock.calls.at(-1)?.[1]).toEqual({ side });
+  });
+
+  // Svelte marks a leaving drawer inert before it asks for the exit, so a style
+  // read there restyled the whole navigation inside the click that closed it.
+  it('leaves by the edge it read on opening', async () => {
+    viewport(true);
+    page('rtl');
+    const { rerender } = render(AppShell, { props: { ...base, navOpen: true } });
+    await tick();
+    page('ltr');
+    vi.mocked(motion.drawer).mockClear();
+    await rerender({ navOpen: false });
+    await tick();
+    expect(vi.mocked(motion.drawer).mock.calls.at(-1)?.[1]).toEqual({ side: 'right' });
+  });
+
+  it('reads the edge again each time it opens', async () => {
+    viewport(true);
+    page('ltr');
+    const { rerender } = render(AppShell, { props: { ...base, navOpen: true } });
+    await tick();
+    await rerender({ navOpen: false });
+    page('rtl');
+    await rerender({ navOpen: true });
+    await tick();
+    expect(vi.mocked(motion.drawer).mock.calls.at(-1)?.[1]).toEqual({ side: 'right' });
   });
 });
 

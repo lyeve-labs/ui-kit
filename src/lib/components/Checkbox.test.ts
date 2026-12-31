@@ -298,3 +298,31 @@ describe('Checkbox', () => {
     );
   });
 });
+
+describe('Checkbox read-only', () => {
+  it('refuses a click and a change, and stays reachable', async () => {
+    const onchange = vi.fn();
+    const { getByRole } = render(Checkbox, {
+      props: { label: 'Agree', checked: true, readonly: true, onchange },
+    });
+    const box = getByRole('checkbox', { name: 'Agree' }) as HTMLInputElement;
+    expect(box.getAttribute('aria-readonly')).toBe('true');
+    expect(box.disabled).toBe(false);
+    expect(box.tabIndex).toBe(0);
+
+    await fireEvent.click(box);
+    expect(box.checked).toBe(true);
+
+    box.checked = false;
+    await fireEvent.change(box);
+    expect(box.checked).toBe(true);
+    expect(onchange).not.toHaveBeenCalled();
+  });
+
+  it('does not block its form when required and empty', () => {
+    const { getByRole } = render(Checkbox, {
+      props: { label: 'Agree', required: true, readonly: true },
+    });
+    expect((getByRole('checkbox') as HTMLInputElement).checkValidity()).toBe(true);
+  });
+});
