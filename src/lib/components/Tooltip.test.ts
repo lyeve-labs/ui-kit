@@ -464,4 +464,17 @@ describe('Tooltip crossing to its hint', () => {
     expect(first.shut()).toBe(true);
     expect(second.shut()).toBe(false);
   });
+
+  it('closes a hint the keyboard opened when the pointer opens another', async () => {
+    const { container } = render(Tooltip, { props: { text: 'Delete', children: trigger } });
+    const tip = container.querySelector('[role="tooltip"]')!;
+    await fireEvent.keyDown(document.body, { key: 'Tab' });
+    container.querySelector('button')!.focus();
+    await tick();
+    expect(tip.classList.contains('invisible')).toBe(false);
+
+    const second = await hover('Archive');
+    expect(tip.classList.contains('invisible')).toBe(true);
+    expect(second.shut()).toBe(false);
+  });
 });

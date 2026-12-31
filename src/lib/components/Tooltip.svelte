@@ -1,10 +1,10 @@
 <script module lang="ts">
   /**
-   * Closes the hint a pointer is crossing to, once another hint opens. The way
-   * to a hint can pass over a neighbor's trigger, and two hints on screen at
-   * once read as a fault.
+   * Closes the hint on screen, once another one opens. Focus holds one open
+   * while the pointer rests on a neighbor, and the way to a hint can pass over
+   * a neighbor's trigger. Two hints at once cover each other.
    */
-  let crossing: (() => void) | undefined;
+  let closeShown: (() => void) | undefined;
 </script>
 
 <script lang="ts">
@@ -149,11 +149,19 @@
 
   function show() {
     clearTimeout(waiting);
-    if (crossing !== close) crossing?.();
+    if (closeShown !== close) closeShown?.();
+    closeShown = close;
     grace = null;
     place();
     visible = true;
   }
+
+  $effect(() => {
+    if (!visible) return;
+    return () => {
+      if (closeShown === close) closeShown = undefined;
+    };
+  });
 
   // The pointer enters again on the way back from the gap, or on reaching the
   // hint, and an open hint stays open.
@@ -206,7 +214,6 @@
   $effect(() => {
     const area = grace;
     if (!area || !visible) return;
-    crossing = close;
     const move = (e: PointerEvent) => {
       if (wrapper?.contains(e.target as Node)) grace = null;
       else if (!inside({ x: e.clientX, y: e.clientY }, area)) close();
@@ -214,7 +221,6 @@
     document.addEventListener('pointermove', move, { capture: true, passive: true });
     document.addEventListener('pointerdown', close, { capture: true, passive: true });
     return () => {
-      if (crossing === close) crossing = undefined;
       document.removeEventListener('pointermove', move, { capture: true });
       document.removeEventListener('pointerdown', close, { capture: true });
     };
