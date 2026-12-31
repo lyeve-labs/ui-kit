@@ -191,7 +191,11 @@ describe('the drawer slides from the edge it is docked on', () => {
     ['open from its first draw', true],
   ])('leaves by the edge it read on opening, %s', async (_name, first) => {
     page('rtl');
-    const { rerender } = render(Drawer, { props: { open: first, children: text('x') } });
+    // An app plays no entrance on its first draw, so the exit is the first to ask.
+    const { rerender } = render(Drawer, {
+      props: { open: first, children: text('x') },
+      intro: false,
+    });
     await rerender({ open: true });
     await tick();
     const reads = vi.mocked(window.getComputedStyle).mock.calls.length;
