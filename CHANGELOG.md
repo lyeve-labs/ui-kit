@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A menu, list or calendar opened near the bottom of the window opens above its control when there is no room below, also inside a box that runs on past the window, such as a long `Table`. It measured that box alone, so the last items of a row's menu opened out of sight. It now keeps to what every scrolling or clipping box around it shows, and a popover placed with `placePanel` does too.
 - One `Tooltip` shows at a time. A hint opened by keyboard focus stayed open while the pointer opened another beside it, and the second covered the first. Opening a hint now closes the one on screen, and it comes back when the focus returns to its control.
 - A `Drawer` closes with less work in the click. It read the page's direction as it left, which made the browser restyle everything in the panel. It now reads the direction as it opens. An `Alert` or `Banner` that appears no longer makes the browser lay out the page to read the space around it.
+- The `AppShell` navigation drawer closes with less work in the tap, as `Drawer` does. It reads the page's direction as it opens, and no longer restyles the navigation as it leaves.
 
 ## [0.75.0] - 2026-12-26
 

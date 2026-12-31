@@ -340,14 +340,22 @@
   /**
    * The edge the phone drawer slides from. It is docked at the start edge,
    * which a right-to-left page puts on the right, and a slide from the left
-   * would cross the whole screen to get there. Read when the drawer moves,
-   * so a page that changes direction is followed.
+   * would cross the whole screen to get there. The direction is read as the
+   * drawer opens and kept for its exit. Svelte marks a leaving drawer inert
+   * first, so a read then restyles the whole navigation.
    */
+  let rtl: boolean | undefined;
   function startSide(): 'left' | 'right' {
-    return shellEl !== undefined && getComputedStyle(shellEl).direction === 'rtl'
-      ? 'right'
-      : 'left';
+    rtl ??= shellEl !== undefined && getComputedStyle(shellEl).direction === 'rtl';
+    return rtl ? 'right' : 'left';
   }
+  $effect(() => {
+    if (!drawerOpen) return;
+    // A drawer open from its first draw plays no entrance, so nothing has read it.
+    startSide();
+    return () => (rtl = undefined);
+  });
+
   /**
    * Collapsing is a desktop gesture. Below md: the same aside is the drawer,
    * so honoring `collapsed` there would leave the hamburger opening nothing.
