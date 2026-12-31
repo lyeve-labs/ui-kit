@@ -351,7 +351,8 @@
   }
   $effect(() => {
     if (!drawerOpen) return;
-    // A drawer open from its first draw plays no entrance, so nothing has read it.
+    // A drawer reopened during its exit keeps the transition it had, so
+    // nothing else reads the direction again.
     startSide();
     return () => (rtl = undefined);
   });

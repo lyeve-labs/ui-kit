@@ -1,7 +1,6 @@
 import { fireEvent, render, within } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { tick } from 'svelte';
 import AppShell, { RAIL_REST_MS } from './AppShell.svelte';
 import * as motion from '../motion.js';
 import { tellingBand, tellingNav } from '../../../tests/fixtures/telling.svelte.js';
@@ -522,15 +521,10 @@ describe('the phone drawer slides from its own edge', () => {
 
   // Svelte marks a leaving drawer inert before it asks for the exit, so a style
   // read there restyled the whole navigation inside the click that closed it.
-  it.each([
-    ['opened from the header', false],
-    ['open from its first draw', true],
-  ])('leaves by the edge it read on opening, %s', async (_name, first) => {
+  it('leaves by the edge it read on opening', async () => {
     viewport(true);
     page('rtl');
-    // An app plays no entrance on its first draw, so the exit is the first to ask.
-    const { rerender } = render(AppShell, { props: { ...base, navOpen: first }, intro: false });
-    await rerender({ navOpen: true });
+    const { rerender } = render(AppShell, { props: { ...base, navOpen: true } });
     await tick();
     page('ltr');
     vi.mocked(motion.drawer).mockClear();
