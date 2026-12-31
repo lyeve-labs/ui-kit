@@ -58,13 +58,21 @@
   /**
    * The edge the panel slides from. It docks by the start and end of the
    * line, so `right` sits at the left edge of a right-to-left page, and a
-   * slide from the right would cross the whole screen to get there. Read when
-   * the panel moves, as AppShell reads its own drawer's.
+   * slide from the right would cross the whole screen to get there. The
+   * direction is read as the panel opens and kept for its exit. Svelte marks a
+   * leaving panel inert first, so a read then restyles everything in it.
    */
+  let rtl: boolean | undefined;
   function edge(): Side {
-    const rtl = frameEl !== undefined && getComputedStyle(frameEl).direction === 'rtl';
+    rtl ??= frameEl !== undefined && getComputedStyle(frameEl).direction === 'rtl';
     return (side === 'right') !== rtl ? 'right' : 'left';
   }
+  $effect(() => {
+    if (!open) return;
+    // A panel open from its first draw plays no entrance, so nothing has read it.
+    edge();
+    return () => (rtl = undefined);
+  });
 
   const headingId = $props.id();
   const descriptionId = `${headingId}-description`;
