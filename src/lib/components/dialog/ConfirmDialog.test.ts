@@ -78,7 +78,8 @@ describe('ConfirmDialog', () => {
     const { container, getByRole } = render(ConfirmDialog, { props: { entry } });
     expect(getByRole('button', { name: 'Confirm' }).className).toContain('bg-brand');
     expect(container.innerHTML).not.toMatch(/\b(?:bg|text)-(?:danger|warn)\b/);
-    expect(container.querySelector('svg')).toBeTruthy();
+    expect(container.querySelector('.lucide-info')).toBeTruthy();
+    expect(container.querySelector('.lucide-triangle-alert')).toBeNull();
   });
 
   it('sets an identifier apart from the sentence, in monospace', () => {
