@@ -88,6 +88,24 @@ describe('the a11y gate in svelte.config.js', () => {
       for (const warning of warnings) onwarn(warning);
     }).toThrow(/a11y violation/);
   });
+
+  it('has nothing to reject in any component', () => {
+    // Packaging compiles no component, so the gate fires only on one that a
+    // test loads. This reads them all.
+    const sources = readdirSync(join(ROOT, 'src/lib'), { recursive: true, encoding: 'utf8' });
+    const components = sources.filter((f) => f.endsWith('.svelte'));
+    expect(components).toContain(join('components', 'Tooltip.svelte'));
+
+    const found = components.flatMap((filename) =>
+      compile(readFileSync(join(ROOT, 'src/lib', filename), 'utf8'), {
+        filename,
+        generate: false,
+      })
+        .warnings.filter((w) => w.code.startsWith('a11y'))
+        .map((w) => `${filename}:${w.start?.line} ${w.code}`),
+    );
+    expect(found).toEqual([]);
+  }, 30_000);
 });
 
 describe('coverage measures the shipped tree', () => {

@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `Tooltip` compiles without an accessibility warning on Svelte 5.64. That version warned about the click handler that closes the hint, so an app that fails its build on such a warning needed an exception for the file. Drop the exception once you take this release.
+
 ## [0.76.0] - 2026-12-31
 
 ### Added
