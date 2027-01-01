@@ -278,8 +278,8 @@
      tap shows. Both listen in capture, so a trigger that stops the event
      still closes its hint. -->
 <!-- The wrapper is no control and only closes the hint. The trigger inside is
-     what the keyboard reaches, and its key press arrives here as a click, so
-     the wrapper needs no key handler of its own. -->
+     what the keyboard reaches. A button or a link sends its key press here as
+     a click, and Escape or moving the focus closes the hint on any other. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <span
   bind:this={wrapper}
