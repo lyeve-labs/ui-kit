@@ -4,8 +4,17 @@
 
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
+// Syntax Svelte 5.62 began to call deprecated. It works through all of Svelte
+// 5, and the kit uses it in dozens of places, which would bury a warning about
+// a new mistake.
+const DEPRECATED_SYNTAX = ['action_deprecated', 'const_tag_deprecated'];
+
 const config = {
   preprocess: vitePreprocess(),
+
+  compilerOptions: {
+    warningFilter: (warning) => !DEPRECATED_SYNTAX.includes(warning.code),
+  },
 
   // Throw on a11y warnings so library output stays clean.
   //
