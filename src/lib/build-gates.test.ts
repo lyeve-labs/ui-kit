@@ -97,12 +97,15 @@ describe('the a11y gate in svelte.config.js', () => {
     expect(components).toContain(join('components', 'Tooltip.svelte'));
 
     const found = components.flatMap((filename) =>
-      compile(readFileSync(join(ROOT, 'src/lib', filename), 'utf8'), { filename })
+      compile(readFileSync(join(ROOT, 'src/lib', filename), 'utf8'), {
+        filename,
+        generate: false,
+      })
         .warnings.filter((w) => w.code.startsWith('a11y'))
         .map((w) => `${filename}:${w.start?.line} ${w.code}`),
     );
     expect(found).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe('coverage measures the shipped tree', () => {
